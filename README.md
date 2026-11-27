@@ -67,6 +67,22 @@ uv run execute_<Scenario>.py
 
 You manage that environment yourself, and it's separate from the one `gantry` is installed in. The generated code needs GEMSEO 7 (for now the 7.0.0rc0 release candidate) or later, not the exact version `gantry` happens to use.
 
+### Upgrading a project from GEMSEO 6.3
+
+`gantry build` regenerates `lib/` for GEMSEO 7, but it never touches the files `scaffold` gave you: `disciplines/`, `execute_*.py` and `load_*.py`. Migrate those once with GEMSEO's [`bump-gemseo`](https://gitlab.com/gemseo/dev/bump-gemseo) codemod. It has to run in your project's environment while GEMSEO 6.3 is still installed, and it rewrites files in place with no dry run, so commit first:
+
+```bash
+uv pip install "bump-gemseo @ git+https://gitlab.com/gemseo/dev/bump-gemseo.git@develop"
+uv run bump-gemseo disciplines execute_*.py load_*.py
+```
+
+Then move the project to GEMSEO 7, upgrade `gantry` and run `gantry build`. The codemod marks what it couldn't rewrite with `# TODO(bump-gemseo)` comments. It can't infer the type of the scenario that `construct_<Scenario>()` returns, so check these by hand:
+
+- `scenario.execute(algo_settings_model=...)` and `scenario.set_algorithm(algo_settings_model=...)` take the settings as a single positional argument.
+- `scenario.save_optimization_history(...)` is now `scenario.to_hdf(...)`.
+- `meta.output_names_to_constraint_names` is now `meta.output_name_to_constraint_names`.
+- `_run` returns `StrKeyMapping`, not `StrKeyMapping | None`. Your type checker flags this one once `lib/` is rebuilt.
+
 ## How it works
 
 `gantry` has two commands that generate code, and they treat existing files in **opposite ways**:
