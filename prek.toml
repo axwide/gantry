@@ -1,5 +1,37 @@
 default_install_hook_types = ["pre-commit", "commit-msg"]
 
+# File hygiene hooks built into prek, so there is nothing to clone or install.
+[[repos]]
+repo = "builtin"
+
+[[repos.hooks]]
+id = "trailing-whitespace"
+# syrupy snapshots must keep the generated code's bytes exactly.
+exclude = "\\.ambr$"
+
+[[repos.hooks]]
+id = "end-of-file-fixer"
+
+# TOML is gantry's input format, and the fixtures and config are TOML too.
+[[repos.hooks]]
+id = "check-toml"
+
+[[repos.hooks]]
+id = "check-yaml"
+
+# Covers the generated JSON Schema.
+[[repos.hooks]]
+id = "check-json"
+
+[[repos.hooks]]
+id = "check-merge-conflict"
+
+[[repos.hooks]]
+id = "check-added-large-files"
+
+[[repos.hooks]]
+id = "detect-private-key"
+
 [[repos]]
 repo = "local"
 

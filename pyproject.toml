@@ -43,7 +43,7 @@ gantry = "gemseo_gantry.cli.main:app"
 dev = [
     "ipykernel>=7.1.0",
     "jsonschema>=4.23",
-    "prek>=0.4",
+    "prek>=0.4.4",
     "pytest>=9.0.1",
     "pytest-cov>=7.0.0",
     "debugpy>=1.8.17",
@@ -66,9 +66,6 @@ filterwarnings = [
     "error::DeprecationWarning:(generated|disciplines|scenarios)(\\.|$)",
 ]
 pythonpath = ["src"]
-markers = [
-    "slow: marks tests as slow (run in full CI but not in quick unit check)",
-]
 
 [tool.coverage.run]
 source = ["src/gemseo_gantry"]
@@ -82,6 +79,32 @@ exclude_lines = [
     "if TYPE_CHECKING:",
 ]
 
+# Every rule we select or ignore beyond ruff's defaults has a comment saying why.
 [tool.ruff.lint]
-# Flag Unicode characters easily confused with ASCII (en dash, minus sign, ...).
-extend-select = ["RUF001", "RUF002", "RUF003"]
+extend-select = [
+    # Flag Unicode characters easily confused with ASCII (en dash, minus sign, ...).
+    "RUF001",
+    "RUF002",
+    "RUF003",
+    # Docstrings, checked against the Google convention set below.
+    "D",
+    # Likely bugs, such as a raise in an except block that drops the cause.
+    "B",
+    # pytest idioms, such as pytest.raises without a match.
+    "PT",
+    # pathlib over os.path and open().
+    "PTH",
+    # Easy performance wins, mostly comprehensions over append loops.
+    "PERF",
+]
+# Not selected: TC (flake8-type-checking). Without `from __future__ import
+# annotations`, moving an import under TYPE_CHECKING means quoting the
+# annotations that use it, and typer and pydantic read annotations at runtime.
+# Our lazy imports already keep startup cheap.
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Test names and fixtures say what they check; docstrings there are optional.
+"tests/**/*.py" = ["D"]
