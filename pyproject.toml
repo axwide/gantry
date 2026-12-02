@@ -58,14 +58,12 @@ build-backend = "uv_build"
 [tool.pytest.ini_options]
 addopts = ["--snapshot-warn-unused", "--import-mode=importlib", "--cov=src/gemseo_gantry", "--cov-fail-under=90"]
 filterwarnings = [
-    "ignore::DeprecationWarning",
-    # Except GEMSEO's: a deprecated GEMSEO name still resolves in GEMSEO 7 but is
-    # removed in GEMSEO 8. Fail on it in gantry, GEMSEO internals and generated code
-    # (imported as `lib`, `disciplines` and `execute_*`). Later filters win.
-    "error::DeprecationWarning:gemseo",
-    "error::DeprecationWarning:lib",
-    "error::DeprecationWarning:disciplines",
-    "error::DeprecationWarning:execute_",
+    # A deprecated GEMSEO name still resolves in GEMSEO 7 but is removed in GEMSEO 8,
+    # so fail on deprecations raised from gantry, GEMSEO itself and generated code.
+    # The tests import generated code as `generated.*`, `disciplines.*` and
+    # `scenarios.*`. Module fields are regexes matched from the start of the name.
+    "error::DeprecationWarning:gemseo(_gantry)?(\\.|$)",
+    "error::DeprecationWarning:(generated|disciplines|scenarios)(\\.|$)",
 ]
 pythonpath = ["src"]
 markers = [

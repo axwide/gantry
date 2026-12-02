@@ -65,7 +65,7 @@ uv add "gemseo>=7.0.0rc0,<8"
 uv run execute_<Scenario>.py
 ```
 
-You manage that environment yourself, and it's separate from the one `gantry` is installed in. The generated code needs GEMSEO 7 (for now the 7.0.0rc0 release candidate), not the exact version `gantry` happens to use. GEMSEO 8 will remove names that GEMSEO 7 still accepts, so keep the `<8` cap until `gantry` supports it.
+You manage that environment yourself, and it's separate from the one `gantry` is installed in. The generated code needs GEMSEO 7 (for now the 7.0.0rc0 release candidate), not the exact version `gantry` happens to use.
 
 ## How it works
 
