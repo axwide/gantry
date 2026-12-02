@@ -19,6 +19,16 @@ Follow the contributor guide. All of it applies, including the docstring, lazy-i
 
 When following "Idiomatic by default", apply minor divergences silently; flag the ones that touch intent or a requirement to the user.
 
+## Issues and planning
+
+Issues, milestones and planning live in the private repository `axwide/gantry-internal`, not here. This repository's issue tracker is for outside reports. Read the issue there before starting on a task, and refer to it as `axwide/gantry-internal#<n>` from this repository, since a bare `#<n>` links to an unrelated number here.
+
+## Branches for Claude sessions
+
+Do new work on the `claude/...` branch the session gives you. It's exempt from the Conventional Branch naming rule in the contributor guide. If a task names an existing branch, such as an open PR's head, commit and push there instead. Never force-push, and never push to `main`.
+
+Since the branch name doesn't carry the issue number, put the reference in the PR title or body, e.g. `Refs axwide/gantry-internal#53`.
+
 ## Writing style
 
 Write in a natural, direct human voice. Lead with the point. Use plain words,
