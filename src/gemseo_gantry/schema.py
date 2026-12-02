@@ -1,3 +1,5 @@
+"""Build and write the JSON Schema for problem-definition TOML files."""
+
 from __future__ import annotations
 
 import json

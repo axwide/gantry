@@ -1,3 +1,5 @@
+"""Name normalization shared by the parser and the validation checks."""
+
 import keyword
 
 from slugify import slugify

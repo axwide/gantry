@@ -484,7 +484,8 @@ def test_scaffold_returns_flat_artifact_list(problem_def, tmp_path):
         import_root=tmp_path,
     )
     disc = [a for a in arts2 if a.kind is ArtifactKind.DISCIPLINE_SCAFFOLD]
-    assert disc and all(a.status is ArtifactStatus.SKIPPED for a in disc)
+    assert disc
+    assert all(a.status is ArtifactStatus.SKIPPED for a in disc)
 
 
 # -- Filename builders -----------------------------------------------------

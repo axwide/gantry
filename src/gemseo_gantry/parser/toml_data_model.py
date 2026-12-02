@@ -1,3 +1,9 @@
+"""Pydantic models of the problem-definition TOML, as the user writes it.
+
+These are also the source of the JSON Schema that ``gantry schema`` writes, so a
+class docstring here shows up as that section's description in editors.
+"""
+
 from __future__ import annotations
 
 from typing import Literal
@@ -8,6 +14,8 @@ from ..model.data_model import DataType, FormulationType
 
 
 class TomlDiscipline(BaseModel):
+    """A discipline and the names of its input and output variables."""
+
     model_config = ConfigDict(extra="forbid")
 
     inputs: list[str] = Field(default_factory=list)
@@ -15,6 +23,8 @@ class TomlDiscipline(BaseModel):
 
 
 class TomlVariable(BaseModel):
+    """A variable used by disciplines and scenarios."""
+
     model_config = ConfigDict(extra="forbid")
 
     name: str
@@ -28,6 +38,8 @@ class TomlVariable(BaseModel):
 
 
 class TomlObjective(BaseModel):
+    """The variable a scenario minimizes, or maximizes."""
+
     model_config = ConfigDict(extra="forbid")
 
     variable: str
@@ -35,6 +47,8 @@ class TomlObjective(BaseModel):
 
 
 class TomlConstraint(BaseModel):
+    """A constraint on a discipline output, such as g < 0."""
+
     model_config = ConfigDict(extra="forbid")
 
     variable: str
@@ -43,6 +57,8 @@ class TomlConstraint(BaseModel):
 
 
 class TomlScenario(BaseModel):
+    """A scenario: its disciplines, design variables, objective and constraints."""
+
     model_config = ConfigDict(extra="forbid")
 
     design_variables: list[str]
@@ -55,6 +71,8 @@ class TomlScenario(BaseModel):
 
 
 class TomlProblemDefinition(BaseModel):
+    """A gemseo-gantry problem definition."""
+
     model_config = ConfigDict(extra="forbid")
 
     disciplines: dict[str, TomlDiscipline]

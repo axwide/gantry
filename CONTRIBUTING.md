@@ -22,13 +22,17 @@ uv run basedpyright src/                # type check
 uv run pytest                           # tests (with a 90% coverage floor)
 ```
 
-The pre-commit hooks run ruff, basedpyright and the unit tests (`tests/unit/`) on every commit. Generated-code output is covered by snapshot tests ([syrupy](https://github.com/syrupy-project/syrupy)); after an intentional change to a template, update the snapshots with `uv run pytest --snapshot-update` and review the diff.
+The pre-commit hooks run file-hygiene checks (whitespace, TOML/YAML/JSON syntax, merge markers, large files, private keys), ruff, basedpyright and the unit tests (`tests/unit/`) on every commit. Generated-code output is covered by snapshot tests ([syrupy](https://github.com/syrupy-project/syrupy)); after an intentional change to a template, update the snapshots with `uv run pytest --snapshot-update` and review the diff.
 
 ## Conventions
 
 ### Docstrings
 
-Use **Google style** docstrings for all Python modules, classes, and functions.
+Use **Google style** docstrings for all Python modules, classes, and functions. ruff checks this (the `D` rules), except in tests, where a descriptive test name is enough.
+
+### Lint and tool configuration
+
+Every rule we select, ignore or exclude in a tool's config gets a comment saying why, right next to it. That goes for ruff rules, per-file ignores, hook excludes and the like. Months later nobody remembers why a rule is off, and an unexplained ignore is hard to remove safely. A rule we chose not to select is worth a comment too when someone is likely to wonder.
 
 ### Lazy imports
 

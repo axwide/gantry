@@ -90,7 +90,7 @@ def _human_build(result: CliResult, console: Console) -> None:
         _render_error_panels(result.errors, console)
         return
     lib_artifacts = [a for a in result.artifacts if a.kind is not ArtifactKind.SCHEMA]
-    lib_path = Path(lib_artifacts[0].path).parent if lib_artifacts else Path("")
+    lib_path = Path(lib_artifacts[0].path).parent if lib_artifacts else Path()
     file_list = _file_lines(Path(a.path).name for a in lib_artifacts)
     source = result.invocation.params.get("toml")
     source_line = f"\n[green]From:[/green] {source}" if source else ""

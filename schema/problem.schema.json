@@ -1,6 +1,7 @@
 {
   "$defs": {
     "DataType": {
+      "description": "The data type of a variable's elements.",
       "enum": [
         "float",
         "integer"
@@ -9,6 +10,7 @@
       "type": "string"
     },
     "FormulationType": {
+      "description": "The MDO formulations gantry knows, by their GEMSEO name.",
       "enum": [
         "MDF",
         "IDF",
@@ -20,6 +22,7 @@
     },
     "TomlConstraint": {
       "additionalProperties": false,
+      "description": "A constraint on a discipline output, such as g < 0.",
       "properties": {
         "variable": {
           "title": "Variable",
@@ -49,6 +52,7 @@
     },
     "TomlDiscipline": {
       "additionalProperties": false,
+      "description": "A discipline and the names of its input and output variables.",
       "properties": {
         "inputs": {
           "items": {
@@ -70,6 +74,7 @@
     },
     "TomlObjective": {
       "additionalProperties": false,
+      "description": "The variable a scenario minimizes, or maximizes.",
       "properties": {
         "variable": {
           "title": "Variable",
@@ -89,6 +94,7 @@
     },
     "TomlScenario": {
       "additionalProperties": false,
+      "description": "A scenario: its disciplines, design variables, objective and constraints.",
       "properties": {
         "design_variables": {
           "items": {
@@ -152,6 +158,7 @@
     },
     "TomlVariable": {
       "additionalProperties": false,
+      "description": "A variable used by disciplines and scenarios.",
       "properties": {
         "name": {
           "title": "Name",
@@ -253,6 +260,7 @@
     }
   },
   "additionalProperties": false,
+  "description": "A gemseo-gantry problem definition.",
   "properties": {
     "disciplines": {
       "additionalProperties": {

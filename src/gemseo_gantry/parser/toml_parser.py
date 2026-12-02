@@ -1,7 +1,10 @@
+"""Turn a problem-definition TOML into the internal problem model."""
+
 from __future__ import annotations
 
 import tomllib
 from os import PathLike
+from pathlib import Path
 
 from slugify import slugify
 
@@ -96,7 +99,7 @@ def build_problem_definition(validated: TomlProblemDefinition) -> ProblemDefinit
 
 def parse_toml(file: str | PathLike[str]) -> ProblemDefinition:
     """Parse a TOML problem definition file into a ProblemDefinition."""
-    with open(file, "rb") as f:
+    with Path(file).open("rb") as f:
         raw = tomllib.load(f)
     validated = TomlProblemDefinition.model_validate(raw)
     return build_problem_definition(validated)

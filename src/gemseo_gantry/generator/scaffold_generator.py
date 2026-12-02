@@ -1,3 +1,9 @@
+"""Generate the scaffold: the user-owned files that import lib.
+
+Scaffold files are written once and then left alone, so a later build never
+overwrites the user's discipline code.
+"""
+
 import re
 from pathlib import Path
 

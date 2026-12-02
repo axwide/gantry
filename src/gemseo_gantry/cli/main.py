@@ -1,3 +1,5 @@
+"""The ``gantry`` Typer app and its subcommands."""
+
 import typer
 
 from .build import build

@@ -1,3 +1,9 @@
+"""The internal problem model.
+
+The parser turns the TOML models into these, after validation. Names here are
+already valid Python identifiers.
+"""
+
 import keyword
 import math
 from enum import StrEnum
@@ -13,6 +19,8 @@ def _validate_identifier(v: str) -> str:
 
 
 class DataType(StrEnum):
+    """The data type of a variable's elements."""
+
     FLOAT = "float"
     INTEGER = "integer"
 
@@ -25,6 +33,8 @@ _DESIGN_SPACE_TYPES: dict[DataType, str] = {
 
 
 class FormulationType(StrEnum):
+    """The MDO formulations gantry knows, by their GEMSEO name."""
+
     MDF = "MDF"
     IDF = "IDF"
     BILEVEL = "BiLevel"
@@ -44,6 +54,8 @@ def _expand(value: float | list[float] | None, dimension: int) -> list[float] | 
 
 
 class Variable(BaseModel):
+    """A problem variable, with its bounds and default value."""
+
     name: str
     unit: str | None = None
     data_type: DataType
@@ -57,19 +69,25 @@ class Variable(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name_is_identifier(cls, v: str) -> str:
+        """Reject a name that isn't a valid Python identifier."""
         return _validate_identifier(v)
 
     def lower_bounds(self) -> list[float] | None:
+        """Return the lower bound per element, or None if unbounded."""
         return _expand(self.lower_bound, self.dimension)
 
     def upper_bounds(self) -> list[float] | None:
+        """Return the upper bound per element, or None if unbounded."""
         return _expand(self.upper_bound, self.dimension)
 
     def default_values(self) -> list[float] | None:
+        """Return the default value per element, or None if unset."""
         return _expand(self.default_value, self.dimension)
 
 
 class Discipline(BaseModel):
+    """A discipline and the names of its input and output variables."""
+
     name: str
     inputs: list[str] = []
     outputs: list[str] = []
@@ -77,10 +95,13 @@ class Discipline(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name_is_identifier(cls, v: str) -> str:
+        """Reject a name that isn't a valid Python identifier."""
         return _validate_identifier(v)
 
 
 class Constraint(BaseModel):
+    """A constraint on an output variable, such as ``g < 0``."""
+
     variable: str
     operator: Literal["<", ">", "="]
     value: float
@@ -88,6 +109,7 @@ class Constraint(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def constraint_type(self) -> str:
+        """Return GEMSEO's constraint type: ``eq`` or ``ineq``."""
         if self.operator == "=":
             return "eq"
         return "ineq"
@@ -95,15 +117,20 @@ class Constraint(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def positive(self) -> bool:
+        """Return whether the inequality is ``>`` rather than ``<``."""
         return self.operator == ">"
 
 
 class Objective(BaseModel):
+    """The variable a scenario minimizes, or maximizes."""
+
     variable: str
     maximize: bool = False
 
 
 class Scenario(BaseModel):
+    """A scenario: its disciplines, design variables, objective and constraints."""
+
     name: str
     design_variables: list[str]
     disciplines: list[str]
@@ -116,10 +143,13 @@ class Scenario(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name_is_identifier(cls, v: str) -> str:
+        """Reject a name that isn't a valid Python identifier."""
         return _validate_identifier(v)
 
 
 class ProblemDefinition(BaseModel):
+    """A whole problem: variables, disciplines and scenarios."""
+
     variables: list[Variable]
     disciplines: list[Discipline]
     scenarios: list[Scenario] = Field(default_factory=list)
@@ -146,6 +176,7 @@ class ProblemDefinition(BaseModel):
         # renders as the literal "None", which from_csv reads as "no current
         # value" (an empty cell would be parsed as NaN and rejected). Validation
         # still requires a default for design variables.
+        """Return one design space row per design variable element."""
         rows: list[dict[str, Any]] = []
         for var in self.variables:
             if not var.is_design_variable:
@@ -157,7 +188,9 @@ class ProblemDefinition(BaseModel):
             values: list[Any] = _values if _values is not None else ["None"] * n
             _uppers = var.upper_bounds()
             uppers: list[float] = _uppers if _uppers is not None else [math.inf] * n
-            for lower, value, upper in zip(lowers, values, uppers):
+            # Validation guarantees every list has `dimension` entries; raise rather
+            # than write a truncated design space if unvalidated input gets here.
+            for lower, value, upper in zip(lowers, values, uppers, strict=True):
                 rows.append(
                     {
                         "name": var.name,
