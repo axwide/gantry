@@ -1,3 +1,5 @@
+"""The ``gantry diagram`` commands."""
+
 from __future__ import annotations
 
 from enum import Enum
@@ -33,6 +35,8 @@ diagram_app = typer.Typer(no_args_is_help=True)
 
 
 class N2Format(str, Enum):
+    """File formats for the N2 diagram."""
+
     pdf = "pdf"
     png = "png"
     svg = "svg"
@@ -92,7 +96,7 @@ def n2_command(
             )
         else:
             render_resolve_error(exc, console)
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
     val_result = run_validate(toml_path)
     if not val_result.valid:
@@ -147,7 +151,7 @@ def n2_command(
             emit_json(envelope)
         else:
             emit_human(envelope, console)
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
     generated_files = [out / f"n2.{fmt.value}", out / "n2.html"]
 
     if not quiet:
@@ -220,7 +224,7 @@ def xdsm_command(
             )
         else:
             render_resolve_error(exc, console)
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
     val_result = run_validate(toml_path)
     if not val_result.valid:
@@ -277,7 +281,7 @@ def xdsm_command(
             emit_json(envelope)
         else:
             emit_human(envelope, console)
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
     generated_files = [out / "xdsm.html"]
 
     if not quiet:

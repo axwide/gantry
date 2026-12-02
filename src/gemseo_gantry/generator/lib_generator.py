@@ -1,3 +1,10 @@
+"""Generate the lib package.
+
+lib holds everything gantry owns and rewrites on every build: IO dataclasses,
+grammars, discipline base classes, the variables enum, the design space and
+the scenario modules.
+"""
+
 import json
 import keyword
 import shutil
@@ -46,7 +53,7 @@ def lib_import_root(lib_dest: Path, import_root: Path) -> str:
     except ValueError:
         raise ValueError(
             f"lib_dest ({lib_dest}) is not located under import_root ({import_root}). lib must live somewhere inside the importable source root."
-        )
+        ) from None
 
     parts = relative.parts
     bad = [p for p in parts if not p.isidentifier() or keyword.iskeyword(p)]
@@ -186,8 +193,7 @@ def _display_description(description: str | None, unit: str | None) -> str:
 def generate_variables(
     problem: ProblemDefinition, output_dir: Path
 ) -> list[GeneratedArtifact]:
-    """
-    Generates the variables.py file with an enum of all problem variables.
+    """Generates the variables.py file with an enum of all problem variables.
 
     Args:
         problem: The parsed problem definition.
@@ -199,14 +205,13 @@ def generate_variables(
     env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"))
     template = env.get_template("variables.jinja")
 
-    variables_list = []
-    for var in problem.variables:
-        variables_list.append(
-            {
-                "name": var.name,
-                "description": _display_description(var.description, var.unit),
-            }
-        )
+    variables_list = [
+        {
+            "name": var.name,
+            "description": _display_description(var.description, var.unit),
+        }
+        for var in problem.variables
+    ]
 
     content = template.render(variables=variables_list)
     content = _format_code(content)
@@ -218,8 +223,7 @@ def generate_variables(
 def generate_design_space(
     problem: ProblemDefinition, output_dir: Path
 ) -> list[GeneratedArtifact]:
-    """
-    Generates the design_space.csv file with design variables.
+    """Generates the design_space.csv file with design variables.
 
     Args:
         problem: The parsed problem definition.
@@ -244,8 +248,7 @@ def _grammar_type(data_type: DataType) -> str:
 def generate_discipline_grammars(
     problem: ProblemDefinition, output_dir: Path
 ) -> list[GeneratedArtifact]:
-    """
-    Generates Pydantic grammar modules for discipline inputs and outputs.
+    """Generates Pydantic grammar modules for discipline inputs and outputs.
 
     Args:
         problem: The parsed problem definition.
@@ -326,8 +329,7 @@ def _io_common_type(data_types: list[DataType]) -> str:
 def generate_discipline_io(
     problem: ProblemDefinition, output_dir: Path
 ) -> list[GeneratedArtifact]:
-    """
-    Generates the <discipline>_io.py files with input/output dataclasses for each discipline.
+    """Generates the <discipline>_io.py files with input/output dataclasses for each discipline.
 
     Args:
         problem: The parsed problem definition.
@@ -391,8 +393,7 @@ def generate_discipline_io(
 def generate_discipline_bases(
     problem: ProblemDefinition, output_dir: Path
 ) -> list[GeneratedArtifact]:
-    """
-    Generates the <discipline>_base.py files with grammar-wiring base classes for each discipline.
+    """Generates the <discipline>_base.py files with grammar-wiring base classes for each discipline.
 
     Args:
         problem: The parsed problem definition.
@@ -420,8 +421,7 @@ def generate_discipline_scaffold(
     lib_package: str,
     runnable: bool = False,
 ) -> None:
-    """
-    Generates the <discipline>_scaffold.py files with scaffold implementations for each discipline.
+    """Generates the <discipline>_scaffold.py files with scaffold implementations for each discipline.
 
     Args:
         problem: The parsed problem definition.
@@ -461,8 +461,7 @@ def generate_discipline_scaffold(
 def generate_scenario(
     problem: ProblemDefinition, output_dir: Path
 ) -> list[GeneratedArtifact]:
-    """
-    Generates one <ScenarioName>.py file per scenario in the problem definition.
+    """Generates one <ScenarioName>.py file per scenario in the problem definition.
 
     Args:
         problem: The parsed problem definition.
@@ -510,8 +509,7 @@ def generate_lib(
     lib_name: str = "lib",
     is_import_root: bool = False,
 ) -> list[GeneratedArtifact]:
-    """
-    Regenerates the lib package from the problem definition. Destructive and idempotent.
+    """Regenerates the lib package from the problem definition. Destructive and idempotent.
 
     Creates output_dir/ and (when not the import root) output_dir/__init__.py, then
     wipes and rebuilds output_dir/<lib_name>/. Never touches scaffold/ or any other directory.

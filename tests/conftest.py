@@ -56,7 +56,7 @@ def all_problem_defs(request):
     return parse_toml(request.param)
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def temp_generated_dir():
     with tempfile.TemporaryDirectory() as temp_dir:
         temp_path = Path(temp_dir)

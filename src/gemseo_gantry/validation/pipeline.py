@@ -1,3 +1,5 @@
+"""Run the validation stages in order: TOML syntax, structure, then semantics."""
+
 from __future__ import annotations
 
 import tomllib
@@ -15,6 +17,13 @@ from . import semantic
 
 @dataclass
 class ValidationResult:
+    """The outcome of a validation that passed.
+
+    Attributes:
+        problem: The validated problem, in the internal model.
+        warnings: Semantic warnings that don't block generation.
+    """
+
     problem: ProblemDefinition
     warnings: list[str]
 
@@ -27,6 +36,12 @@ class SemanticValidationError(ValueError):
     """
 
     def __init__(self, errors: list[str], warnings: list[str]) -> None:
+        """Initialize the error.
+
+        Args:
+            errors: The semantic errors, joined into the message.
+            warnings: The warnings found in the same pass.
+        """
         super().__init__("\n".join(errors))
         self.warnings = warnings
 
@@ -41,7 +56,21 @@ def _fmt_pydantic_error(error: ErrorDetails) -> str:
 
 
 def validate_toml(path: Path) -> ValidationResult:
-    with open(path, "rb") as f:
+    """Validate a problem-definition TOML and build its problem model.
+
+    Args:
+        path: The TOML file.
+
+    Returns:
+        The problem model and any semantic warnings.
+
+    Raises:
+        tomllib.TOMLDecodeError: If the file isn't valid TOML.
+        ValueError: If the structure doesn't match the schema.
+        SemanticValidationError: If a semantic check fails.
+        NotImplementedError: If the problem uses a feature gantry doesn't support yet.
+    """
+    with path.open("rb") as f:
         raw = tomllib.load(f)
 
     try:

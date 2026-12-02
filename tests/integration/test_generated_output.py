@@ -717,7 +717,8 @@ def test_discipline_scaffold_raises_not_implemented(
     for discipline in all_problem_defs.disciplines:
         scaffold_file = target_dir / f"{discipline.name}_scaffold.py"
         spec = importlib.util.spec_from_file_location(discipline.name, scaffold_file)
-        assert spec is not None and spec.loader is not None
+        assert spec is not None
+        assert spec.loader is not None
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         cls = getattr(mod, discipline.name)
@@ -749,7 +750,8 @@ def test_discipline_scaffold_runnable_does_not_raise(
     for discipline in all_problem_defs.disciplines:
         scaffold_file = target_dir / f"{discipline.name}_scaffold.py"
         spec = importlib.util.spec_from_file_location(discipline.name, scaffold_file)
-        assert spec is not None and spec.loader is not None
+        assert spec is not None
+        assert spec.loader is not None
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         cls = getattr(mod, discipline.name)

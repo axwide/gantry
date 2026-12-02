@@ -1,3 +1,5 @@
+"""The ``gantry scaffold`` command."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -169,7 +171,7 @@ def scaffold(
                 console.print(
                     Panel(f"[red]Error:[/red] {escape(str(exc))}", style="red")
                 )
-            raise typer.Exit(code=1)
+            raise typer.Exit(code=1) from None
         if "disciplines" not in resolved_only:
             diag = Diagnostic(
                 "usage", "--runnable requires disciplines to be generated."
@@ -203,7 +205,7 @@ def scaffold(
             )
         else:
             render_resolve_error(exc, console)
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
     val_result = run_validate(toml_path)
     if not val_result.valid:
@@ -246,7 +248,7 @@ def scaffold(
             )
         else:
             console.print(Panel(f"[red]Error:[/red] {escape(str(exc))}", style="red"))
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
     try:
         with make_spinner(console, "Scaffolding…", quiet=quiet, json_mode=json_mode):
@@ -273,7 +275,7 @@ def scaffold(
             emit_json(envelope)
         else:
             emit_human(envelope, console)
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
     json_artifacts: list[Artifact] = [
         Artifact(path=rel_to_cwd(a.path), kind=a.kind, status=a.status) for a in output

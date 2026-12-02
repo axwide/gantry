@@ -1,3 +1,5 @@
+"""Generate GEMSEO glue code for MDAO problems from a TOML problem definition."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING

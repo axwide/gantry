@@ -1,3 +1,5 @@
+"""The ``gantry build`` command."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -109,7 +111,7 @@ def build(
             )
         else:
             render_resolve_error(exc, console)
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
     val_result = run_validate(toml_path)
     if not val_result.valid:
@@ -151,7 +153,7 @@ def build(
             emit_json(envelope)
         else:
             emit_human(envelope, console)
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
     lib_arts_sorted = sorted(lib_artifacts, key=lambda a: a.path.name)
     from ..schema import write_schema

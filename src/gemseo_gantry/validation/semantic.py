@@ -1,3 +1,10 @@
+"""Semantic checks on a parsed problem definition.
+
+Each ``check_*`` function takes the parsed TOML and returns one message per
+violation, or an empty list when the check passes. ``run_all`` decides which
+checks are errors and which are warnings.
+"""
+
 from __future__ import annotations
 
 import difflib
@@ -10,18 +17,21 @@ from ..parser.utils import pascalify, sanitize_identifier
 
 
 def check_has_disciplines(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that at least one discipline is defined."""
     if not parsed.disciplines:
         return ["No disciplines defined."]
     return []
 
 
 def check_has_variables(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that the variables section is not empty."""
     if not parsed.variables:
         return ["The [[variables]] section is required and must be non-empty."]
     return []
 
 
 def check_duplicate_variable_names(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that no variable name is declared twice."""
     seen: set[str] = set()
     violations = []
     for var in parsed.variables:
@@ -35,6 +45,7 @@ def check_duplicate_variable_names(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_double_outputs(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that no variable is output by more than one discipline."""
     output_by: dict[str, list[str]] = {}
     for disc_name, disc in parsed.disciplines.items():
         for var in disc.outputs:
@@ -47,6 +58,7 @@ def check_double_outputs(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_variable_refs(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that disciplines and scenarios only reference declared variables."""
     if not parsed.variables:
         return []
     known = {v.name for v in parsed.variables}
@@ -79,18 +91,17 @@ def check_variable_refs(parsed: TomlProblemDefinition) -> list[str]:
 
 def check_scenario_disciplines(parsed: TomlProblemDefinition) -> list[str]:
     # Build a set of known discipline/scenario names, including both raw and pascalified versions
+    """Check that scenarios only list known disciplines or scenarios."""
     raw_known = set(parsed.disciplines.keys()) | set(parsed.scenarios.keys())
     pascalified_known = {sanitize_identifier(pascalify(k)) for k in raw_known}
     all_known = raw_known | pascalified_known
 
-    violations = []
-    for scenario_name, scenario in parsed.scenarios.items():
-        for disc in scenario.disciplines:
-            if disc not in all_known:
-                violations.append(
-                    f"Scenario {scenario_name!r} references unknown discipline {disc!r}"
-                )
-    return violations
+    return [
+        f"Scenario {scenario_name!r} references unknown discipline {disc!r}"
+        for scenario_name, scenario in parsed.scenarios.items()
+        for disc in scenario.disciplines
+        if disc not in all_known
+    ]
 
 
 def _broadcast(value: float | list[float] | None, dimension: int) -> list[float] | None:
@@ -102,13 +113,15 @@ def _broadcast(value: float | list[float] | None, dimension: int) -> list[float]
 
 
 def check_variable_bounds(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that no lower bound exceeds its upper bound."""
     violations = []
     for var in parsed.variables:
         lowers = _broadcast(var.lower_bound, var.dimension)
         uppers = _broadcast(var.upper_bound, var.dimension)
         if lowers is None or uppers is None:
             continue
-        for lower, upper in zip(lowers, uppers):
+        # A length mismatch is reported by check_bound_dimensions, not here.
+        for lower, upper in zip(lowers, uppers, strict=False):
             if lower > upper:
                 violations.append(
                     f"Variable {var.name!r}: lower_bound ({lower}) "
@@ -119,6 +132,7 @@ def check_variable_bounds(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_normalized_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that no two names become the same once turned into identifiers."""
     violations: list[str] = []
 
     def _check(names: list[str], normalize_fn, label: str) -> list[str]:
@@ -317,16 +331,16 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
 
 
 def check_dimension(parsed: TomlProblemDefinition) -> list[str]:
-    violations = []
-    for var in parsed.variables:
-        if var.dimension < 1:
-            violations.append(
-                f"Variable {var.name!r}: dimension must be at least 1 (got {var.dimension})"
-            )
-    return violations
+    """Check that every variable has a dimension of at least 1."""
+    return [
+        f"Variable {var.name!r}: dimension must be at least 1 (got {var.dimension})"
+        for var in parsed.variables
+        if var.dimension < 1
+    ]
 
 
 def check_bound_dimensions(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that list-valued bounds and defaults match the dimension."""
     violations = []
     for var in parsed.variables:
         for field_name in ("lower_bound", "upper_bound", "default_value"):
@@ -357,6 +371,7 @@ def check_design_variable_bounds(parsed: TomlProblemDefinition) -> list[str]:
     # Missing bounds are allowed: GEMSEO maps an absent lower/upper bound to
     # -inf/+inf respectively. Only an explicit, equal pair of
     # bounds is invalid, as it would pin the variable to a constant.
+    """Check that no design variable has equal lower and upper bounds."""
     violations = []
     for name, var in _design_variables(parsed):
         if (
@@ -375,6 +390,7 @@ def check_design_variable_has_default(parsed: TomlProblemDefinition) -> list[str
     # A design variable needs a starting point (x0). GEMSEO has no current value
     # for it without a default, so a scenario cannot begin optimizing. Coupling
     # and other non-design variables may omit their default.
+    """Check that every design variable has a default value."""
     violations = []
     for name, var in _design_variables(parsed):
         if var.default_value is None:
@@ -387,6 +403,7 @@ def check_design_variable_has_default(parsed: TomlProblemDefinition) -> list[str
 
 
 def check_default_value_in_bounds(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that default values lie within their bounds."""
     violations = []
     for var in parsed.variables:
         defaults = _broadcast(var.default_value, var.dimension)
@@ -422,6 +439,7 @@ def _disc_outputs_for_scenario(
 
 
 def check_objective_is_output(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that each objective is an output of a scenario discipline."""
     violations = []
     for scenario_name, scenario in parsed.scenarios.items():
         outputs = _disc_outputs_for_scenario(parsed, scenario.disciplines)
@@ -441,6 +459,7 @@ def check_objective_is_output(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_objective_is_scalar(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that each objective variable has dimension 1."""
     var_map = {v.name: v for v in parsed.variables}
     violations = []
     for scenario_name, scenario in parsed.scenarios.items():
@@ -458,6 +477,7 @@ def check_objective_is_scalar(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_constraint_outputs(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that each constraint is an output of a scenario discipline."""
     violations = []
     for scenario_name, scenario in parsed.scenarios.items():
         outputs = _disc_outputs_for_scenario(parsed, scenario.disciplines)
@@ -478,6 +498,7 @@ def check_constraint_outputs(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_observable_outputs(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that each observable is an output of a scenario discipline."""
     violations = []
     for scenario_name, scenario in parsed.scenarios.items():
         outputs = _disc_outputs_for_scenario(parsed, scenario.disciplines)
@@ -497,6 +518,7 @@ def check_observable_outputs(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_orphan_variables(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that every declared variable is used somewhere."""
     referenced: set[str] = set()
     for disc in parsed.disciplines.values():
         referenced.update(disc.inputs)
@@ -508,17 +530,16 @@ def check_orphan_variables(parsed: TomlProblemDefinition) -> list[str]:
             referenced.add(constraint.variable)
         referenced.update(scenario.observables)
 
-    violations = []
-    for var in parsed.variables:
-        if var.name not in referenced:
-            violations.append(
-                f"Variable {var.name!r} is declared in [[variables]] but never referenced "
-                f"by any discipline or scenario."
-            )
-    return violations
+    return [
+        f"Variable {var.name!r} is declared in [[variables]] but never referenced "
+        f"by any discipline or scenario."
+        for var in parsed.variables
+        if var.name not in referenced
+    ]
 
 
 def check_discipline_inputs(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that every discipline has at least one input."""
     violations = []
     for disc_name, disc in parsed.disciplines.items():
         if not disc.inputs:
@@ -530,6 +551,7 @@ def check_discipline_inputs(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_discipline_outputs(parsed: TomlProblemDefinition) -> list[str]:
+    """Warn about disciplines with no outputs."""
     warnings = []
     for disc_name, disc in parsed.disciplines.items():
         if not disc.outputs:
@@ -541,6 +563,7 @@ def check_discipline_outputs(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_missing_units(parsed: TomlProblemDefinition) -> list[str]:
+    """Warn about variables with no unit."""
     return [
         f"Variable {var.name!r} has no unit defined - units improve the "
         f"generated documentation. Set unit to an empty string to suppress "
@@ -551,23 +574,31 @@ def check_missing_units(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_design_variable_not_output(parsed: TomlProblemDefinition) -> list[str]:
-    violations = []
-    for scenario_name, scenario in parsed.scenarios.items():
-        for disc_name in scenario.disciplines:
-            if disc_name not in parsed.disciplines:
-                continue
-            disc_outputs = set(parsed.disciplines[disc_name].outputs)
-            for dv in scenario.design_variables:
-                if dv in disc_outputs:
-                    violations.append(
-                        f"Scenario {scenario_name!r}: design variable {dv!r} is also "
-                        f"an output of discipline {disc_name!r} - a design variable "
-                        f"cannot be computed by a discipline."
-                    )
-    return violations
+    """Check that no design variable is computed by a discipline of its scenario."""
+    return [
+        f"Scenario {scenario_name!r}: design variable {dv!r} is also "
+        f"an output of discipline {disc_name!r} - a design variable "
+        f"cannot be computed by a discipline."
+        for scenario_name, scenario in parsed.scenarios.items()
+        for disc_name in scenario.disciplines
+        if disc_name in parsed.disciplines
+        for dv in scenario.design_variables
+        if dv in parsed.disciplines[disc_name].outputs
+    ]
 
 
 def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
+    """Run every semantic check.
+
+    Args:
+        parsed: The parsed TOML problem definition.
+
+    Returns:
+        The errors and the warnings.
+
+    Raises:
+        NotImplementedError: If the problem uses a feature gantry doesn't support yet.
+    """
     assert_supported(parsed)
     errors: list[str] = []
     warnings: list[str] = []

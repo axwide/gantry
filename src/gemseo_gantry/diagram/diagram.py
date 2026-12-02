@@ -1,3 +1,5 @@
+"""Draw N2 and XDSM diagrams with GEMSEO from a problem definition."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -11,6 +13,13 @@ from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Scenar
 
 
 def generate_n2(problem: ProblemDefinition, output_dir: Path, fmt: str = "pdf") -> None:
+    """Draw the N2 diagram of the problem's disciplines.
+
+    Args:
+        problem: The problem definition.
+        output_dir: The directory to write ``n2.<fmt>`` into, created if needed.
+        fmt: The file format, as a matplotlib file extension.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
@@ -85,6 +94,15 @@ def _build_dummy_scenario(
 
 
 def generate_xdsm(problem: ProblemDefinition, output_dir: Path) -> None:
+    """Draw the XDSM of the problem's root scenario.
+
+    Args:
+        problem: The problem definition.
+        output_dir: The directory to write the XDSM into, created if needed.
+
+    Raises:
+        ValueError: If the problem defines no scenario.
+    """
     if not problem.scenarios:
         raise ValueError(
             "Cannot generate XDSM: no scenarios defined in the problem definition."

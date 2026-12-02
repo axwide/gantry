@@ -1,3 +1,5 @@
+"""The ``gantry validate`` command."""
+
 from __future__ import annotations
 
 import io
@@ -191,7 +193,7 @@ def validate(
             emit_json(envelope)
         else:
             emit_human(envelope, console)
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
     invocation = invocation_from_ctx(ctx, toml=path.name)
     out_console = Console(file=io.StringIO()) if quiet else console

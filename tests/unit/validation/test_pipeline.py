@@ -40,10 +40,8 @@ name = "h"
 # unit, data_type, dimension missing
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="unit|data_type|dimension"):
         validate_toml(p)
-    msg = str(exc_info.value)
-    assert "unit" in msg or "data_type" in msg or "dimension" in msg
 
 
 def test_invalid_scenario_type_raises_value_error(tmp_path):
@@ -63,10 +61,8 @@ scenario_type = "INVALID"
 variable = "y"
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="scenario_type|DOE|MDO"):
         validate_toml(p)
-    msg = str(exc_info.value)
-    assert "scenario_type" in msg or "DOE" in msg or "MDO" in msg
 
 
 def test_extra_field_in_discipline_raises(tmp_path):
@@ -79,9 +75,8 @@ outputs = ["duty_cycle"]
 unknown_key = "oops"
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="unknown_key"):
         validate_toml(p)
-    assert "unknown_key" in str(exc_info.value)
 
 
 def test_extra_field_at_top_level_raises(tmp_path):
@@ -96,9 +91,8 @@ outputs = ["duty_cycle"]
 key = "value"
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="custom_section"):
         validate_toml(p)
-    assert "custom_section" in str(exc_info.value)
 
 
 def test_fmt_pydantic_error_without_location() -> None:
@@ -122,7 +116,9 @@ outputs = ["duty_cycle"]
 unknown_key = "oops"
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(
+        ValueError, match="disciplines -> drag -> unknown_key"
+    ) as exc_info:
         validate_toml(p)
     msg = str(exc_info.value)
     # loc is ('disciplines', 'drag', 'unknown_key') -> "disciplines -> drag -> unknown_key"
@@ -147,9 +143,8 @@ dimension = 1
 unknown_key = "oops"
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="unknown_key"):
         validate_toml(p)
-    assert "unknown_key" in str(exc_info.value)
 
 
 def test_extra_field_in_objective_raises(tmp_path):
@@ -169,9 +164,8 @@ variable = "y"
 unknown_key = "oops"
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="unknown_key"):
         validate_toml(p)
-    assert "unknown_key" in str(exc_info.value)
 
 
 def test_extra_field_in_constraint_raises(tmp_path):
@@ -194,9 +188,8 @@ variable = "y"
 unknown_key = "oops"
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="unknown_key"):
         validate_toml(p)
-    assert "unknown_key" in str(exc_info.value)
 
 
 def test_extra_field_in_scenario_raises(tmp_path):
@@ -216,9 +209,8 @@ unknown_key = "oops"
 variable = "y"
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="unknown_key"):
         validate_toml(p)
-    assert "unknown_key" in str(exc_info.value)
 
 
 def test_structural_error_stops_pipeline_before_semantic(tmp_path):
@@ -245,7 +237,7 @@ scenario_type = "INVALID"
 variable = "y"
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="scenario_type") as exc_info:
         validate_toml(p)
     # Must be a structural error message, not a semantic one about 'y' missing from variables
     assert "semantic" not in str(exc_info.value).lower()
@@ -267,9 +259,8 @@ inputs = ["h"]
 outputs = ["duty_cycle"]
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="duty_cycle"):
         validate_toml(p)
-    assert "duty_cycle" in str(exc_info.value)
 
 
 def test_all_semantic_violations_reported_together(tmp_path):
@@ -292,7 +283,7 @@ disciplines = ["drag", "power", "ghost"]
 variable = "duty_cycle"
 """,
     )
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="duty_cycle") as exc_info:
         validate_toml(p)
     msg = str(exc_info.value)
     assert "duty_cycle" in msg  # double-output
