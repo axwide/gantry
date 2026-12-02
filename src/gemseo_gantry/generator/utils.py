@@ -13,4 +13,4 @@ def generate_coupling_diagrams(scenario: MDOScenario, save_folder: Path) -> None
         cast(Sequence[Discipline], scenario.disciplines),
         file_path=save_folder / "n2.png",
     )
-    generate_xdsm(scenario, directory_path=save_folder)  # type: ignore[arg-type]  # XDSMizer handles MDOScenario explicitly (xdsmizer.py:27); GEMSEO annotation defect
+    generate_xdsm(scenario, directory_path=save_folder)

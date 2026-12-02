@@ -61,11 +61,11 @@ class Drag(DragBase):
 `gantry` writes files. It doesn't run your analysis. The generated `execute_<Scenario>.py` and your disciplines are plain Python that import GEMSEO, so run them in a project that has GEMSEO and whatever else your physics code needs:
 
 ```bash
-uv add "gemseo>=7.0.0rc0"
+uv add "gemseo>=7.0.0rc0,<8"
 uv run execute_<Scenario>.py
 ```
 
-You manage that environment yourself, and it's separate from the one `gantry` is installed in. The generated code needs GEMSEO 7 (for now the 7.0.0rc0 release candidate) or later, not the exact version `gantry` happens to use.
+You manage that environment yourself, and it's separate from the one `gantry` is installed in. The generated code needs GEMSEO 7 (for now the 7.0.0rc0 release candidate), not the exact version `gantry` happens to use. GEMSEO 8 will remove names that GEMSEO 7 still accepts, so keep the `<8` cap until `gantry` supports it.
 
 ## How it works
 

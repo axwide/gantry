@@ -47,9 +47,10 @@ jobs:
               gantry scaffold --runnable --json "$fixture.toml" | jq -e .success
             )
           done
-      # Follows "Running the generated code" in the README. The stubs return
-      # placeholder outputs, so this checks that generated code runs on GEMSEO,
-      # not the numbers.
+      # Follows "Running the generated code" in the README, minus its <8 cap:
+      # this job is the early warning, so it takes the newest GEMSEO there is.
+      # The stubs return placeholder outputs, so this checks that generated
+      # code runs on GEMSEO, not the numbers.
       - name: Run the generated code
         working-directory: ${{ runner.temp }}
         run: |
@@ -57,7 +58,7 @@ jobs:
             (
               cd "$fixture"
               uv init --bare
-              uv add "gemseo>=7.0.0rc0,<8"
+              uv add "gemseo>=7.0.0rc0"
               uv pip list | grep -i '^gemseo '
               for script in execute_*.py load_*.py; do uv run "$script"; done
             )
