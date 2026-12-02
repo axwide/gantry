@@ -76,12 +76,14 @@ uv pip install "bump-gemseo @ git+https://gitlab.com/gemseo/dev/bump-gemseo.git@
 uv run bump-gemseo disciplines execute_*.py load_*.py
 ```
 
-Then move the project to GEMSEO 7, upgrade `gantry` and run `gantry build`. The codemod marks what it couldn't rewrite with `# TODO(bump-gemseo)` comments. It can't infer the type of the scenario that `construct_<Scenario>()` returns, so check these by hand:
+Run it before you rebuild `lib/`: the old `lib/` tells the codemod what type each scenario is, so it can migrate calls like `scenario.execute(...)` and `scenario.save_optimization_history(...)` too.
 
-- `scenario.execute(algo_settings_model=...)` and `scenario.set_algorithm(algo_settings_model=...)` take the settings as a single positional argument.
-- `scenario.save_optimization_history(...)` is now `scenario.to_hdf(...)`.
-- `meta.output_names_to_constraint_names` is now `meta.output_name_to_constraint_names`.
-- `_run` returns `StrKeyMapping`, not `StrKeyMapping | None`. Your type checker flags this one once `lib/` is rebuilt.
+Then move the project to GEMSEO 7 (`uv add "gemseo>=7.0.0rc0"`), upgrade `gantry` and run `gantry build`. Search for `# TODO(bump-gemseo)` comments, which mark what the codemod couldn't rewrite. In a scaffolded project that's `meta.output_names_to_constraint_names` in `load_*.py`, which is now `meta.output_name_to_constraint_names`.
+
+Your type checker then flags the rest:
+
+- `_run` returns `StrKeyMapping`, not `StrKeyMapping | None`.
+- `set_differentiation_method` takes the enum, e.g. `scenario.DifferentiationMethod.FINITE_DIFFERENCES` instead of `"finite_differences"`. The string still works at runtime.
 
 ## How it works
 
