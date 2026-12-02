@@ -38,18 +38,18 @@ def execute_{{ root_name }}():
     )
 {%- if not sc.is_root %}
     # No analytic Jacobians: approximate the gradients by finite differences.
-    {{ sc.var }}.set_differentiation_method("finite_differences")
+    {{ sc.var }}.set_differentiation_method({{ sc.var }}.DifferentiationMethod.FINITE_DIFFERENCES)
     {{ sc.var }}.set_algorithm(SLSQP_Settings(max_iter=3))  # placeholder parameters
 {%- endif %}
 {% endfor %}
 {%- if root_is_doe %}
-    {{ root_var }}.execute(LHS_Settings(n_samples=3))  # placeholder parameters
+    _ = {{ root_var }}.execute(LHS_Settings(n_samples=3))  # placeholder parameters
 {%- elif root_has_sub_scenarios %}
-    {{ root_var }}.execute(COBYQA_Settings(max_iter=3))  # placeholder parameters
+    _ = {{ root_var }}.execute(COBYQA_Settings(max_iter=3))  # placeholder parameters
 {%- else %}
     # No analytic Jacobians: approximate the gradients by finite differences.
-    {{ root_var }}.set_differentiation_method("finite_differences")
-    {{ root_var }}.execute(SLSQP_Settings(max_iter=3))  # placeholder parameters
+    {{ root_var }}.set_differentiation_method({{ root_var }}.DifferentiationMethod.FINITE_DIFFERENCES)
+    _ = {{ root_var }}.execute(SLSQP_Settings(max_iter=3))  # placeholder parameters
 {%- endif %}
     return {{ root_var }}
 

@@ -301,12 +301,15 @@ def test_scenario_structure_and_construct(all_problem_defs, temp_generated_dir):
 
 
 def test_generated_lib_basedpyright_clean(tmp_path):
-    """Every generated lib/ and its discipline scaffolds pass basedpyright.
+    """Every generated lib/ and its scaffolds pass basedpyright.
 
     The scaffolds are checked alongside the lib because they're the first
-    consumer of its API: they pass GEMSEO's ``input_data`` (a ``StrKeyMapping``)
-    to ``<Discipline>Inputs.from_dict``, so a too-narrow parameter type there
-    shows up as an error in every freshly scaffolded discipline.
+    consumers of its API: the discipline stubs pass GEMSEO's ``input_data`` (a
+    ``StrKeyMapping``) to ``<Discipline>Inputs.from_dict``, so a too-narrow parameter
+    type there shows up as an error in every freshly scaffolded discipline. The
+    executor and loader call GEMSEO's scenario API directly, so a GEMSEO signature
+    change (such as ``set_differentiation_method`` taking an enum in GEMSEO 7)
+    shows up there first.
 
     All fixtures are checked in a *single* basedpyright invocation rather than one
     subprocess per fixture: the type checker's cold start (and the surrounding
@@ -332,10 +335,8 @@ def test_generated_lib_basedpyright_clean(tmp_path):
     """
     import json
 
-    from gemseo_gantry.generator.lib_generator import (
-        generate_discipline_scaffold,
-        generate_lib,
-    )
+    from gemseo_gantry.generator.lib_generator import generate_lib
+    from gemseo_gantry.generator.scaffold_generator import generate_scaffold
     from gemseo_gantry.validation.pipeline import validate_toml
 
     project_dirs: list[Path] = []
@@ -349,9 +350,15 @@ def test_generated_lib_basedpyright_clean(tmp_path):
         project_dir = tmp_path / toml_path.stem
         generate_lib(problem, project_dir)
         scaffold_dir = project_dir / "disciplines"
-        scaffold_dir.mkdir()
-        generate_discipline_scaffold(problem, scaffold_dir, lib_package="lib")
+        generate_scaffold(
+            problem,
+            disciplines_into=scaffold_dir,
+            lib_dir=project_dir / "lib",
+            import_root=project_dir,
+        )
         project_dirs.append(project_dir)
+        # The most specific root comes first: basedpyright uses the first match, and
+        # the project root holding the executor and loader contains the other two.
         environments += [
             {"root": str(project_dir / "lib")},
             {
@@ -360,6 +367,7 @@ def test_generated_lib_basedpyright_clean(tmp_path):
                 "reportUnreachable": "none",
                 "reportImplicitOverride": "none",
             },
+            {"root": str(project_dir)},
         ]
 
     config = {
