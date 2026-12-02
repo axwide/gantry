@@ -25,7 +25,9 @@ Issues, milestones and planning live in the private repository `axwide/gantry-in
 
 ## Branches for Claude sessions
 
-Work on branches named by the contributor guide's Conventional Branch rule, e.g. `feat/53-gemseo-7-port`, not on a session-generated `claude/...` branch. Create the branch if it doesn't exist and push to it when you're done. If a task names an existing branch, such as an open PR's head, commit and push there. Never force-push, and never push to `main`.
+Do new work on the `claude/...` branch the session gives you. It's exempt from the Conventional Branch naming rule in the contributor guide. If a task names an existing branch, such as an open PR's head, commit and push there instead. Never force-push, and never push to `main`.
+
+Since the branch name doesn't carry the issue number, put the reference in the PR title or body, e.g. `Refs axwide/gantry-internal#53`.
 
 ## Writing style
 

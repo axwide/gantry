@@ -48,7 +48,7 @@ Write for maintainability and refactorability. Assume some future change you can
 
 ## Branches, commits and pull requests
 
-- **Branches** follow the [Conventional Branch](https://conventional-branch.github.io/) naming convention, including the issue number when there is one, e.g. `feat/42-vector-objectives` or `fix/17-dry-run-output`.
+- **Branches** follow the [Conventional Branch](https://conventional-branch.github.io/) naming convention, including the issue number when there is one, e.g. `feat/42-vector-objectives` or `fix/17-dry-run-output`. Branches made by Claude Code sessions keep their generated `claude/...` name instead, and reference the issue in the PR.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/) (enforced by the `commit-msg` hook), e.g. `feat: support vector objectives`.
 - **Pull requests** are opened as **drafts** until the change is complete; CI runs once a PR is marked ready for review. When the linked issue belongs to a milestone, add the PR to the same milestone.
 
