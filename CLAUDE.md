@@ -19,6 +19,14 @@ Follow the contributor guide. All of it applies, including the docstring, lazy-i
 
 When following "Idiomatic by default", apply minor divergences silently; flag the ones that touch intent or a requirement to the user.
 
+## Issues and planning
+
+Issues, milestones and planning live in the private repository `axwide/gantry-internal`, not here. This repository's issue tracker is for outside reports. Read the issue there before starting on a task, and refer to it as `axwide/gantry-internal#<n>` from this repository, since a bare `#<n>` links to an unrelated number here.
+
+## Branches for Claude sessions
+
+Work on branches named by the contributor guide's Conventional Branch rule, e.g. `feat/53-gemseo-7-port`, not on a session-generated `claude/...` branch. Create the branch if it doesn't exist and push to it when you're done. If a task names an existing branch, such as an open PR's head, commit and push there. Never force-push, and never push to `main`.
+
 ## Writing style
 
 Write in a natural, direct human voice. Lead with the point. Use plain words,
