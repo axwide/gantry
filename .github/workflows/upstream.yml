@@ -63,3 +63,24 @@ jobs:
               for script in execute_*.py load_*.py; do uv run "$script"; done
             )
           done
+      # The steps above only show that generated code runs. Sellar with its
+      # real disciplines (the fixture the numeric end-to-end pytest uses) shows
+      # it still computes the right thing: a GEMSEO release that changes what
+      # the generated scenario solves moves the optimum, and check_optimum.py
+      # fails.
+      - name: Solve Sellar and check the optimum
+        working-directory: ${{ runner.temp }}
+        run: |
+          fixture="$GITHUB_WORKSPACE/tests/fixtures/sellar_project"
+          mkdir sellar && cd sellar
+          cp "$fixture/sellar.toml" .
+          gantry build --json sellar.toml | jq -e .success
+          gantry scaffold --json sellar.toml | jq -e .success
+          cp -r "$fixture/disciplines" .
+          cp "$fixture/execute_Sellar.py" "$fixture/check_optimum.py" .
+          uv init --bare
+          uv add "gemseo>=7.0.0rc0"
+          uv pip list | grep -i '^gemseo '
+          uv run execute_Sellar.py
+          uv run check_optimum.py
+          uv run load_Sellar.py
