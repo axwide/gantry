@@ -42,7 +42,7 @@ gantry build               # 3. generate the disposable lib/ package
 gantry scaffold            # 4. write your discipline stubs and scenario executor, once
 ```
 
-Then fill in the physics. A scaffolded discipline is a thin subclass of a generated base class and works with typed inputs and outputs:
+Then fill in the physics and the solver settings. Every spot you're meant to edit is marked with a `TODO(gantry)` comment, so `grep -rn "TODO(gantry)"` (or your editor's TODO list) shows what's left. A scaffolded discipline is a thin subclass of a generated base class and works with typed inputs and outputs:
 
 ```python
 from lib.Drag_base import DragBase

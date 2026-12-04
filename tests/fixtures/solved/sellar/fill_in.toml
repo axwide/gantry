@@ -1,4 +1,3 @@
-# Placeholder settings in the scaffolded executor, and what fill_in.py puts in
-# their place.
-[executor.replace]
-"SLSQP_Settings(max_iter=3)" = "SLSQP_Settings(max_iter=100)"
+# Settings for the executor's TODO(gantry) placeholders, by variable name.
+[executor]
+sellar_algorithm = "SLSQP_Settings(max_iter=100)"

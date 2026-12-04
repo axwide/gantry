@@ -7,16 +7,17 @@ generate `lib/` and the scaffold from that TOML, then run `fill_in.py`, which
 edits the scaffolded files the way a user fills them in:
 
 - `physics.py`: the physics, one function per discipline in `COMPUTE`.
-  `fill_in.py` replaces each stub's computation block (between the "Start of
-  your analysis computation" and "End" markers, plus the
-  `raise NotImplementedError`) with a call into it.
-- `fill_in.toml`: the executor's placeholder settings and their real values.
+  `fill_in.py` replaces each stub's `TODO(gantry): begin compute` ... `end
+  compute` block with a call into it.
+- `fill_in.toml`: real values for the executor's `TODO(gantry)` placeholder
+  settings, keyed by variable name.
 - `reference.toml`: the reference optimum (objective, design values and
   tolerances) and the HDF5 file the run writes it to.
 
 Everything that runs, apart from the physics and the settings, is what gantry
-generated. If a scaffold template changes so that a marker or placeholder
-moves, `fill_in.py` fails and says which one.
+generated. `fill_in.py` finds the spots by their `TODO(gantry)` tags, so the
+wording around them can change freely. If a tag or a named setting goes
+missing, it fails and says which one.
 
 | problem | shape | reference |
 |---|---|---|

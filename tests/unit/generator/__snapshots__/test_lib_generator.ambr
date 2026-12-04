@@ -542,7 +542,7 @@
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
           inputs = DragInputs.from_dict(input_data)
   
-          # -------------------- Start of your analysis computation -------------------- #
+          # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
           _ = inputs.a_bus
           _ = inputs.a_panel
@@ -557,9 +557,8 @@
           outputs = DragOutputs(
               duty_cycle=out1,
           )
-          # --------------------- End of your analysis computation --------------------- #
-  
-          raise NotImplementedError  # Remove this line once the computation is written.
+          raise NotImplementedError
+          # TODO(gantry): end compute
           return outputs
   
   '''
@@ -580,7 +579,7 @@
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
           inputs = LinkInputs.from_dict(input_data)
   
-          # -------------------- Start of your analysis computation -------------------- #
+          # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
           _ = inputs.d_min
           _ = inputs.eb_n0_req
@@ -599,9 +598,8 @@
           outputs = LinkOutputs(
               link_margin=out1,
           )
-          # --------------------- End of your analysis computation --------------------- #
-  
-          raise NotImplementedError  # Remove this line once the computation is written.
+          raise NotImplementedError
+          # TODO(gantry): end compute
           return outputs
   
   '''
@@ -622,7 +620,7 @@
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
           inputs = MassInputs.from_dict(input_data)
   
-          # -------------------- Start of your analysis computation -------------------- #
+          # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
           _ = inputs.a_panel
           _ = inputs.m_bus
@@ -635,9 +633,8 @@
           outputs = MassOutputs(
               m_total=out1,
           )
-          # --------------------- End of your analysis computation --------------------- #
-  
-          raise NotImplementedError  # Remove this line once the computation is written.
+          raise NotImplementedError
+          # TODO(gantry): end compute
           return outputs
   
   '''
@@ -658,7 +655,7 @@
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
           inputs = PowerInputs.from_dict(input_data)
   
-          # -------------------- Start of your analysis computation -------------------- #
+          # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
           _ = inputs.a_panel
           _ = inputs.duty_cycle
@@ -676,9 +673,8 @@
           outputs = PowerOutputs(
               power_margin=out1,
           )
-          # --------------------- End of your analysis computation --------------------- #
-  
-          raise NotImplementedError  # Remove this line once the computation is written.
+          raise NotImplementedError
+          # TODO(gantry): end compute
           return outputs
   
   '''
@@ -699,7 +695,7 @@
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
           inputs = DragInputs.from_dict(input_data)
   
-          # -------------------- Start of your analysis computation -------------------- #
+          # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
           _ = inputs.a_bus
           _ = inputs.a_panel
@@ -714,8 +710,7 @@
           outputs = DragOutputs(
               duty_cycle=out1,
           )
-          # --------------------- End of your analysis computation --------------------- #
-  
+          # TODO(gantry): end compute
           return outputs
   
   '''
@@ -736,7 +731,7 @@
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
           inputs = LinkInputs.from_dict(input_data)
   
-          # -------------------- Start of your analysis computation -------------------- #
+          # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
           _ = inputs.d_min
           _ = inputs.eb_n0_req
@@ -755,8 +750,7 @@
           outputs = LinkOutputs(
               link_margin=out1,
           )
-          # --------------------- End of your analysis computation --------------------- #
-  
+          # TODO(gantry): end compute
           return outputs
   
   '''
@@ -777,7 +771,7 @@
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
           inputs = MassInputs.from_dict(input_data)
   
-          # -------------------- Start of your analysis computation -------------------- #
+          # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
           _ = inputs.a_panel
           _ = inputs.m_bus
@@ -790,8 +784,7 @@
           outputs = MassOutputs(
               m_total=out1,
           )
-          # --------------------- End of your analysis computation --------------------- #
-  
+          # TODO(gantry): end compute
           return outputs
   
   '''
@@ -812,7 +805,7 @@
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
           inputs = PowerInputs.from_dict(input_data)
   
-          # -------------------- Start of your analysis computation -------------------- #
+          # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
           _ = inputs.a_panel
           _ = inputs.duty_cycle
@@ -830,8 +823,7 @@
           outputs = PowerOutputs(
               power_margin=out1,
           )
-          # --------------------- End of your analysis computation --------------------- #
-  
+          # TODO(gantry): end compute
           return outputs
   
   '''

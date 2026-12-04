@@ -1,6 +1,6 @@
-# Placeholder settings in the scaffolded executor, and what fill_in.py puts in
-# their place. The SLSQP one is each sub-scenario's, the COBYQA one the system
-# scenario's.
-[executor.replace]
-"SLSQP_Settings(max_iter=3)" = "SLSQP_Settings(max_iter=30)"
-"COBYQA_Settings(max_iter=3)" = "COBYQA_Settings(max_iter=50)"
+# Settings for the executor's TODO(gantry) placeholders, by variable name.
+[executor]
+structure_scenario_algorithm = "SLSQP_Settings(max_iter=30)"
+aerodynamics_scenario_algorithm = "SLSQP_Settings(max_iter=30)"
+propulsion_scenario_algorithm = "SLSQP_Settings(max_iter=30)"
+system_scenario_algorithm = "COBYQA_Settings(max_iter=50)"
