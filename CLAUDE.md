@@ -29,6 +29,10 @@ Do new work on the `claude/...` branch the session gives you. It's exempt from t
 
 Since the branch name doesn't carry the issue number, put the reference in the PR title or body, e.g. `Refs axwide/gantry-internal#53`.
 
+## CodeRabbit
+
+CodeRabbit reviews PRs here, configured in `.coderabbit.yaml`. It doesn't review automatically (the repo is under its star threshold), so trigger a review with an `@coderabbitai review` PR comment. When its feedback shows a pattern that better instructions would fix, such as repeated noise on something that's intentional or a miss on one of our conventions, propose a change to `.coderabbit.yaml` (path instructions, path filters) instead of only answering the comment.
+
 ## Writing style
 
 Write in a natural, direct human voice. Lead with the point. Use plain words,

@@ -37,10 +37,15 @@ reviews:
         that the output is valid, idiomatic GEMSEO and Python, and that values
         from the problem-definition TOML can't break out of the identifier or
         string they're rendered into.
+        Scaffolded disciplines override `_run` on purpose. That's how GEMSEO
+        documents writing a discipline, so the stubs behave like any other
+        GEMSEO discipline. Don't suggest moving user code out of `_run`.
     - path: "tests/**"
       instructions: |
         Snapshot tests use syrupy. If a template changed, expect a matching
         snapshot update in the same PR.
+        Docstrings are optional here (ruff ignores the D rules in tests); a
+        descriptive test name is enough.
     - path: ".github/workflows/**"
       instructions: |
         Actions must be pinned to a full commit SHA with a version comment
