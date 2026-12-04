@@ -1,0 +1,4 @@
+# Placeholder settings in the scaffolded executor, and what fill_in.py puts in
+# their place.
+[executor.replace]
+"SLSQP_Settings(max_iter=3)" = "SLSQP_Settings(max_iter=100)"
