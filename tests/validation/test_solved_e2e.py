@@ -2,6 +2,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -51,9 +52,25 @@ def test_solved_project_reaches_reference_optimum(solved, tmp_path):
 
     (executor,) = tmp_path.glob("execute_*.py")
     (loader,) = tmp_path.glob("load_*.py")
-    for script in (executor, tmp_path / "check_optimum.py", loader):
+    for script in (executor, loader):
         proc = _run(script, cwd=tmp_path)
         assert proc.returncode == 0, (
             f"{script.name} failed (exit {proc.returncode}):\n"
             f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
         )
+
+    from gemseo.optimization import OptimizationProblem
+
+    ref = tomllib.loads((solved / "reference.toml").read_text())
+    problem = OptimizationProblem.from_hdf(tmp_path / ref["h5"])
+    solution = problem.solution
+    assert solution is not None
+    assert solution.is_feasible
+
+    def approx(expected):
+        return pytest.approx(expected, rel=ref["rtol"], abs=ref["atol"])
+
+    assert solution.f_opt == approx(ref["objective"])
+    design = problem.design_space.convert_array_to_dict(solution.x_opt)
+    for name, expected in ref["design"].items():
+        assert list(design[name]) == approx(expected), name

@@ -11,8 +11,8 @@ edits the scaffolded files the way a user fills them in:
   your analysis computation" and "End" markers, plus the
   `raise NotImplementedError`) with a call into it.
 - `fill_in.toml`: the executor's placeholder settings and their real values.
-- `check_optimum.py`: reads the run's HDF5 file and fails unless the optimum
-  matches the reference solution.
+- `reference.toml`: the reference optimum (objective, design values and
+  tolerances) and the HDF5 file the run writes it to.
 
 Everything that runs, apart from the physics and the settings, is what gantry
 generated. If a scaffold template changes so that a marker or placeholder
@@ -23,6 +23,7 @@ moves, `fill_in.py` fails and says which one.
 | `sellar` | single level, MDF, SLSQP | Sellar's analytic optimum |
 | `sobieski` | bilevel BCD, three sub-scenarios, COBYQA | GEMSEO's own Sobieski disciplines run without gantry |
 
-`fill_in.py` uses only the standard library, and `check_optimum.py` runs in the
-generated project's environment, so the upstream workflow can use both against
-the newest GEMSEO.
+The pytest test checks the optimum in-process against `reference.toml`. The
+upstream workflow runs the shared `check_optimum.py` against the same file,
+inside the generated project's environment, so it checks against the newest
+GEMSEO. `fill_in.py` uses only the standard library, so it runs there too.

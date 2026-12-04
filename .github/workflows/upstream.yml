@@ -67,7 +67,7 @@ jobs:
       # projects (real disciplines, the ones the numeric end-to-end pytest
       # uses) show it still computes the right thing: a GEMSEO release that
       # changes what a generated scenario solves moves the optimum, and
-      # check_optimum.py fails.
+      # check_optimum.py fails against the fixture's reference.toml.
       - name: Solve the fixture problems and check the optima
         working-directory: ${{ runner.temp }}
         run: |
@@ -82,6 +82,7 @@ jobs:
               uv add "gemseo>=7.0.0rc0"
               uv pip list | grep -i '^gemseo '
               uv run "$GITHUB_WORKSPACE/tests/fixtures/solved/fill_in.py" "$solved" .
-              for script in execute_*.py check_optimum.py load_*.py; do uv run "$script"; done
+              for script in execute_*.py load_*.py; do uv run "$script"; done
+              uv run "$GITHUB_WORKSPACE/tests/fixtures/solved/check_optimum.py" "$solved/reference.toml" .
             )
           done

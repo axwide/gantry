@@ -1,0 +1,10 @@
+# BiLevel BCD with the settings in fill_in.toml and GEMSEO's own Sobieski
+# disciplines, without gantry, on 6.3.3 and 7.0.0rc0. The range y_4 is
+# maximized, so GEMSEO stores the objective as -y_4.
+h5 = "SystemScenario.h5"
+objective = -4511.25
+rtol = 1e-3
+atol = 0.0
+
+[design]
+x_shared = [0.09, 60000.0, 1.4, 2.5, 70.0, 1500.0]

@@ -11,7 +11,7 @@ so the stubs and executor that run are the ones gantry generated:
   ``COMPUTE["<Name>"]`` from the fixture's ``physics.py``.
 - In the executor, each placeholder in the fixture's ``fill_in.toml``
   ``[executor.replace]`` table is replaced with its real setting.
-- ``physics.py`` and ``check_optimum.py`` are copied next to the executor.
+- ``physics.py`` is copied next to the executor.
 
 It fails if a marker or placeholder isn't found exactly where it's expected,
 so a change to the scaffold templates shows up here instead of being patched
@@ -72,8 +72,7 @@ def main(solved: Path, project: Path) -> None:
     spec = tomllib.loads((solved / "fill_in.toml").read_text())
     fill_in_executor(executors[0], spec["executor"]["replace"])
 
-    for name in ("physics.py", "check_optimum.py"):
-        shutil.copy(solved / name, project / name)
+    shutil.copy(solved / "physics.py", project / "physics.py")
 
 
 if __name__ == "__main__":
