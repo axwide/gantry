@@ -13,11 +13,11 @@ SOLVED = FIXTURES / "solved"
 _cli_runner = CliRunner()
 
 
-def _run(script: Path, cwd: Path) -> subprocess.CompletedProcess[str]:
+def _run(*args: str | Path, cwd: Path) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     env["PYTHONPATH"] = str(cwd)
     return subprocess.run(
-        [sys.executable, str(script)],
+        [sys.executable, *map(str, args)],
         check=False,
         cwd=cwd,
         capture_output=True,
@@ -45,13 +45,14 @@ def test_solved_project_reaches_reference_optimum(solved, tmp_path):
         result = _cli_runner.invoke(app, [*command, str(toml_path)])
         assert result.exit_code == 0, f"{command[0]} failed:\n{result.output}"
 
-    # Overwrite the scaffolded stubs and executor, as a user would fill them in.
-    shutil.copytree(solved, tmp_path, dirs_exist_ok=True)
+    # Edit the scaffolded stubs and executor in place, as a user would.
+    fill_in = _run(SOLVED / "fill_in.py", solved, tmp_path, cwd=tmp_path)
+    assert fill_in.returncode == 0, f"fill_in.py failed:\n{fill_in.stderr}"
 
     (executor,) = tmp_path.glob("execute_*.py")
     (loader,) = tmp_path.glob("load_*.py")
     for script in (executor, tmp_path / "check_optimum.py", loader):
-        proc = _run(script, tmp_path)
+        proc = _run(script, cwd=tmp_path)
         assert proc.returncode == 0, (
             f"{script.name} failed (exit {proc.returncode}):\n"
             f"stdout: {proc.stdout}\nstderr: {proc.stderr}"

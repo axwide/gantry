@@ -78,10 +78,10 @@ jobs:
               cp "$GITHUB_WORKSPACE/tests/fixtures/$fixture.toml" .
               gantry build --json "$fixture.toml" | jq -e .success
               gantry scaffold --json "$fixture.toml" | jq -e .success
-              cp -r "$solved"/. .
               uv init --bare
               uv add "gemseo>=7.0.0rc0"
               uv pip list | grep -i '^gemseo '
+              uv run "$GITHUB_WORKSPACE/tests/fixtures/solved/fill_in.py" "$solved" .
               for script in execute_*.py check_optimum.py load_*.py; do uv run "$script"; done
             )
           done
