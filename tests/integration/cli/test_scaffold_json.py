@@ -13,9 +13,8 @@ def _setup(tmp_path):
     return toml
 
 
-def test_scaffold_json_success(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    toml_path = _setup(tmp_path)
+def test_scaffold_json_success(tmp_wd):
+    toml_path = _setup(tmp_wd)
     runner.invoke(app, ["build", "problem.toml"])  # scaffold needs lib/
     result = runner.invoke(app, ["scaffold", "problem.toml", "-j"])
     assert result.exit_code == 0
@@ -32,9 +31,8 @@ def test_scaffold_json_success(tmp_path, monkeypatch):
     assert data["invocation"]["params"]["toml"] == toml_path.name
 
 
-def test_scaffold_json_skipped_on_second_run(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    _setup(tmp_path)
+def test_scaffold_json_skipped_on_second_run(tmp_wd):
+    _setup(tmp_wd)
     runner.invoke(app, ["build", "problem.toml"])
     runner.invoke(app, ["scaffold", "problem.toml"])  # first write
     result = runner.invoke(app, ["scaffold", "problem.toml", "-j"])  # all skipped
@@ -43,9 +41,8 @@ def test_scaffold_json_skipped_on_second_run(tmp_path, monkeypatch):
     assert any(a["status"] == "skipped" for a in data["artifacts"])
 
 
-def test_scaffold_json_without_build_is_usage_error(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    _setup(tmp_path)
+def test_scaffold_json_without_build_is_usage_error(tmp_wd):
+    _setup(tmp_wd)
     result = runner.invoke(app, ["scaffold", "problem.toml", "-j"])
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)

@@ -202,8 +202,7 @@ def test_json_missing_file(tmp_path: Path) -> None:
     assert data["errors"][0]["type"] == "file_not_found"
 
 
-def test_json_resolve_error_no_toml(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
+def test_json_resolve_error_no_toml(tmp_wd: Path) -> None:
     result = runner.invoke(get_app(), ["validate", "--json"])
     assert result.exit_code != 0
     data = json.loads(result.output)

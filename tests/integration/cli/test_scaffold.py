@@ -310,8 +310,7 @@ def test_scaffold_json_invalid_toml(tmp_path):
     assert len(data["errors"]) > 0
 
 
-def test_scaffold_json_resolve_error(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_scaffold_json_resolve_error(tmp_wd):
     result = runner.invoke(get_app(), ["scaffold", "--json"])
     assert result.exit_code != 0
     data = json.loads(result.output)
