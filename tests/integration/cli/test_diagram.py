@@ -214,7 +214,7 @@ def test_diagram_xdsm_no_scenario_error_message(tmp_path):
     from gemseo_gantry.model.data_model import Discipline, ProblemDefinition
 
     problem_no_scenarios = ProblemDefinition(
-        disciplines=[Discipline(name="D", inputs=["x"], outputs=["y"])],
+        disciplines=[Discipline(name="D", module="d", inputs=["x"], outputs=["y"])],
         variables=[],
     )
     fake_result = ValidateResult(

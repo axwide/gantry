@@ -36,8 +36,8 @@ def test_scaffold_default_writes_disciplines_and_executor(tmp_path):
 
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
-    assert (tmp_path / "execute_Vleo.py").exists()
-    assert (tmp_path / "load_Vleo.py").exists()
+    assert (tmp_path / "execute_vleo.py").exists()
+    assert (tmp_path / "load_vleo.py").exists()
 
 
 def test_scaffold_only_disciplines(tmp_path):
@@ -50,8 +50,8 @@ def test_scaffold_only_disciplines(tmp_path):
 
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
-    assert not (tmp_path / "execute_Vleo.py").exists()
-    assert not (tmp_path / "load_Vleo.py").exists()
+    assert not (tmp_path / "execute_vleo.py").exists()
+    assert not (tmp_path / "load_vleo.py").exists()
 
 
 def test_scaffold_only_disciplines_long_form(tmp_path):
@@ -71,7 +71,7 @@ def test_scaffold_only_disciplines_long_form(tmp_path):
 
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
-    assert not (tmp_path / "execute_Vleo.py").exists()
+    assert not (tmp_path / "execute_vleo.py").exists()
 
 
 def test_scaffold_only_executor(tmp_path):
@@ -84,8 +84,8 @@ def test_scaffold_only_executor(tmp_path):
 
     assert result.exit_code == 0
     assert not (tmp_path / "disciplines").exists()
-    assert (tmp_path / "execute_Vleo.py").exists()
-    assert not (tmp_path / "load_Vleo.py").exists()
+    assert (tmp_path / "execute_vleo.py").exists()
+    assert not (tmp_path / "load_vleo.py").exists()
 
 
 def test_scaffold_only_loader(tmp_path):
@@ -98,8 +98,8 @@ def test_scaffold_only_loader(tmp_path):
 
     assert result.exit_code == 0
     assert not (tmp_path / "disciplines").exists()
-    assert not (tmp_path / "execute_Vleo.py").exists()
-    assert (tmp_path / "load_Vleo.py").exists()
+    assert not (tmp_path / "execute_vleo.py").exists()
+    assert (tmp_path / "load_vleo.py").exists()
 
 
 def test_scaffold_only_comma_separated(tmp_path):
@@ -112,8 +112,8 @@ def test_scaffold_only_comma_separated(tmp_path):
 
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
-    assert (tmp_path / "execute_Vleo.py").exists()
-    assert not (tmp_path / "load_Vleo.py").exists()
+    assert (tmp_path / "execute_vleo.py").exists()
+    assert not (tmp_path / "load_vleo.py").exists()
 
 
 def test_scaffold_only_repeated_flags(tmp_path):
@@ -135,8 +135,8 @@ def test_scaffold_only_repeated_flags(tmp_path):
 
     assert result.exit_code == 0
     assert not (tmp_path / "disciplines").exists()
-    assert (tmp_path / "execute_Vleo.py").exists()
-    assert (tmp_path / "load_Vleo.py").exists()
+    assert (tmp_path / "execute_vleo.py").exists()
+    assert (tmp_path / "load_vleo.py").exists()
 
 
 def test_scaffold_only_invalid_value(tmp_path):
@@ -157,7 +157,7 @@ def test_scaffold_write_once_skips_existing(tmp_path):
         get_app(),
         ["scaffold", str(toml_path), "--import-root", str(tmp_path)],
     )
-    drag_stub = tmp_path / "disciplines" / "Drag_scaffold.py"
+    drag_stub = tmp_path / "disciplines" / "drag.py"
     original_content = drag_stub.read_text(encoding="utf-8")
 
     # Second call - should skip
@@ -171,13 +171,13 @@ def test_scaffold_write_once_skips_existing(tmp_path):
     assert "skipped" in result.output.lower()
 
 
-def test_scaffold_force_overwrites(tmp_path):
+def test_scaffold_keeps_edits_and_has_no_force_option(tmp_path):
     toml_path = _setup(tmp_path)
     runner.invoke(
         get_app(),
         ["scaffold", str(toml_path), "--import-root", str(tmp_path)],
     )
-    drag_stub = tmp_path / "disciplines" / "Drag_scaffold.py"
+    drag_stub = tmp_path / "disciplines" / "drag.py"
     drag_stub.write_text("# modified", encoding="utf-8")
 
     result = runner.invoke(
@@ -185,8 +185,8 @@ def test_scaffold_force_overwrites(tmp_path):
         ["scaffold", str(toml_path), "--import-root", str(tmp_path), "--force"],
     )
 
-    assert result.exit_code == 0
-    assert drag_stub.read_text(encoding="utf-8") != "# modified"
+    assert result.exit_code != 0
+    assert drag_stub.read_text(encoding="utf-8") == "# modified"
 
 
 def test_scaffold_custom_directories(tmp_path):
@@ -222,7 +222,7 @@ def test_scaffold_runnable_writes_placeholder_stubs(tmp_path):
     )
 
     assert result.exit_code == 0
-    drag_stub = tmp_path / "disciplines" / "Drag_scaffold.py"
+    drag_stub = tmp_path / "disciplines" / "drag.py"
     assert drag_stub.exists()
     content = drag_stub.read_text(encoding="utf-8")
     assert "NotImplementedError" not in content
@@ -384,4 +384,4 @@ def test_scaffold_without_build_fails_with_hint(tmp_path):
     assert "gantry build" in result.output
     assert "--lib-dir" in result.output
     assert not (tmp_path / "disciplines").exists()
-    assert not (tmp_path / "execute_Vleo.py").exists()
+    assert not (tmp_path / "execute_vleo.py").exists()

@@ -1,11 +1,11 @@
 # serializer version: 1
-# name: test_generate_disciplines[Drag]
+# name: test_generate_disciplines[drag]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.Drag_base import DragBase
-  from generated.lib.Drag_io import (
+  from generated.lib.drag_base import DragBase
+  from generated.lib.drag_io import (
       DragInputs,
       DragOutputs,
   )
@@ -36,13 +36,13 @@
   
   '''
 # ---
-# name: test_generate_disciplines[Link]
+# name: test_generate_disciplines[link]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.Link_base import LinkBase
-  from generated.lib.Link_io import (
+  from generated.lib.link_base import LinkBase
+  from generated.lib.link_io import (
       LinkInputs,
       LinkOutputs,
   )
@@ -77,13 +77,13 @@
   
   '''
 # ---
-# name: test_generate_disciplines[Mass]
+# name: test_generate_disciplines[mass]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.Mass_base import MassBase
-  from generated.lib.Mass_io import (
+  from generated.lib.mass_base import MassBase
+  from generated.lib.mass_io import (
       MassInputs,
       MassOutputs,
   )
@@ -112,13 +112,13 @@
   
   '''
 # ---
-# name: test_generate_disciplines[Power]
+# name: test_generate_disciplines[power]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.Power_base import PowerBase
-  from generated.lib.Power_io import (
+  from generated.lib.power_base import PowerBase
+  from generated.lib.power_io import (
       PowerInputs,
       PowerOutputs,
   )
@@ -152,13 +152,13 @@
   
   '''
 # ---
-# name: test_generate_disciplines_runnable[Drag]
+# name: test_generate_disciplines_runnable[drag]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.Drag_base import DragBase
-  from generated.lib.Drag_io import (
+  from generated.lib.drag_base import DragBase
+  from generated.lib.drag_io import (
       DragInputs,
       DragOutputs,
   )
@@ -188,13 +188,13 @@
   
   '''
 # ---
-# name: test_generate_disciplines_runnable[Link]
+# name: test_generate_disciplines_runnable[link]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.Link_base import LinkBase
-  from generated.lib.Link_io import (
+  from generated.lib.link_base import LinkBase
+  from generated.lib.link_io import (
       LinkInputs,
       LinkOutputs,
   )
@@ -228,13 +228,13 @@
   
   '''
 # ---
-# name: test_generate_disciplines_runnable[Mass]
+# name: test_generate_disciplines_runnable[mass]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.Mass_base import MassBase
-  from generated.lib.Mass_io import (
+  from generated.lib.mass_base import MassBase
+  from generated.lib.mass_io import (
       MassInputs,
       MassOutputs,
   )
@@ -262,13 +262,13 @@
   
   '''
 # ---
-# name: test_generate_disciplines_runnable[Power]
+# name: test_generate_disciplines_runnable[power]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.Power_base import PowerBase
-  from generated.lib.Power_io import (
+  from generated.lib.power_base import PowerBase
+  from generated.lib.power_io import (
       PowerInputs,
       PowerOutputs,
   )
@@ -303,17 +303,16 @@
 # ---
 # name: test_generate_scenario_executor_snapshot
   '''
-  # ruff: noqa: N999
   from pathlib import Path
   
   from gemseo.formulation import MDF_Settings
   from gemseo.optimization import SLSQP_Settings
   
-  from disciplines.Drag_scaffold import Drag
-  from disciplines.Link_scaffold import Link
-  from disciplines.Mass_scaffold import Mass
-  from disciplines.Power_scaffold import Power
-  from generated.lib.Vleo import (
+  from disciplines.drag import Drag
+  from disciplines.link import Link
+  from disciplines.mass import Mass
+  from disciplines.power import Power
+  from generated.lib.vleo import (
       VleoDisciplines,
       construct_Vleo,
   )
@@ -342,7 +341,7 @@
   
   def main() -> None:
       scenario = execute_Vleo()
-      scenario.to_hdf(Path(__file__).parent / "Vleo.h5")
+      scenario.to_hdf(Path(__file__).parent / "vleo.h5")
   
   
   if __name__ == "__main__":
@@ -352,12 +351,11 @@
 # ---
 # name: test_generate_scenario_loader_snapshot
   '''
-  # ruff: noqa: N999
   from pathlib import Path
   
   from gemseo.optimization import OptimizationProblem
   
-  problem = OptimizationProblem.from_hdf(Path(__file__).parent / "Vleo.h5")
+  problem = OptimizationProblem.from_hdf(Path(__file__).parent / "vleo.h5")
   dataset = problem.to_dataset()
   
   meta = dataset.misc["optimization_metadata"]

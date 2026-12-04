@@ -116,9 +116,6 @@ def scaffold(
             show_default="cwd",
         ),
     ] = None,
-    force: Annotated[
-        bool, typer.Option("--force", "-f", help="Overwrite existing files")
-    ] = False,
     only: Annotated[
         list[str] | None,
         typer.Option(
@@ -259,7 +256,6 @@ def scaffold(
                 executor_into=resolved_executor_into,
                 import_root=resolved_import_root,
                 artifacts=artifacts,
-                force=force,
                 runnable=runnable,
             )
     # Report any failure in the CLI result, so --json always gets an envelope.

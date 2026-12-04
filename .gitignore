@@ -13,3 +13,4 @@ wheels/
 *.code-workspace
 .worktrees/
 .claude/worktrees
+.hypothesis/

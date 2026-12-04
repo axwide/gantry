@@ -12,8 +12,9 @@ import difflib
 from slugify import slugify
 
 from ..model.data_model import BILEVEL_FORMULATIONS, FormulationType
+from ..naming import lib_modules
 from ..parser.toml_data_model import TomlProblemDefinition
-from ..parser.utils import pascalify, sanitize_identifier
+from ..parser.utils import pascalify, sanitize_identifier, snakify
 
 
 def check_has_disciplines(parsed: TomlProblemDefinition) -> list[str]:
@@ -159,6 +160,32 @@ def check_normalized_name_collisions(parsed: TomlProblemDefinition) -> list[str]
     violations.extend(_check(list(parsed.scenarios), _pascal, "Scenario"))
     violations.extend(_check([v.name for v in parsed.variables], _slug, "Variable"))
     return violations
+
+
+def check_module_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that no two generated lib modules get the same file name.
+
+    File names are snake_case, so names that are distinct as classes can still
+    collide as files, e.g. a scenario ``DragBase`` and the base module of a
+    discipline ``Drag``.
+    """
+
+    def _forms(key: str) -> tuple[str, str]:
+        return sanitize_identifier(pascalify(key)), sanitize_identifier(snakify(key))
+
+    disciplines = [_forms(key) for key in parsed.disciplines]
+    scenarios = [_forms(key) for key in parsed.scenarios]
+    origins: dict[str, list[str]] = {}
+    for module, origin in lib_modules(disciplines, scenarios):
+        origins.setdefault(module, []).append(origin)
+    # Equal origins are two names that normalize to the same class name, which
+    # `check_normalized_name_collisions` already reports.
+    return [
+        f"{' and '.join(sources)} both generate the module {module}.py; "
+        "rename a discipline or scenario so that each file name is unique"
+        for module, sources in origins.items()
+        if len(set(sources)) > 1
+    ]
 
 
 def _scenario_has_sub(parsed: TomlProblemDefinition, scenario) -> bool:
@@ -614,6 +641,7 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     errors.extend(check_default_value_in_bounds(parsed))
     errors.extend(check_normalized_name_collisions(parsed))
     errors.extend(check_disjoint_discipline_scenario_names(parsed))
+    errors.extend(check_module_name_collisions(parsed))
     errors.extend(check_nesting_formulation(parsed))
     errors.extend(check_root_exists(parsed))
     errors.extend(check_dimension(parsed))

@@ -5,15 +5,15 @@ import pytest
 _TOML_PATH = Path(__file__).parent.parent.parent / "fixtures" / "vleo.toml"
 
 
-def _discipline_names():
-    """Discipline names from the TOML fixture, resolved at collection time so
+def _discipline_modules():
+    """Discipline modules from the TOML fixture, resolved at collection time so
     each discipline can be a separate parametrized test case."""
     from gemseo_gantry.parser.toml_parser import parse_toml
 
-    return [d.name for d in parse_toml(_TOML_PATH).disciplines]
+    return [d.module for d in parse_toml(_TOML_PATH).disciplines]
 
 
-DISCIPLINE_NAMES = _discipline_names()
+DISCIPLINE_MODULES = _discipline_modules()
 
 
 @pytest.fixture(scope="module")
@@ -37,26 +37,6 @@ def io_dir(problem_def, tmp_path_factory):
     out = tmp_path_factory.mktemp("io")
     generate_variables(problem_def, out)
     generate_discipline_io(problem_def, out)
-    return out
-
-
-@pytest.fixture(scope="module")
-def scaffold_dir(problem_def, tmp_path_factory):
-    """Generate all prerequisites + discipline scaffold once for the module."""
-    from gemseo_gantry.generator.lib_generator import (
-        generate_discipline_bases,
-        generate_discipline_grammars,
-        generate_discipline_io,
-        generate_discipline_scaffold,
-        generate_variables,
-    )
-
-    out = tmp_path_factory.mktemp("scaffold")
-    generate_variables(problem_def, out)
-    generate_discipline_io(problem_def, out)
-    generate_discipline_grammars(problem_def, out)
-    generate_discipline_bases(problem_def, out)
-    generate_discipline_scaffold(problem_def, out, lib_package="generated")
     return out
 
 
@@ -141,79 +121,36 @@ def test_lib_import_root_keyword_segment(tmp_path):
 
 def test_generate_discipline_grammars_complete(problem_def, grammars_dir):
     generated = {
-        f.stem.replace("_grammar", "") for f in grammars_dir.glob("*_grammar.py")
+        f.stem.removesuffix("_grammar") for f in grammars_dir.glob("*_grammar.py")
     }
-    assert generated == {d.name for d in problem_def.disciplines}
+    assert generated == {d.module for d in problem_def.disciplines}
 
 
-@pytest.mark.parametrize("discipline", DISCIPLINE_NAMES)
-def test_generate_discipline_grammars(grammars_dir, snapshot, discipline):
-    content = (grammars_dir / f"{discipline}_grammar.py").read_text(encoding="utf-8")
+@pytest.mark.parametrize("module", DISCIPLINE_MODULES)
+def test_generate_discipline_grammars(grammars_dir, snapshot, module):
+    content = (grammars_dir / f"{module}_grammar.py").read_text(encoding="utf-8")
     assert content == snapshot
 
 
 def test_generate_discipline_io_complete(problem_def, io_dir):
-    generated = {f.stem.replace("_io", "") for f in io_dir.glob("*_io.py")}
-    assert generated == {d.name for d in problem_def.disciplines}
+    generated = {f.stem.removesuffix("_io") for f in io_dir.glob("*_io.py")}
+    assert generated == {d.module for d in problem_def.disciplines}
 
 
-@pytest.mark.parametrize("discipline", DISCIPLINE_NAMES)
-def test_generate_discipline_io(io_dir, snapshot, discipline):
-    content = (io_dir / f"{discipline}_io.py").read_text(encoding="utf-8")
-    assert content == snapshot
-
-
-def test_generate_discipline_scaffold_complete(problem_def, scaffold_dir):
-    generated = {
-        f.stem.replace("_scaffold", "") for f in scaffold_dir.glob("*_scaffold.py")
-    }
-    assert generated == {d.name for d in problem_def.disciplines}
-
-
-@pytest.mark.parametrize("discipline", DISCIPLINE_NAMES)
-def test_generate_discipline_scaffold(scaffold_dir, snapshot, discipline):
-    content = (scaffold_dir / f"{discipline}_scaffold.py").read_text(encoding="utf-8")
-    assert content == snapshot
-
-
-@pytest.fixture(scope="module")
-def scaffold_runnable_dir(problem_def, tmp_path_factory):
-    """Generate scaffold files with runnable=True once for the module."""
-    from gemseo_gantry.generator.lib_generator import (
-        generate_discipline_grammars,
-        generate_discipline_io,
-        generate_discipline_scaffold,
-        generate_variables,
-    )
-
-    out = tmp_path_factory.mktemp("scaffold_runnable")
-    generate_variables(problem_def, out)
-    generate_discipline_io(problem_def, out)
-    generate_discipline_grammars(problem_def, out)
-    generate_discipline_scaffold(
-        problem_def, out, lib_package="generated", runnable=True
-    )
-    return out
-
-
-@pytest.mark.parametrize("discipline", DISCIPLINE_NAMES)
-def test_generate_discipline_scaffold_runnable(
-    scaffold_runnable_dir, snapshot, discipline
-):
-    content = (scaffold_runnable_dir / f"{discipline}_scaffold.py").read_text(
-        encoding="utf-8"
-    )
+@pytest.mark.parametrize("module", DISCIPLINE_MODULES)
+def test_generate_discipline_io(io_dir, snapshot, module):
+    content = (io_dir / f"{module}_io.py").read_text(encoding="utf-8")
     assert content == snapshot
 
 
 def test_generate_discipline_bases_complete(problem_def, bases_dir):
-    generated = {f.stem.replace("_base", "") for f in bases_dir.glob("*_base.py")}
-    assert generated == {d.name for d in problem_def.disciplines}
+    generated = {f.stem.removesuffix("_base") for f in bases_dir.glob("*_base.py")}
+    assert generated == {d.module for d in problem_def.disciplines}
 
 
-@pytest.mark.parametrize("discipline", DISCIPLINE_NAMES)
-def test_generate_discipline_bases(bases_dir, snapshot, discipline):
-    content = (bases_dir / f"{discipline}_base.py").read_text(encoding="utf-8")
+@pytest.mark.parametrize("module", DISCIPLINE_MODULES)
+def test_generate_discipline_bases(bases_dir, snapshot, module):
+    content = (bases_dir / f"{module}_base.py").read_text(encoding="utf-8")
     assert content == snapshot
 
 
@@ -242,7 +179,7 @@ def test_generate_scenario(problem_def, temp_generated_dir, snapshot):
 
     generate_scenario(problem_def, temp_generated_dir)
     scenario = problem_def.scenarios[0]
-    content = (temp_generated_dir / f"{scenario.name}.py").read_text(encoding="utf-8")
+    content = (temp_generated_dir / f"{scenario.module}.py").read_text(encoding="utf-8")
     assert content == snapshot
 
 
@@ -309,7 +246,7 @@ def test_generate_discipline_grammars_integer_field(tmp_path):
     problem = _mixed_type_problem_def()
     generate_discipline_grammars(problem, tmp_path)
 
-    content = (tmp_path / "Discipline1_grammar.py").read_text(encoding="utf-8")
+    content = (tmp_path / "discipline_1_grammar.py").read_text(encoding="utf-8")
     assert "n: NDArrayPydantic[np.int64]" in content
     assert "x: NDArrayPydantic" in content
     assert "x: NDArrayPydantic[np.int64]" not in content
@@ -326,7 +263,7 @@ def test_generate_discipline_io_integer_field(tmp_path):
     generate_variables(problem, tmp_path)
     generate_discipline_io(problem, tmp_path)
 
-    content = (tmp_path / "Discipline1_io.py").read_text(encoding="utf-8")
+    content = (tmp_path / "discipline_1_io.py").read_text(encoding="utf-8")
     assert "n: NDArray[np.integer]" in content
     assert "x: NDArray[np.floating]" in content
 
@@ -396,7 +333,7 @@ def test_generate_variables_includes_unit_in_docstring(tmp_path):
                 description="Orbit altitude",
             ),
         ],
-        disciplines=[Discipline(name="d", inputs=["altitude"])],
+        disciplines=[Discipline(name="d", module="d", inputs=["altitude"])],
     )
     generate_variables(problem, tmp_path)
     content = (tmp_path / "variables.py").read_text()
@@ -417,7 +354,7 @@ def test_generate_variables_no_brackets_when_unit_absent(tmp_path):
                 description="Orbit altitude",
             ),
         ],
-        disciplines=[Discipline(name="d", inputs=["altitude"])],
+        disciplines=[Discipline(name="d", module="d", inputs=["altitude"])],
     )
     generate_variables(problem, tmp_path)
     content = (tmp_path / "variables.py").read_text()
@@ -442,7 +379,9 @@ def test_generate_grammar_includes_unit_in_field_description(tmp_path):
                 name="y", unit="N", data_type="float", dimension=1, description="Force"
             ),
         ],
-        disciplines=[Discipline(name="disc", inputs=["x"], outputs=["y"])],
+        disciplines=[
+            Discipline(name="disc", module="disc", inputs=["x"], outputs=["y"])
+        ],
     )
     generate_discipline_grammars(problem, tmp_path)
     content = (tmp_path / "disc_grammar.py").read_text()
@@ -458,7 +397,7 @@ def test_generate_grammar_unit_only_no_description(tmp_path):
         variables=[
             Variable(name="x", unit="m", data_type="float", dimension=1),
         ],
-        disciplines=[Discipline(name="disc", inputs=["x"], outputs=[])],
+        disciplines=[Discipline(name="disc", module="disc", inputs=["x"], outputs=[])],
     )
     generate_discipline_grammars(problem, tmp_path)
     content = (tmp_path / "disc_grammar.py").read_text()
@@ -473,7 +412,7 @@ def test_generate_grammar_no_brackets_when_both_absent(tmp_path):
         variables=[
             Variable(name="x", unit=None, data_type="float", dimension=1),
         ],
-        disciplines=[Discipline(name="disc", inputs=["x"], outputs=[])],
+        disciplines=[Discipline(name="disc", module="disc", inputs=["x"], outputs=[])],
     )
     generate_discipline_grammars(problem, tmp_path)
     content = (tmp_path / "disc_grammar.py").read_text()
@@ -494,7 +433,7 @@ def test_generate_grammar_vector_default_emits_full_array(tmp_path):
                 default_value=[1.0, 2.0, 3.0],
             ),
         ],
-        disciplines=[Discipline(name="disc", inputs=["x"])],
+        disciplines=[Discipline(name="disc", module="disc", inputs=["x"])],
     )
     generate_discipline_grammars(problem, tmp_path)
     content = (tmp_path / "disc_grammar.py").read_text()
@@ -510,41 +449,8 @@ def test_generate_grammar_scalar_default_unchanged(tmp_path):
         variables=[
             Variable(name="x", data_type="float", dimension=1, default_value=5.0),
         ],
-        disciplines=[Discipline(name="disc", inputs=["x"])],
+        disciplines=[Discipline(name="disc", module="disc", inputs=["x"])],
     )
     generate_discipline_grammars(problem, tmp_path)
     content = (tmp_path / "disc_grammar.py").read_text()
     assert "np.array([5.0])" in content
-
-
-def test_generate_scaffold_vector_output_uses_np_zeros(tmp_path):
-    from gemseo_gantry.generator.lib_generator import generate_discipline_scaffold
-    from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
-
-    problem = ProblemDefinition(
-        variables=[
-            Variable(name="x", data_type="float", dimension=1),
-            Variable(name="y", data_type="float", dimension=4),
-        ],
-        disciplines=[Discipline(name="disc", inputs=["x"], outputs=["y"])],
-    )
-    generate_discipline_scaffold(problem, tmp_path, lib_package="generated")
-    content = (tmp_path / "disc_scaffold.py").read_text()
-    assert "np.zeros(4)" in content
-    assert "np.array([0.0])" not in content
-
-
-def test_generate_scaffold_scalar_output_uses_np_zeros_one(tmp_path):
-    from gemseo_gantry.generator.lib_generator import generate_discipline_scaffold
-    from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
-
-    problem = ProblemDefinition(
-        variables=[
-            Variable(name="x", data_type="float", dimension=1),
-            Variable(name="y", data_type="float", dimension=1),
-        ],
-        disciplines=[Discipline(name="disc", inputs=["x"], outputs=["y"])],
-    )
-    generate_discipline_scaffold(problem, tmp_path, lib_package="generated")
-    content = (tmp_path / "disc_scaffold.py").read_text()
-    assert "np.zeros(1)" in content

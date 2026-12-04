@@ -13,6 +13,7 @@ from gemseo_gantry.model.data_model import (
 def _problem():
     sub = Scenario(
         name="Sub",
+        module="sub",
         design_variables=["x"],
         disciplines=["DiscA"],
         formulation_type="MDO",
@@ -21,6 +22,7 @@ def _problem():
     )
     root = Scenario(
         name="Root",
+        module="root",
         design_variables=["x"],
         disciplines=["DiscB", "Sub"],
         formulation_type="MDO",
@@ -41,8 +43,10 @@ def _problem():
             Variable(name="obj", data_type="float", dimension=1),
         ],
         disciplines=[
-            Discipline(name="DiscA", inputs=["x"], outputs=["sub_obj"]),
-            Discipline(name="DiscB", inputs=["x"], outputs=["obj"]),
+            Discipline(
+                name="DiscA", module="disc_a", inputs=["x"], outputs=["sub_obj"]
+            ),
+            Discipline(name="DiscB", module="disc_b", inputs=["x"], outputs=["obj"]),
         ],
         scenarios=[sub, root],
     )
@@ -50,7 +54,7 @@ def _problem():
 
 def test_root_scenario_emits_subscenarios_dataclass(tmp_path: Path):
     generate_scenario(_problem(), tmp_path)
-    root_src = (tmp_path / "Root.py").read_text()
+    root_src = (tmp_path / "root.py").read_text()
     assert "class RootSubScenarios:" in root_src
     assert "Sub: MDOScenario" in root_src
     assert "sub_scenarios: RootSubScenarios" in root_src
@@ -63,7 +67,7 @@ def test_root_scenario_emits_subscenarios_dataclass(tmp_path: Path):
 
 def test_leaf_scenario_has_no_subscenarios(tmp_path: Path):
     generate_scenario(_problem(), tmp_path)
-    sub_src = (tmp_path / "Sub.py").read_text()
+    sub_src = (tmp_path / "sub.py").read_text()
     assert "SubScenarios" not in sub_src.replace("MDOScenario", "")
     assert "DiscA: Discipline" in sub_src
     assert "disciplines.DiscA," in sub_src

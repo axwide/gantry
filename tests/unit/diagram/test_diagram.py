@@ -33,7 +33,11 @@ def test_generate_xdsm_raises_without_scenario(tmp_path):
     from gemseo_gantry.model.data_model import Discipline, ProblemDefinition
 
     problem = ProblemDefinition(
-        disciplines=[Discipline(name="Drag", inputs=["altitude"], outputs=["drag"])],
+        disciplines=[
+            Discipline(
+                name="Drag", module="drag", inputs=["altitude"], outputs=["drag"]
+            )
+        ],
         variables=[],
     )
 

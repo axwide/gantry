@@ -7,13 +7,13 @@ from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus
 _TOML_PATH = Path(__file__).parent.parent.parent / "fixtures" / "vleo.toml"
 
 
-def _discipline_names():
+def _discipline_modules():
     from gemseo_gantry.parser.toml_parser import parse_toml
 
-    return [d.name for d in parse_toml(_TOML_PATH).disciplines]
+    return [d.module for d in parse_toml(_TOML_PATH).disciplines]
 
 
-DISCIPLINE_NAMES = _discipline_names()
+DISCIPLINE_MODULES = _discipline_modules()
 
 
 @pytest.fixture(scope="module")
@@ -50,24 +50,20 @@ def scaffold_runnable_dir(problem_def, lib_setup, tmp_path_factory):
 
 
 def test_generate_disciplines_complete(problem_def, scaffold_dir):
-    """generate_disciplines() emits one *_scaffold.py per discipline."""
-    generated = {
-        f.stem.replace("_scaffold", "") for f in scaffold_dir.glob("*_scaffold.py")
-    }
-    assert generated == {d.name for d in problem_def.disciplines}
+    """generate_disciplines() emits one <module>.py per discipline."""
+    generated = {f.stem for f in scaffold_dir.glob("*.py")}
+    assert generated == {d.module for d in problem_def.disciplines}
 
 
-@pytest.mark.parametrize("discipline", DISCIPLINE_NAMES)
-def test_generate_disciplines(scaffold_dir, snapshot, discipline):
-    content = (scaffold_dir / f"{discipline}_scaffold.py").read_text(encoding="utf-8")
+@pytest.mark.parametrize("module", DISCIPLINE_MODULES)
+def test_generate_disciplines(scaffold_dir, snapshot, module):
+    content = (scaffold_dir / f"{module}.py").read_text(encoding="utf-8")
     assert content == snapshot
 
 
-@pytest.mark.parametrize("discipline", DISCIPLINE_NAMES)
-def test_generate_disciplines_runnable(scaffold_runnable_dir, snapshot, discipline):
-    content = (scaffold_runnable_dir / f"{discipline}_scaffold.py").read_text(
-        encoding="utf-8"
-    )
+@pytest.mark.parametrize("module", DISCIPLINE_MODULES)
+def test_generate_disciplines_runnable(scaffold_runnable_dir, snapshot, module):
+    content = (scaffold_runnable_dir / f"{module}.py").read_text(encoding="utf-8")
     assert content == snapshot
 
 
@@ -82,7 +78,9 @@ def test_generate_disciplines_vector_output_uses_np_zeros(tmp_path):
             Variable(name="x", data_type="float", dimension=1),
             Variable(name="y", data_type="float", dimension=4),
         ],
-        disciplines=[Discipline(name="Disc", inputs=["x"], outputs=["y"])],
+        disciplines=[
+            Discipline(name="Disc", module="disc", inputs=["x"], outputs=["y"])
+        ],
     )
 
     import_root = tmp_path / "root"
@@ -94,7 +92,7 @@ def test_generate_disciplines_vector_output_uses_np_zeros(tmp_path):
     target_dir = import_root / "disciplines"
     generate_disciplines(problem, target_dir, lib_dir, import_root)
 
-    content = (target_dir / "Disc_scaffold.py").read_text(encoding="utf-8")
+    content = (target_dir / "disc.py").read_text(encoding="utf-8")
     assert "np.zeros(4)" in content
     assert "np.array([0.0])" not in content
 
@@ -140,7 +138,7 @@ def executor_setup(problem_def, lib_setup, tmp_path_factory):
 def test_generate_scenario_executor_snapshot(problem_def, executor_setup, snapshot):
     """Rendered executor content matches snapshot."""
     for scenario in problem_def.scenarios:
-        content = (executor_setup / f"execute_{scenario.name}.py").read_text(
+        content = (executor_setup / f"execute_{scenario.module}.py").read_text(
             encoding="utf-8"
         )
         assert content == snapshot
@@ -167,11 +165,11 @@ def test_generate_scenario_executor_write_once(problem_def, lib_setup, tmp_path)
         for a in arts1
         if a.kind is ArtifactKind.EXECUTOR and a.status is ArtifactStatus.SKIPPED
     ]
-    assert written1 == {s.name for s in problem_def.scenarios}
+    assert written1 == {s.module for s in problem_def.scenarios}
     assert skipped1 == []
 
     first_contents = {
-        s.name: (tmp_path / f"execute_{s.name}.py").read_bytes()
+        s.name: (tmp_path / f"execute_{s.module}.py").read_bytes()
         for s in problem_def.scenarios
     }
 
@@ -188,16 +186,16 @@ def test_generate_scenario_executor_write_once(problem_def, lib_setup, tmp_path)
         for a in arts2
         if a.kind is ArtifactKind.EXECUTOR and a.status is ArtifactStatus.WRITTEN
     ]
-    assert skipped2 == {s.name for s in problem_def.scenarios}
+    assert skipped2 == {s.module for s in problem_def.scenarios}
     assert written2 == []
     for s in problem_def.scenarios:
-        assert (tmp_path / f"execute_{s.name}.py").read_bytes() == first_contents[
+        assert (tmp_path / f"execute_{s.module}.py").read_bytes() == first_contents[
             s.name
         ]
 
 
-def test_generate_scenario_executor_force(problem_def, lib_setup, tmp_path):
-    """force=True overwrites existing file; result contains WRITTEN EXECUTOR artifact."""
+def test_generate_scenario_executor_never_overwrites(problem_def, lib_setup, tmp_path):
+    """An edited executor is left alone and reported as SKIPPED."""
     from gemseo_gantry.generator.scaffold_generator import generate_scenario_executor
 
     lib_dir, import_root = lib_setup
@@ -209,26 +207,15 @@ def test_generate_scenario_executor_force(problem_def, lib_setup, tmp_path):
     )
 
     first_scenario = problem_def.scenarios[0]
-    executor_file = tmp_path / f"execute_{first_scenario.name}.py"
-    original_content = executor_file.read_bytes()
-    executor_file.write_text("# mutated", encoding="utf-8")
+    executor_file = tmp_path / f"execute_{first_scenario.module}.py"
+    executor_file.write_text("# edited", encoding="utf-8")
 
     arts = generate_scenario_executor(
-        problem_def, tmp_path, lib_dir, disciplines_dir, import_root, force=True
+        problem_def, tmp_path, lib_dir, disciplines_dir, import_root
     )
-    written = {
-        a.path.stem.removeprefix("execute_")
-        for a in arts
-        if a.kind is ArtifactKind.EXECUTOR and a.status is ArtifactStatus.WRITTEN
-    }
-    skipped = [
-        a
-        for a in arts
-        if a.kind is ArtifactKind.EXECUTOR and a.status is ArtifactStatus.SKIPPED
-    ]
-    assert written == {s.name for s in problem_def.scenarios}
-    assert skipped == []
-    assert executor_file.read_bytes() == original_content
+    statuses = {a.path: a.status for a in arts if a.kind is ArtifactKind.EXECUTOR}
+    assert statuses[executor_file] is ArtifactStatus.SKIPPED
+    assert executor_file.read_text(encoding="utf-8") == "# edited"
 
 
 def test_generate_scenario_executor_creates_init(problem_def, lib_setup, tmp_path):
@@ -258,10 +245,14 @@ def test_generate_scenario_executor_root_level_disciplines(
     generate_scenario_executor(problem_def, tmp_path, lib_dir, import_root, import_root)
 
     for scenario in problem_def.scenarios:
-        content = (tmp_path / f"execute_{scenario.name}.py").read_text(encoding="utf-8")
-        for disc in scenario.disciplines:
-            assert f"from {disc}_scaffold import {disc}" in content
-            assert f"from .{disc}_scaffold" not in content
+        content = (tmp_path / f"execute_{scenario.module}.py").read_text(
+            encoding="utf-8"
+        )
+        for disc in problem_def.disciplines:
+            if disc.name not in scenario.disciplines:
+                continue
+            assert f"from {disc.module} import {disc.name}" in content
+            assert f"from .{disc.module}" not in content
 
 
 # -- generate_scenario_loader --------------------------------------------------
@@ -280,7 +271,7 @@ def loader_setup(problem_def, tmp_path_factory):
 def test_generate_scenario_loader_snapshot(problem_def, loader_setup, snapshot):
     """Rendered loader content matches snapshot."""
     for scenario in problem_def.scenarios:
-        content = (loader_setup / f"load_{scenario.name}.py").read_text(
+        content = (loader_setup / f"load_{scenario.module}.py").read_text(
             encoding="utf-8"
         )
         assert content == snapshot
@@ -297,11 +288,11 @@ def test_generate_scenario_loader_write_once(problem_def, tmp_path):
         if a.status is ArtifactStatus.WRITTEN
     }
     skipped1 = [a for a in arts1 if a.status is ArtifactStatus.SKIPPED]
-    assert written1 == {s.name for s in problem_def.scenarios}
+    assert written1 == {s.module for s in problem_def.scenarios}
     assert skipped1 == []
 
     first_contents = {
-        s.name: (tmp_path / f"load_{s.name}.py").read_bytes()
+        s.name: (tmp_path / f"load_{s.module}.py").read_bytes()
         for s in problem_def.scenarios
     }
 
@@ -312,10 +303,10 @@ def test_generate_scenario_loader_write_once(problem_def, tmp_path):
         if a.status is ArtifactStatus.SKIPPED
     }
     written2 = [a for a in arts2 if a.status is ArtifactStatus.WRITTEN]
-    assert skipped2 == {s.name for s in problem_def.scenarios}
+    assert skipped2 == {s.module for s in problem_def.scenarios}
     assert written2 == []
     for s in problem_def.scenarios:
-        assert (tmp_path / f"load_{s.name}.py").read_bytes() == first_contents[s.name]
+        assert (tmp_path / f"load_{s.module}.py").read_bytes() == first_contents[s.name]
 
 
 def test_generate_lib_flat_layout_skips_outer_init(problem_def, tmp_path):
@@ -355,27 +346,20 @@ def test_generate_lib_does_not_overwrite_existing_outer_init(problem_def, tmp_pa
     )
 
 
-def test_generate_scenario_loader_force(problem_def, tmp_path):
-    """force=True overwrites existing file; result contains WRITTEN POSTPROCESSOR artifact."""
+def test_generate_scenario_loader_never_overwrites(problem_def, tmp_path):
+    """An edited loader is left alone and reported as SKIPPED."""
     from gemseo_gantry.generator.scaffold_generator import generate_scenario_loader
 
     generate_scenario_loader(problem_def, tmp_path)
 
     first_scenario = problem_def.scenarios[0]
-    loader_file = tmp_path / f"load_{first_scenario.name}.py"
-    original_content = loader_file.read_bytes()
-    loader_file.write_text("# mutated", encoding="utf-8")
+    loader_file = tmp_path / f"load_{first_scenario.module}.py"
+    loader_file.write_text("# edited", encoding="utf-8")
 
-    arts = generate_scenario_loader(problem_def, tmp_path, force=True)
-    written = {
-        a.path.stem.removeprefix("load_")
-        for a in arts
-        if a.status is ArtifactStatus.WRITTEN
-    }
-    skipped = [a for a in arts if a.status is ArtifactStatus.SKIPPED]
-    assert written == {s.name for s in problem_def.scenarios}
-    assert skipped == []
-    assert loader_file.read_bytes() == original_content
+    arts = generate_scenario_loader(problem_def, tmp_path)
+    statuses = {a.path: a.status for a in arts}
+    assert statuses[loader_file] is ArtifactStatus.SKIPPED
+    assert loader_file.read_text(encoding="utf-8") == "# edited"
 
 
 # -- scaffold (public wrapper) -------------------------------------------------
@@ -426,7 +410,7 @@ def test_scaffold_only_disciplines(problem_def, tmp_path):
     assert ArtifactKind.POSTPROCESSOR not in kinds
 
 
-def test_scaffold_force_overwrites(problem_def, tmp_path):
+def test_scaffold_never_overwrites_edited_disciplines(problem_def, tmp_path):
     from gemseo_gantry.generator.lib_generator import generate_lib
     from gemseo_gantry.generator.scaffold_generator import generate_scaffold
 
@@ -441,21 +425,30 @@ def test_scaffold_force_overwrites(problem_def, tmp_path):
         import_root=tmp_path,
         artifacts=artifacts,
     )
+    edited = disciplines_into / f"{DISCIPLINE_MODULES[0]}.py"
+    edited.write_text("# edited", encoding="utf-8")
+
     arts2 = generate_scaffold(
         problem_def,
         disciplines_into=disciplines_into,
         lib_dir=lib_dir,
         import_root=tmp_path,
         artifacts=artifacts,
-        force=True,
     )
 
     disc_arts = [a for a in arts2 if a.kind is ArtifactKind.DISCIPLINE_SCAFFOLD]
-    assert len(disc_arts) > 0
-    written = [a for a in disc_arts if a.status is ArtifactStatus.WRITTEN]
-    skipped = [a for a in disc_arts if a.status is ArtifactStatus.SKIPPED]
-    assert len(written) > 0
-    assert len(skipped) == 0
+    assert disc_arts
+    assert all(a.status is ArtifactStatus.SKIPPED for a in disc_arts)
+    assert edited.read_text(encoding="utf-8") == "# edited"
+
+
+def test_write_new_leaves_existing_file_alone(tmp_path):
+    from gemseo_gantry.generator.scaffold_generator import _write_new
+
+    path = tmp_path / "mine.py"
+    assert _write_new(path, "first")
+    assert not _write_new(path, "second")
+    assert path.read_text(encoding="utf-8") == "first"
 
 
 def test_scaffold_returns_flat_artifact_list(problem_def, tmp_path):
@@ -475,7 +468,7 @@ def test_scaffold_returns_flat_artifact_list(problem_def, tmp_path):
     assert all(
         a.status is ArtifactStatus.WRITTEN for a in arts
     )  # first run, nothing skipped
-    # second run with force=False skips the discipline stubs
+    # a second run skips the discipline stubs
     arts2 = generate_scaffold(
         problem_def,
         disciplines_into=tmp_path / "disciplines",
@@ -492,15 +485,17 @@ def test_scaffold_returns_flat_artifact_list(problem_def, tmp_path):
 
 
 def test_scaffold_filename_builders():
-    from gemseo_gantry.generator.scaffold_generator import (
-        discipline_scaffold_filename,
+    from gemseo_gantry.naming import (
+        discipline_filename,
         executor_filename,
         loader_filename,
+        results_filename,
     )
 
-    assert discipline_scaffold_filename("Drag") == "Drag_scaffold.py"
-    assert executor_filename("MyScenario") == "execute_MyScenario.py"
-    assert loader_filename("MyScenario") == "load_MyScenario.py"
+    assert discipline_filename("beam_mass") == "beam_mass.py"
+    assert executor_filename("my_scenario") == "execute_my_scenario.py"
+    assert loader_filename("my_scenario") == "load_my_scenario.py"
+    assert results_filename("my_scenario") == "my_scenario.h5"
 
 
 # -- lib-dir check -------------------------------------------------------------
@@ -526,7 +521,7 @@ def test_scaffold_stale_lib_lists_missing_modules(problem_def, tmp_path):
     from gemseo_gantry.generator.lib_generator import generate_lib
 
     generate_lib(problem_def, tmp_path)
-    stale = tmp_path / "lib" / f"{DISCIPLINE_NAMES[0]}_io.py"
+    stale = tmp_path / "lib" / f"{DISCIPLINE_MODULES[0]}_io.py"
     stale.unlink()
 
     with pytest.raises(FileNotFoundError, match=f"is missing {stale.name};"):
@@ -561,7 +556,7 @@ def test_scaffold_disciplines_only_ignores_scenario_modules(problem_def, tmp_pat
 
     generate_lib(problem_def, tmp_path)
     for scenario in problem_def.scenarios:
-        (tmp_path / "lib" / f"{scenario.name}.py").unlink()
+        (tmp_path / "lib" / f"{scenario.module}.py").unlink()
 
     arts = generate_scaffold(
         problem_def,

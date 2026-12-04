@@ -21,6 +21,7 @@ from gemseo_gantry.validation.semantic import (
     check_has_disciplines,
     check_has_variables,
     check_missing_units,
+    check_module_name_collisions,
     check_normalized_name_collisions,
     check_objective_is_output,
     check_objective_is_scalar,
@@ -487,6 +488,44 @@ def test_non_design_var_missing_default_is_ok():
         scenarios=_design_scenario([]),
     )
     assert check_design_variable_has_default(parsed) == []
+
+
+# -- check_module_name_collisions ---------------------------------------------
+
+
+def test_scenario_module_collides_with_discipline_base_module():
+    parsed = _make(
+        disciplines={"drag": _disc(outputs=["y"])},
+        scenarios={"DragBase": _scenario(["drag"])},
+    )
+    (violation,) = check_module_name_collisions(parsed)
+    assert "drag_base.py" in violation
+    assert "'Drag'" in violation
+    assert "'DragBase'" in violation
+
+
+def test_scenario_named_variables_collides_with_variables_module():
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"])},
+        scenarios={"Variables": _scenario(["d"])},
+    )
+    (violation,) = check_module_name_collisions(parsed)
+    assert "variables.py" in violation
+
+
+def test_same_class_name_is_left_to_the_class_name_check():
+    parsed = _make(
+        disciplines={"my_disc": _disc(outputs=["f"]), "my disc": _disc(outputs=["g"])}
+    )
+    assert check_module_name_collisions(parsed) == []
+
+
+def test_distinct_modules_pass():
+    parsed = _make(
+        disciplines={"Drag": _disc(outputs=["y"]), "Lift": _disc(outputs=["z"])},
+        scenarios={"Mission": _scenario(["Drag", "Lift"])},
+    )
+    assert check_module_name_collisions(parsed) == []
 
 
 # -- check_normalized_name_collisions -----------------------------------------

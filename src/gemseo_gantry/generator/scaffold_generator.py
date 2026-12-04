@@ -1,10 +1,10 @@
 """Generate the scaffold: the user-owned files that import lib.
 
-Scaffold files are written once and then left alone, so a later build never
-overwrites the user's discipline code.
+Scaffold files are written once and then left alone. Each one is created in
+exclusive mode, so scaffolding never overwrites or deletes a file, and a file
+that already exists is reported as skipped.
 """
 
-import re
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
@@ -12,18 +12,48 @@ from jinja2 import Environment, FileSystemLoader
 from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus, GeneratedArtifact
 from gemseo_gantry.generator.lib_generator import (
     _format_code,
-    discipline_base_filename,
-    discipline_io_filename,
     first_party_roots,
     lib_import_root,
-    scenario_filename,
 )
 from gemseo_gantry.model.data_model import FormulationType, ProblemDefinition
+from gemseo_gantry.naming import (
+    discipline_base_filename,
+    discipline_filename,
+    discipline_io_filename,
+    executor_filename,
+    loader_filename,
+    results_filename,
+    scenario_filename,
+)
 
 
-def _pascal_to_snake(s: str) -> str:
-    """Convert PascalCase to snake_case."""
-    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", s).lower()
+def _write_new(path: Path, content: str) -> bool:
+    """Write a file only if it doesn't exist yet.
+
+    Opening in exclusive mode makes the check and the write one step, so an
+    existing file is never truncated.
+
+    Args:
+        path: The file to create.
+        content: The text to write.
+
+    Returns:
+        Whether the file was written. ``False`` means it already existed and was
+        left untouched.
+    """
+    try:
+        with path.open("x", encoding="utf-8") as f:
+            f.write(content)
+    except FileExistsError:
+        return False
+    return True
+
+
+def _status(path: Path, content: str) -> ArtifactStatus:
+    """Write a new file and report whether it was written or skipped."""
+    return (
+        ArtifactStatus.WRITTEN if _write_new(path, content) else ArtifactStatus.SKIPPED
+    )
 
 
 # Settings classes of the formulations, all importable from `gemseo.formulation`.
@@ -53,12 +83,12 @@ def required_lib_modules(
     names: list[str] = []
     if "disciplines" in artifacts:
         for discipline in problem.disciplines:
-            names.append(discipline_base_filename(discipline.name))
-            names.append(discipline_io_filename(discipline.name))
+            names.append(discipline_base_filename(discipline.module))
+            names.append(discipline_io_filename(discipline.module))
     if "executor" in artifacts:
         for root in problem.root_scenarios:
             names.extend(
-                scenario_filename(scenario.name)
+                scenario_filename(scenario.module)
                 for scenario in problem.construction_order(root)
             )
     return list(dict.fromkeys(names))
@@ -80,54 +110,17 @@ def _check_lib_built(
     )
 
 
-def discipline_scaffold_filename(name: str) -> str:
-    """Build the discipline scaffold filename from a discipline name.
-
-    Args:
-        name: The discipline name (e.g. 'Drag').
-
-    Returns:
-        The scaffold filename (e.g. 'Drag_scaffold.py').
-    """
-    return f"{name}_scaffold.py"
-
-
-def executor_filename(name: str) -> str:
-    """Build the scenario executor filename from a scenario name.
-
-    Args:
-        name: The scenario name (e.g. 'MyScenario').
-
-    Returns:
-        The executor filename (e.g. 'execute_MyScenario.py').
-    """
-    return f"execute_{name}.py"
-
-
-def loader_filename(name: str) -> str:
-    """Build the scenario loader filename from a scenario name.
-
-    Args:
-        name: The scenario name (e.g. 'MyScenario').
-
-    Returns:
-        The loader filename (e.g. 'load_MyScenario.py').
-    """
-    return f"load_{name}.py"
-
-
 def generate_disciplines(
     problem: ProblemDefinition,
     target_dir: Path,
     lib_dir: Path,
     import_root: Path,
-    force: bool = False,
     runnable: bool = False,
 ) -> list[GeneratedArtifact]:
     """Write-once discipline scaffold into target_dir.
 
-    For each discipline in `problem`, writes `<DisciplineName>_scaffold.py` into
-    `target_dir`. Skips existing files unless `force=True`. `target_dir` is created
+    For each discipline in `problem`, writes ``<discipline_name>.py`` into
+    `target_dir`. Skips files that already exist. `target_dir` is created
     if absent.
 
     Args:
@@ -135,7 +128,6 @@ def generate_disciplines(
         target_dir: Directory to write scaffold files into. Created if absent.
         lib_dir: Path to the generated lib/ directory.
         import_root: sys.path root for absolute imports (e.g. src/).
-        force: When True, overwrite existing files. Default False.
         runnable: When True, _run returns placeholder outputs instead of raising
             NotImplementedError. Default False.
 
@@ -155,8 +147,10 @@ def generate_disciplines(
     out: list[GeneratedArtifact] = []
 
     for discipline in problem.disciplines:
-        file_path = target_dir / discipline_scaffold_filename(discipline.name)
-        if file_path.exists() and not force:
+        file_path = target_dir / discipline_filename(discipline.module)
+        # Skip rendering what can't be written; `_write_new` is what guarantees
+        # that an existing file is left alone.
+        if file_path.exists():
             out.append(
                 GeneratedArtifact(
                     file_path, ArtifactKind.DISCIPLINE_SCAFFOLD, ArtifactStatus.SKIPPED
@@ -166,6 +160,7 @@ def generate_disciplines(
 
         content = template.render(
             discipline_name=discipline.name,
+            discipline_module=discipline.module,
             inputs=sorted(discipline.inputs),
             outputs=[
                 {
@@ -178,10 +173,9 @@ def generate_disciplines(
             runnable=runnable,
         )
         content = _format_code(content, first_party_roots(lib_package))
-        file_path.write_text(content, encoding="utf-8")
         out.append(
             GeneratedArtifact(
-                file_path, ArtifactKind.DISCIPLINE_SCAFFOLD, ArtifactStatus.WRITTEN
+                file_path, ArtifactKind.DISCIPLINE_SCAFFOLD, _status(file_path, content)
             )
         )
 
@@ -194,12 +188,11 @@ def generate_scenario_executor(
     lib_dir: Path,
     disciplines_dir: Path,
     import_root: Path,
-    force: bool = False,
 ) -> list[GeneratedArtifact]:
     """Write-once scenario executor into target_dir.
 
-    For the problem's scenario(s), writes ``execute_<ScenarioName>.py`` into
-    ``target_dir``. Skips existing files unless ``force=True``. ``target_dir`` is
+    For the problem's scenario(s), writes ``execute_<scenario_name>.py`` into
+    ``target_dir``. Skips files that already exist. ``target_dir`` is
     created (along with an ``__init__.py``) if absent.
 
     Args:
@@ -208,7 +201,6 @@ def generate_scenario_executor(
         lib_dir: Path to the generated lib/ directory.
         disciplines_dir: Path to the discipline stubs directory.
         import_root: sys.path root for absolute imports (e.g. src/).
-        force: When True, overwrite existing files. Default False.
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
@@ -221,8 +213,7 @@ def generate_scenario_executor(
     out: list[GeneratedArtifact] = []
 
     init_file = target_dir / "__init__.py"
-    if not init_file.exists():
-        init_file.write_text("", encoding="utf-8")
+    if _write_new(init_file, ""):
         out.append(
             GeneratedArtifact(
                 init_file, ArtifactKind.PACKAGE_INIT, ArtifactStatus.WRITTEN
@@ -234,10 +225,12 @@ def generate_scenario_executor(
 
     env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"))
     template = env.get_template("execute_scaffold.jinja")
+    disciplines_by_name = {d.name: d for d in problem.disciplines}
+    scenarios_by_name = {s.name: s for s in problem.scenarios}
 
     for root in problem.root_scenarios:
-        file_path = target_dir / executor_filename(root.name)
-        if file_path.exists() and not force:
+        file_path = target_dir / executor_filename(root.module)
+        if file_path.exists():
             out.append(
                 GeneratedArtifact(
                     file_path, ArtifactKind.EXECUTOR, ArtifactStatus.SKIPPED
@@ -267,11 +260,12 @@ def generate_scenario_executor(
             scenarios_ctx.append(
                 {
                     "name": scenario.name,
-                    "var": _pascal_to_snake(scenario.name),
+                    "module": scenario.module,
+                    "var": scenario.module,
                     "is_root": scenario.name == root.name,
                     "plain_disciplines": plain,
                     "sub_scenarios": [
-                        {"field": sub, "var": _pascal_to_snake(sub)}
+                        {"field": sub, "var": scenarios_by_name[sub].module}
                         for sub in sorted(problem.sub_scenario_names_of(scenario))
                     ],
                     "settings_cls": cls,
@@ -280,26 +274,28 @@ def generate_scenario_executor(
 
         content = template.render(
             root_name=root.name,
-            root_var=_pascal_to_snake(root.name),
+            root_var=root.module,
             root_is_doe=root.formulation_type == "DOE",
             root_has_sub_scenarios=bool(problem.sub_scenario_names_of(root)),
             scenarios=scenarios_ctx,
-            disciplines=sorted(plain_disc_names),
+            disciplines=[
+                {"name": d, "module": disciplines_by_name[d].module}
+                for d in sorted(plain_disc_names)
+            ],
+            results_filename=results_filename(root.module),
             lib_package=lib_package,
             discipline_package=discipline_package,
             formulation_imports=formulation_imports,
         )
         first_party = first_party_roots(lib_package) | first_party_roots(
             discipline_package,
-            (
-                discipline_scaffold_filename(d).removesuffix(".py")
-                for d in plain_disc_names
-            ),
+            (disciplines_by_name[d].module for d in plain_disc_names),
         )
         content = _format_code(content, first_party)
-        file_path.write_text(content, encoding="utf-8")
         out.append(
-            GeneratedArtifact(file_path, ArtifactKind.EXECUTOR, ArtifactStatus.WRITTEN)
+            GeneratedArtifact(
+                file_path, ArtifactKind.EXECUTOR, _status(file_path, content)
+            )
         )
 
     return out
@@ -308,18 +304,16 @@ def generate_scenario_executor(
 def generate_scenario_loader(
     problem: ProblemDefinition,
     target_dir: Path,
-    force: bool = False,
 ) -> list[GeneratedArtifact]:
     """Write-once scenario data-loader script into target_dir.
 
-    For each scenario in `problem`, writes ``load_<ScenarioName>.py`` into
-    ``target_dir``. Skips existing files unless ``force=True``. ``target_dir`` is
+    For each scenario in `problem`, writes ``load_<scenario_name>.py`` into
+    ``target_dir``. Skips files that already exist. ``target_dir`` is
     created if absent.
 
     Args:
         problem: The parsed problem definition.
         target_dir: Directory to write loader file(s) into. Created if absent.
-        force: When True, overwrite existing files. Default False.
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
@@ -334,8 +328,8 @@ def generate_scenario_loader(
     out: list[GeneratedArtifact] = []
 
     for scenario in problem.root_scenarios:
-        file_path = target_dir / loader_filename(scenario.name)
-        if file_path.exists() and not force:
+        file_path = target_dir / loader_filename(scenario.module)
+        if file_path.exists():
             out.append(
                 GeneratedArtifact(
                     file_path, ArtifactKind.POSTPROCESSOR, ArtifactStatus.SKIPPED
@@ -343,12 +337,11 @@ def generate_scenario_loader(
             )
             continue
 
-        content = template.render(scenario_name=scenario.name)
+        content = template.render(results_filename=results_filename(scenario.module))
         content = _format_code(content)
-        file_path.write_text(content, encoding="utf-8")
         out.append(
             GeneratedArtifact(
-                file_path, ArtifactKind.POSTPROCESSOR, ArtifactStatus.WRITTEN
+                file_path, ArtifactKind.POSTPROCESSOR, _status(file_path, content)
             )
         )
 
@@ -363,7 +356,6 @@ def generate_scaffold(
     executor_into: Path | None = None,
     import_root: Path | None = None,
     artifacts: frozenset[str] = ALL_ARTIFACTS,
-    force: bool = False,
     runnable: bool = False,
 ) -> list[GeneratedArtifact]:
     """Generate discipline stubs and scenario executor/loader files.
@@ -378,7 +370,6 @@ def generate_scaffold(
             ``Path.cwd()`` when ``None``.
         artifacts: Which artifacts to generate. Defaults to all three:
             ``frozenset({"disciplines", "executor", "loader"})``.
-        force: When True, overwrite existing files. Default False.
         runnable: When True, discipline stubs return placeholder outputs instead of
             raising ``NotImplementedError``. Default False.
 
@@ -405,7 +396,6 @@ def generate_scaffold(
             disciplines_into,
             lib_dir,
             resolved_import_root,
-            force=force,
             runnable=runnable,
         )
     if "executor" in artifacts:
@@ -415,13 +405,11 @@ def generate_scaffold(
             lib_dir,
             disciplines_into,
             resolved_import_root,
-            force=force,
         )
     if "loader" in artifacts:
         out += generate_scenario_loader(
             problem,
             resolved_executor_into,
-            force=force,
         )
 
     return out

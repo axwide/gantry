@@ -8,7 +8,7 @@ Every command that reads a problem definition takes an optional path to the TOML
 |---|---|
 | `--quiet`, `-q` | Suppress output. |
 | `--json`, `-j` | Emit a single-line, machine-readable JSON result envelope on stdout instead of rich output. Mutually exclusive with `--quiet`. |
-| `--force`, `-f` | On write-once commands: overwrite existing files. |
+| `--force`, `-f` | On `init` and `schema`: overwrite existing files. `scaffold` has no such option. |
 
 ## Commands
 
@@ -57,7 +57,7 @@ Validates, then rebuilds the generated package. Only the generated package direc
 gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR] [--import-root DIR] [--only ARTIFACTS] [--runnable]
 ```
 
-Writes seed files that you own. Existing files are skipped unless `--force` is given.
+Writes seed files that you own, then never touches them again. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again.
 
 | Option | Description |
 |---|---|

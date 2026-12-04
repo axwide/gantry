@@ -1,4 +1,3 @@
-# ruff: noqa: N999
 from pathlib import Path
 
 from gemseo.formulation import {{ formulation_imports|join(', ') }}
@@ -7,7 +6,7 @@ from gemseo.optimization import COBYQA_Settings, SLSQP_Settings
 from gemseo.doe import LHS_Settings
 
 {% for sc in scenarios -%}
-from {{ lib_package }}.{{ sc.name }} import (
+from {{ lib_package }}.{{ sc.module }} import (
     {{ sc.name }}Disciplines,
 {%- if sc.sub_scenarios %}
     {{ sc.name }}SubScenarios,
@@ -16,7 +15,7 @@ from {{ lib_package }}.{{ sc.name }} import (
 )
 {% endfor -%}
 {% for disc in disciplines -%}
-from {{ (discipline_package ~ ".") if discipline_package else "" }}{{ disc }}_scaffold import {{ disc }}
+from {{ (discipline_package ~ ".") if discipline_package else "" }}{{ disc.module }} import {{ disc.name }}
 {% endfor %}
 
 def execute_{{ root_name }}():
@@ -64,7 +63,7 @@ def execute_{{ root_name }}():
 
 def main() -> None:
     scenario = execute_{{ root_name }}()
-    scenario.to_hdf(Path(__file__).parent / "{{ root_name }}.h5")
+    scenario.to_hdf(Path(__file__).parent / "{{ results_filename }}")
 
 
 if __name__ == "__main__":

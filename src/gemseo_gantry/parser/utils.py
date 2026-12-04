@@ -1,6 +1,7 @@
 """Name normalization shared by the parser and the validation checks."""
 
 import keyword
+import re
 
 from slugify import slugify
 
@@ -26,16 +27,48 @@ def sanitize_identifier(name: str) -> str:
     return name
 
 
-def pascalify(s: str) -> str:
-    """Convert a string to PascalCase.
+# Word boundaries inside a camelCase or PascalCase key, which slugify would lose
+# when it lowercases. A run of capitals is one word, but its last capital starts
+# the next word when a lowercase letter follows ("MDAThing" -> "MDA Thing"), as in
+# Rails' inflector and the Python `inflection` package.
+_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+def name_words(s: str) -> list[str]:
+    """Split a discipline or scenario key into lowercase ASCII words.
+
+    Case changes, spaces and punctuation all separate words, so ``"BeamMass"``,
+    ``"beam_mass"`` and ``"beam mass"`` all give ``["beam", "mass"]``. Acronyms
+    are one word (``"MDAThing"`` gives ``["mda", "thing"]``).
 
     Args:
-        s (str): The input string.
+        s: The key as written in the TOML.
 
     Returns:
-        str: The PascalCase version of the input string.
+        The words, in order.
     """
-    slugified = slugify(s)
-    components = slugified.split("-")
-    pascal_case = "".join(x.title() for x in components)
-    return pascal_case
+    return slugify(_CAMEL_BOUNDARY.sub(" ", s)).split("-")
+
+
+def pascalify(s: str) -> str:
+    """Convert a discipline or scenario key to PascalCase, for class names.
+
+    Args:
+        s: The key as written in the TOML (e.g. ``"beam mass"``).
+
+    Returns:
+        The PascalCase name (e.g. ``"BeamMass"``).
+    """
+    return "".join(word.capitalize() for word in name_words(s))
+
+
+def snakify(s: str) -> str:
+    """Convert a discipline or scenario key to snake_case, for module names.
+
+    Args:
+        s: The key as written in the TOML (e.g. ``"BeamMass"``).
+
+    Returns:
+        The snake_case name (e.g. ``"beam_mass"``).
+    """
+    return "_".join(name_words(s))

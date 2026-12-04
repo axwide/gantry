@@ -7,6 +7,7 @@ def test_scenario_objective_is_single():
 
     s = Scenario(
         name="S",
+        module="s",
         design_variables=["x"],
         disciplines=["D"],
         formulation_type="MDO",
@@ -50,7 +51,7 @@ def test_discipline_rejects_leading_digit_name():
     from gemseo_gantry.model.data_model import Discipline
 
     with pytest.raises(ValidationError, match="valid Python identifier"):
-        Discipline(name="3DofModel")
+        Discipline(name="3DofModel", module="_3_dof_model")
 
 
 def test_variable_accepts_sanitized_name():
@@ -70,7 +71,9 @@ def test_problem_definition_without_explicit_relations():
         ),
         Variable(name="y", unit="m", data_type="float", dimension=1),
     ]
-    disciplines = [Discipline(name="disc1", inputs=["x"], outputs=["y"])]
+    disciplines = [
+        Discipline(name="disc1", module="disc1", inputs=["x"], outputs=["y"])
+    ]
     problem = ProblemDefinition(variables=variables, disciplines=disciplines)
     assert problem.relations == {
         "x": {"input": ["disc1"], "output": []},
@@ -90,8 +93,8 @@ def test_problem_definition_accepts_any_structure():
         Variable(name="z", unit="m", data_type="float", dimension=1),
     ]
     disciplines = [
-        Discipline(name="disc1", inputs=["x", "z"], outputs=["y"]),
-        Discipline(name="disc2", inputs=["y"], outputs=["z"]),
+        Discipline(name="disc1", module="disc1", inputs=["x", "z"], outputs=["y"]),
+        Discipline(name="disc2", module="disc2", inputs=["y"], outputs=["z"]),
     ]
     problem = ProblemDefinition(variables=variables, disciplines=disciplines)
     assert len(problem.variables) == 3
@@ -138,7 +141,9 @@ def test_design_space_property():
         ),
         Variable(name="y", unit="m", data_type="float", dimension=1),
     ]
-    disciplines = [Discipline(name="disc1", inputs=["x"], outputs=["y"])]
+    disciplines = [
+        Discipline(name="disc1", module="disc1", inputs=["x"], outputs=["y"])
+    ]
     problem = ProblemDefinition(variables=variables, disciplines=disciplines)
 
     ds = problem.design_space
@@ -167,7 +172,9 @@ def test_design_space_property_maps_missing_bounds_to_infinity():
         ),  # no bounds
         Variable(name="y", unit="m", data_type="float", dimension=1),
     ]
-    disciplines = [Discipline(name="disc1", inputs=["x"], outputs=["y"])]
+    disciplines = [
+        Discipline(name="disc1", module="disc1", inputs=["x"], outputs=["y"])
+    ]
     problem = ProblemDefinition(variables=variables, disciplines=disciplines)
 
     ds = problem.design_space
@@ -182,7 +189,9 @@ def test_design_space_empty_when_no_design_variables():
     from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
 
     variables = [Variable(name="y", unit="m", data_type="float", dimension=1)]
-    disciplines = [Discipline(name="disc1", inputs=["y"], outputs=["y"])]
+    disciplines = [
+        Discipline(name="disc1", module="disc1", inputs=["y"], outputs=["y"])
+    ]
     problem = ProblemDefinition(variables=variables, disciplines=disciplines)
     assert problem.design_space == []
 
@@ -206,11 +215,12 @@ def test_multiple_scenarios_valid():
 
     variables = [Variable(name="x", unit="m", data_type="float", dimension=1)]
     disciplines = [
-        Discipline(name="D1", inputs=["x"], outputs=["x"]),
-        Discipline(name="D2", inputs=["x"], outputs=["x"]),
+        Discipline(name="D1", module="d1", inputs=["x"], outputs=["x"]),
+        Discipline(name="D2", module="d2", inputs=["x"], outputs=["x"]),
     ]
     s1 = Scenario(
         name="ScenarioA",
+        module="scenario_a",
         design_variables=["x"],
         disciplines=["D1"],
         formulation_type="MDO",
@@ -219,6 +229,7 @@ def test_multiple_scenarios_valid():
     )
     s2 = Scenario(
         name="ScenarioB",
+        module="scenario_b",
         design_variables=["x"],
         disciplines=["D2"],
         formulation_type="MDO",
@@ -265,7 +276,9 @@ def test_design_space_type_serializes_integer_as_string():
             is_design_variable=True,
         ),
     ]
-    disciplines = [Discipline(name="disc1", inputs=["n"], outputs=["n"])]
+    disciplines = [
+        Discipline(name="disc1", module="disc1", inputs=["n"], outputs=["n"])
+    ]
     problem = ProblemDefinition(variables=variables, disciplines=disciplines)
     assert problem.design_space[0]["type"] == "integer"
     assert isinstance(problem.design_space[0]["type"], str)
@@ -297,9 +310,10 @@ def test_scenario_references_other_scenario_as_discipline():
     )
 
     variables = [Variable(name="x", unit="m", data_type="float", dimension=1)]
-    disciplines = [Discipline(name="D1", inputs=["x"], outputs=["x"])]
+    disciplines = [Discipline(name="D1", module="d1", inputs=["x"], outputs=["x"])]
     sub = Scenario(
         name="ScenarioA",
+        module="scenario_a",
         design_variables=["x"],
         disciplines=["D1"],
         formulation_type="MDO",
@@ -308,6 +322,7 @@ def test_scenario_references_other_scenario_as_discipline():
     )
     system = Scenario(
         name="ScenarioSystem",
+        module="scenario_system",
         design_variables=["x"],
         disciplines=["ScenarioA"],  # references sub-scenario by name
         formulation_type="MDO",
@@ -395,7 +410,7 @@ def test_design_space_emits_one_row_per_element_for_vector_variable():
                 is_design_variable=True,
             ),
         ],
-        disciplines=[Discipline(name="d", inputs=["x"])],
+        disciplines=[Discipline(name="d", module="d", inputs=["x"])],
     )
     rows = problem.design_space
     assert len(rows) == 3
@@ -421,7 +436,7 @@ def test_design_space_scalar_variable_emits_one_row():
                 is_design_variable=True,
             ),
         ],
-        disciplines=[Discipline(name="d", inputs=["x"])],
+        disciplines=[Discipline(name="d", module="d", inputs=["x"])],
     )
     assert problem.design_space == [
         {
@@ -448,7 +463,7 @@ def test_design_space_broadcasts_scalar_bound_on_vector_variable():
                 is_design_variable=True,
             ),
         ],
-        disciplines=[Discipline(name="d", inputs=["x"])],
+        disciplines=[Discipline(name="d", module="d", inputs=["x"])],
     )
     rows = problem.design_space
     assert [r["lower_bound"] for r in rows] == [0.0, 0.0]

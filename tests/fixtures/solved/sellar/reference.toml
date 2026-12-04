@@ -1,5 +1,5 @@
 # Sellar's analytic optimum: x_1 = 0, z = (1.9776, 0), obj = 3.18339.
-h5 = "Sellar.h5"
+h5 = "sellar.h5"
 objective = 3.18339
 rtol = 0.0
 atol = 1e-3
