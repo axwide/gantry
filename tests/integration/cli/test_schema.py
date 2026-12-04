@@ -19,11 +19,10 @@ def test_schema_writes_file_under_dir(tmp_path):
     json.loads(written.read_text(encoding="utf-8"))
 
 
-def test_schema_default_path_is_cwd(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_schema_default_path_is_cwd(tmp_wd):
     result = runner.invoke(get_app(), ["schema"])
     assert result.exit_code == 0
-    assert (tmp_path / "schema" / "problem.schema.json").exists()
+    assert (tmp_wd / "schema" / "problem.schema.json").exists()
 
 
 def test_schema_refuses_overwrite_without_force(tmp_path):

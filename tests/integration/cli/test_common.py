@@ -148,27 +148,24 @@ def test_resolve_toml_wrong_suffix_raises(tmp_path: Path) -> None:
         resolve_toml(tmp_path / "problem.json")
 
 
-def test_resolve_toml_auto_detects_single_toml(tmp_path: Path, monkeypatch) -> None:
-    toml = tmp_path / "problem.toml"
+def test_resolve_toml_auto_detects_single_toml(tmp_wd: Path) -> None:
+    toml = tmp_wd / "problem.toml"
     toml.touch()
-    monkeypatch.chdir(tmp_path)
     from gemseo_gantry.cli._common import resolve_toml
 
     assert resolve_toml(None) == toml
 
 
-def test_resolve_toml_no_toml_raises(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
+def test_resolve_toml_no_toml_raises(tmp_wd: Path) -> None:
     from gemseo_gantry.cli._common import ResolveError, resolve_toml
 
     with pytest.raises(ResolveError, match="No .toml file found"):
         resolve_toml(None)
 
 
-def test_resolve_toml_multiple_tomls_raises(tmp_path: Path, monkeypatch) -> None:
-    (tmp_path / "a.toml").touch()
-    (tmp_path / "b.toml").touch()
-    monkeypatch.chdir(tmp_path)
+def test_resolve_toml_multiple_tomls_raises(tmp_wd: Path) -> None:
+    (tmp_wd / "a.toml").touch()
+    (tmp_wd / "b.toml").touch()
     from gemseo_gantry.cli._common import ResolveError, resolve_toml
 
     with pytest.raises(ResolveError, match="Multiple .toml files found"):

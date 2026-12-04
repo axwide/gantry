@@ -13,9 +13,8 @@ def _write_template(tmp_path):
     return toml
 
 
-def test_build_json_success(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    _write_template(tmp_path)
+def test_build_json_success(tmp_wd):
+    _write_template(tmp_wd)
     result = runner.invoke(app, ["build", "problem.toml", "-j"])
     assert result.exit_code == 0
     data = assert_valid_envelope(result.stdout)
@@ -41,9 +40,8 @@ def test_build_json_success(tmp_path, monkeypatch):
     assert "problem.schema.json" in schema_arts[0]["path"]
 
 
-def test_build_json_bad_lib_name(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    _write_template(tmp_path)
+def test_build_json_bad_lib_name(tmp_wd):
+    _write_template(tmp_wd)
     result = runner.invoke(app, ["build", "problem.toml", "--lib-name", "1bad", "-j"])
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)

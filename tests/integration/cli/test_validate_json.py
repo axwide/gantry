@@ -40,8 +40,7 @@ def test_validate_json_missing_file(tmp_path):
     assert data["errors"][0]["type"] == "file_not_found"
 
 
-def test_validate_json_resolve_error(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)  # empty dir -> resolve error
+def test_validate_json_resolve_error(tmp_wd):
     result = runner.invoke(app, ["validate", "-j"])
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)

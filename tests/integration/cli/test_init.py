@@ -18,11 +18,10 @@ def test_init_creates_file(tmp_path):
     assert target.exists()
 
 
-def test_init_default_path(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_init_default_path(tmp_wd):
     result = runner.invoke(get_app(), ["init"])
     assert result.exit_code == 0
-    assert (tmp_path / "problem.toml").exists()
+    assert (tmp_wd / "problem.toml").exists()
 
 
 def test_init_fails_if_file_exists(tmp_path):
@@ -125,13 +124,12 @@ def test_init_rich_output_is_rich_specific(tmp_path):
     assert "Files created" in result.output
 
 
-def test_init_rich_output_lists_both_artifacts(tmp_path, monkeypatch):
+def test_init_rich_output_lists_both_artifacts(tmp_wd):
     """Human output reports the schema alongside the toml, matching JSON parity.
 
-    Runs from tmp_path so the artifacts render as short relative paths; an
+    Runs from a temporary directory so the artifacts render as short relative paths; an
     absolute path would be truncated by the Rich panel width.
     """
-    monkeypatch.chdir(tmp_path)
     result = runner.invoke(get_app(), ["init", "problem.toml"])
     assert result.exit_code == 0
     assert "problem.toml" in result.output

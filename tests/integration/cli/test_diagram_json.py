@@ -13,9 +13,8 @@ def _setup(tmp_path):
     )
 
 
-def test_diagram_n2_json(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    _setup(tmp_path)
+def test_diagram_n2_json(tmp_wd):
+    _setup(tmp_wd)
     result = runner.invoke(app, ["diagram", "n2", "problem.toml", "-j"])
     assert result.exit_code == 0
     data = assert_valid_envelope(result.stdout)
@@ -24,9 +23,8 @@ def test_diagram_n2_json(tmp_path, monkeypatch):
     assert all(a["status"] == "written" for a in data["artifacts"])
 
 
-def test_diagram_xdsm_json(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    _setup(tmp_path)
+def test_diagram_xdsm_json(tmp_wd):
+    _setup(tmp_wd)
     result = runner.invoke(app, ["diagram", "xdsm", "problem.toml", "-j"])
     assert result.exit_code == 0
     data = assert_valid_envelope(result.stdout)

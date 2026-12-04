@@ -26,9 +26,8 @@ SUCCESS_INVOCATIONS = [
 
 
 @pytest.mark.parametrize("argv", SUCCESS_INVOCATIONS, ids=lambda a: " ".join(a))
-def test_every_command_emits_valid_envelope(argv, tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    _project(tmp_path)
+def test_every_command_emits_valid_envelope(argv, tmp_wd):
+    _project(tmp_wd)
     if argv[0] in {"scaffold"}:
         runner.invoke(app, ["build", "problem.toml"])
     result = runner.invoke(app, [*argv, "-j"])
@@ -39,9 +38,8 @@ def test_every_command_emits_valid_envelope(argv, tmp_path, monkeypatch):
     assert data["success"] is True
 
 
-def test_resolve_error_envelope_matches_normal_shape(tmp_path, monkeypatch):
+def test_resolve_error_envelope_matches_normal_shape(tmp_wd):
     # empty dir -> every file-taking command resolve-errors with the same shape
-    monkeypatch.chdir(tmp_path)
     for cmd in (["validate"], ["build"], ["scaffold"], ["diagram", "n2"]):
         result = runner.invoke(app, [*cmd, "-j"])
         data = assert_valid_envelope(result.stdout)

@@ -39,6 +39,13 @@ def _deterministic_console_width(monkeypatch):
     monkeypatch.setenv("COLUMNS", "80")
 
 
+@pytest.fixture
+def tmp_wd(tmp_path, monkeypatch):
+    """Run the test from a fresh temporary directory and return its path."""
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
 @pytest.fixture(scope="module")
 def problem_def():
     from gemseo_gantry.parser.toml_parser import parse_toml
