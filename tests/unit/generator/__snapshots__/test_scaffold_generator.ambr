@@ -314,14 +314,14 @@
   from disciplines.power import Power
   from generated.lib.vleo import (
       VleoDisciplines,
-      construct_Vleo,
+      construct_vleo,
   )
   
   
-  def execute_Vleo():
+  def execute_vleo():
       # TODO(gantry): placeholder settings
       vleo_formulation = MDF_Settings()
-      vleo = construct_Vleo(
+      vleo = construct_vleo(
           disciplines=VleoDisciplines(
               Drag=Drag(),
               Link=Link(),
@@ -340,7 +340,7 @@
   
   
   def main() -> None:
-      scenario = execute_Vleo()
+      scenario = execute_vleo()
       scenario.to_hdf(Path(__file__).parent / "vleo.h5")
   
   

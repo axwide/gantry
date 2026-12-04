@@ -540,7 +540,7 @@
       Power: Discipline
   
   
-  def construct_Vleo(
+  def construct_vleo(
       *,
       disciplines: VleoDisciplines,
       design_space_path: Path = DESIGN_SPACE_PATH,

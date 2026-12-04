@@ -11,18 +11,18 @@ from {{ lib_package }}.{{ sc.module }} import (
 {%- if sc.sub_scenarios %}
     {{ sc.name }}SubScenarios,
 {%- endif %}
-    construct_{{ sc.name }},
+    construct_{{ sc.module }},
 )
 {% endfor -%}
 {% for disc in disciplines -%}
 from {{ (discipline_package ~ ".") if discipline_package else "" }}{{ disc.module }} import {{ disc.name }}
 {% endfor %}
 
-def execute_{{ root_name }}():
+def execute_{{ root_var }}():
 {%- for sc in scenarios %}
     # TODO(gantry): placeholder settings
     {{ sc.var }}_formulation = {{ sc.settings_cls }}()
-    {{ sc.var }} = construct_{{ sc.name }}(
+    {{ sc.var }} = construct_{{ sc.module }}(
         disciplines={{ sc.name }}Disciplines(
 {%- for d in sc.plain_disciplines %}
             {{ d }}={{ d }}(),
@@ -62,7 +62,7 @@ def execute_{{ root_name }}():
 
 
 def main() -> None:
-    scenario = execute_{{ root_name }}()
+    scenario = execute_{{ root_var }}()
     scenario.to_hdf(Path(__file__).parent / "{{ results_filename }}")
 
 

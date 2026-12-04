@@ -30,7 +30,7 @@ class {{ scenario_name }}SubScenarios:
 {%- endfor %}
 
 {% endif %}
-def construct_{{ scenario_name }}(
+def construct_{{ scenario_module }}(
     *,
     disciplines: {{ scenario_name }}Disciplines,
 {%- if sub_scenarios %}

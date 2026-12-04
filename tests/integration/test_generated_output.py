@@ -265,7 +265,7 @@ def test_scenario_structure_and_construct(all_problem_defs, temp_generated_dir):
     for scenario in all_problem_defs.scenarios:
         mod = importlib.import_module(f"generated.{scenario.module}")
 
-        construct_fn = getattr(mod, f"construct_{scenario.name}", None)
+        construct_fn = getattr(mod, f"construct_{scenario.module}", None)
         assert construct_fn is not None, f"missing construct_{scenario.name}"
 
         DisciplinesClass: type | None = getattr(
@@ -827,7 +827,7 @@ def test_generated_executor_runs_scenario_end_to_end(
             mod_name = f"scenarios.execute_{scenario.module}"
             mod = importlib.import_module(mod_name)
             imported.append(mod_name)
-            execute_fn = getattr(mod, f"execute_{scenario.name}")
+            execute_fn = getattr(mod, f"execute_{scenario.module}")
             result_scenario = execute_fn()
             assert isinstance(result_scenario, MDOScenario)
     finally:

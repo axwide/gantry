@@ -77,11 +77,11 @@ def test_executor_wires_subscenarios(tmp_path: Path):
     )
     src = (tmp_path / "execute_root.py").read_text()
     # sub-scenario constructed first, with MDF default + set_algorithm
-    assert "construct_Sub(" in src
+    assert "construct_sub(" in src
     assert "MDF_Settings()" in src
     assert ".set_algorithm(" in src
     # root constructed with the sub-scenario instance + BCD settings
-    assert "construct_Root(" in src
+    assert "construct_root(" in src
     assert "BiLevelBCD_Settings()" in src
     assert "RootSubScenarios(" in src
     # only the root is executed
