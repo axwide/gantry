@@ -34,6 +34,26 @@ This loop is the reason the tool exists. Say you split `ballistic_coefficient` i
 
 There's no three-way merge and no hidden state. The TOML is diffable, and the type checker does the reconciling.
 
+## Checking the code against the TOML
+
+The type checker catches code that uses a name the TOML no longer has. It can't catch the opposite: an input the TOML declares that your code never reads. GEMSEO still treats that input as a dependency, so if another discipline produces it, you get a coupling the physics doesn't have. Returned outputs are only checked against the grammar once the discipline executes.
+
+`check_discipline_io` closes that gap on request. It runs a discipline's `_run` once and reports declared inputs whose values were never used, declared outputs that weren't returned, and returned names that aren't declared. It's opt-in and only runs when you call it, typically from a test in your own project:
+
+```python
+from gemseo_gantry import check_discipline_io
+
+from disciplines.Drag_scaffold import Drag
+
+
+def test_drag_uses_what_the_toml_declares():
+    check_discipline_io(Drag())  # raises IOMismatchError listing the mismatches
+```
+
+It needs `gemseo-gantry` in that project's environment (for example `uv add --dev gemseo-gantry`). Inputs start from their TOML defaults. Pass `input_data` to give the ones without a default a value, or to steer the run into a branch you want covered. With `raise_error=False` it returns the report instead of raising.
+
+An input counts as read when its values are touched: arithmetic, numpy functions, indexing, iteration, or conversion to a Python number. Copying it into the generated `Inputs` dataclass or looking at its shape doesn't count. Because the check runs your code once, a read inside a branch those input values don't take is missed, and so is a read through `numpy.asarray(x)` or code that leaves numpy. Either way the input gets reported as unused when it isn't, so a report is a prompt to look, not proof. The check also runs your physics for real, so skip it for disciplines that wrap an expensive or side-effecting external code.
+
 ## Project layout
 
 With the defaults (`gantry build` and `gantry scaffold` run next to `problem.toml`), a project looks like this:

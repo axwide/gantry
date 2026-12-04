@@ -1,6 +1,7 @@
 EXPECTED_ALL = {
     "ALL_ARTIFACTS",
     "ProblemDefinition",
+    "check_discipline_io",
     "validate_toml",
     "generate_lib",
     "generate_scaffold",

@@ -11,12 +11,14 @@ if TYPE_CHECKING:
         generate_lib,
         generate_scaffold,
     )
+    from gemseo_gantry.io_check import check_discipline_io
     from gemseo_gantry.model.data_model import ProblemDefinition
     from gemseo_gantry.validation import validate_toml
 
 __all__ = [
     "ALL_ARTIFACTS",
     "ProblemDefinition",
+    "check_discipline_io",
     "generate_lib",
     "generate_n2",
     "generate_scaffold",
@@ -26,6 +28,7 @@ __all__ = [
 
 _lazy: dict[str, str] = {
     "ALL_ARTIFACTS": "gemseo_gantry.generator",
+    "check_discipline_io": "gemseo_gantry.io_check",
     "generate_n2": "gemseo_gantry.diagram",
     "generate_xdsm": "gemseo_gantry.diagram",
     "generate_lib": "gemseo_gantry.generator",

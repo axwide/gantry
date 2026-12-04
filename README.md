@@ -21,6 +21,7 @@
 - **One source of truth.** Variables, disciplines and scenarios all live in one TOML file. Variable roles such as design variable or coupling are inferred, so you don't declare them twice.
 - **Safe regeneration.** `gantry build` rebuilds a disposable `lib/` package. `gantry scaffold` writes your discipline and executor files once and never touches them again.
 - **The type checker does the reconciling.** Rename or split a variable and rebuild. Code of yours that no longer matches shows up as a type or import error right where it needs changing.
+- **Optional I/O check.** `check_discipline_io` runs a discipline once and flags declared inputs your code never reads and outputs it doesn't return as declared.
 - **Fast feedback.** `gantry validate --watch` re-checks the problem every time you save. A generated JSON Schema gives you autocomplete and validation in TOML-aware editors.
 - **Diagrams.** N2 and XDSM views of the coupling topology, drawn straight from the TOML.
 - **Scriptable.** Every command takes `--json` for machine-readable output.
@@ -88,7 +89,7 @@ When the TOML changes, re-run `build`. There's no three-way merge. Anything in y
 
 ## Documentation
 
-- [Concepts](https://github.com/axwide/gantry/blob/main/docs/concepts.md): how `build` and `scaffold` divide the work, the edit-and-rebuild loop, and what a generated project looks like.
+- [Concepts](https://github.com/axwide/gantry/blob/main/docs/concepts.md): how `build` and `scaffold` divide the work, the edit-and-rebuild loop, what a generated project looks like, and the optional I/O check.
 - [Problem definition](https://github.com/axwide/gantry/blob/main/docs/problem-definition.md): the TOML format and how to get validation in your editor.
 - [CLI reference](https://github.com/axwide/gantry/blob/main/docs/cli.md): every command and its options.
 
