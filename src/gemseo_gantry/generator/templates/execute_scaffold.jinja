@@ -21,6 +21,8 @@ from {{ (discipline_package ~ ".") if discipline_package else "" }}{{ disc }}_sc
 
 def execute_{{ root_name }}():
 {%- for sc in scenarios %}
+    # TODO(gantry): placeholder settings
+    {{ sc.var }}_formulation = {{ sc.settings_cls }}()
     {{ sc.var }} = construct_{{ sc.name }}(
         disciplines={{ sc.name }}Disciplines(
 {%- for d in sc.plain_disciplines %}
@@ -34,23 +36,29 @@ def execute_{{ root_name }}():
 {%- endfor %}
         ),
 {%- endif %}
-        formulation_settings_model={{ sc.settings_cls }}(),  # placeholder parameters
+        formulation_settings_model={{ sc.var }}_formulation,
     )
 {%- if not sc.is_root %}
     # No analytic Jacobians: approximate the gradients by finite differences.
     {{ sc.var }}.set_differentiation_method({{ sc.var }}.DifferentiationMethod.FINITE_DIFFERENCES)
-    {{ sc.var }}.set_algorithm(SLSQP_Settings(max_iter=3))  # placeholder parameters
+    # TODO(gantry): placeholder settings
+    {{ sc.var }}_algorithm = SLSQP_Settings(max_iter=3)
+    {{ sc.var }}.set_algorithm({{ sc.var }}_algorithm)
 {%- endif %}
 {% endfor %}
 {%- if root_is_doe %}
-    _ = {{ root_var }}.execute(LHS_Settings(n_samples=3))  # placeholder parameters
+    # TODO(gantry): placeholder settings
+    {{ root_var }}_algorithm = LHS_Settings(n_samples=3)
 {%- elif root_has_sub_scenarios %}
-    _ = {{ root_var }}.execute(COBYQA_Settings(max_iter=3))  # placeholder parameters
+    # TODO(gantry): placeholder settings
+    {{ root_var }}_algorithm = COBYQA_Settings(max_iter=3)
 {%- else %}
     # No analytic Jacobians: approximate the gradients by finite differences.
     {{ root_var }}.set_differentiation_method({{ root_var }}.DifferentiationMethod.FINITE_DIFFERENCES)
-    _ = {{ root_var }}.execute(SLSQP_Settings(max_iter=3))  # placeholder parameters
+    # TODO(gantry): placeholder settings
+    {{ root_var }}_algorithm = SLSQP_Settings(max_iter=3)
 {%- endif %}
+    _ = {{ root_var }}.execute({{ root_var }}_algorithm)
     return {{ root_var }}
 
 
