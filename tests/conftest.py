@@ -4,11 +4,6 @@ from pathlib import Path
 
 import pytest
 
-# GEMSEO's shared test fixtures, such as tmp_wd (run a test from a temporary
-# directory). Loaded as a plugin rather than star-imported so the fixtures
-# don't need a lint exception.
-pytest_plugins = ["gemseo.util.testing.pytest_conftest"]
-
 # Suppression rules shared by all basedpyright invocations in the test suite.
 # These silence known false-positives caused by upstream libraries (gemseo, pydantic)
 # that ship incomplete or no type stubs. They are NOT silencing real type errors.
@@ -42,6 +37,13 @@ def _deterministic_console_width(monkeypatch):
     Forcing 80 - CI's value - makes any such width-fragility reproduce locally.
     """
     monkeypatch.setenv("COLUMNS", "80")
+
+
+@pytest.fixture
+def tmp_wd(tmp_path, monkeypatch):
+    """Run the test from a fresh temporary directory and return its path."""
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
 
 
 @pytest.fixture(scope="module")
