@@ -13,7 +13,7 @@ SOBIESKI = Path(__file__).parents[2] / "fixtures/sobieski.toml"
 def test_nested_lib_emits_subscenarios_dataclass(tmp_path: Path):
     problem = validate_toml(SOBIESKI).problem
     generate_lib(problem, tmp_path)
-    system_src = (tmp_path / "lib" / "SystemScenario.py").read_text()
+    system_src = (tmp_path / "lib" / "system_scenario.py").read_text()
     assert "class SystemScenarioSubScenarios:" in system_src
     assert "StructureScenario: MDOScenario" in system_src
     assert "AerodynamicsScenario: MDOScenario" in system_src
@@ -34,4 +34,4 @@ def test_nested_emits_single_root_executor(tmp_path: Path):
         import_root=tmp_path,
     )
     written = {p.path.name for p in out if p.path.name.startswith("execute_")}
-    assert written == {"execute_SystemScenario.py"}
+    assert written == {"execute_system_scenario.py"}

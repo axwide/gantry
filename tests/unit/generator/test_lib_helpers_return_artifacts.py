@@ -20,26 +20,28 @@ def test_helpers_return_written_artifacts(problem_def, tmp_path):
     grammars = generate_discipline_grammars(problem_def, tmp_path)
     assert grammars == [
         GeneratedArtifact(
-            tmp_path / f"{d.name}_grammar.py", ArtifactKind.DISCIPLINE_GRAMMAR
+            tmp_path / f"{d.module}_grammar.py", ArtifactKind.DISCIPLINE_GRAMMAR
         )
         for d in problem_def.disciplines
     ]
 
     ios = generate_discipline_io(problem_def, tmp_path)
     assert ios == [
-        GeneratedArtifact(tmp_path / f"{d.name}_io.py", ArtifactKind.DISCIPLINE_IO)
+        GeneratedArtifact(tmp_path / f"{d.module}_io.py", ArtifactKind.DISCIPLINE_IO)
         for d in problem_def.disciplines
     ]
 
     bases = generate_discipline_bases(problem_def, tmp_path)
     assert bases == [
-        GeneratedArtifact(tmp_path / f"{d.name}_base.py", ArtifactKind.DISCIPLINE_BASE)
+        GeneratedArtifact(
+            tmp_path / f"{d.module}_base.py", ArtifactKind.DISCIPLINE_BASE
+        )
         for d in problem_def.disciplines
     ]
 
     scenarios = generate_scenario(problem_def, tmp_path)
     assert scenarios == [
-        GeneratedArtifact(tmp_path / f"{s.name}.py", ArtifactKind.SCENARIO)
+        GeneratedArtifact(tmp_path / f"{s.module}.py", ArtifactKind.SCENARIO)
         for s in problem_def.scenarios
     ]
 

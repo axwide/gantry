@@ -6,9 +6,10 @@ This edits the generated files where a user would, instead of replacing them,
 so the stubs and executor that run are the ones gantry generated. It finds the
 spots through the scaffold's ``TODO(gantry)`` tags, not the text around them:
 
-- In each ``disciplines/<Name>_scaffold.py``, the block between
+- In each ``disciplines/<module>.py``, the block between
   ``# TODO(gantry): begin compute`` and ``# TODO(gantry): end compute`` becomes
-  a call to ``COMPUTE["<Name>"]`` from the fixture's ``physics.py``.
+  a call to ``COMPUTE["<Class>"]`` from the fixture's ``physics.py``, keyed by
+  the discipline class the stub defines.
 - In the executor, each assignment under a ``# TODO(gantry)`` line whose
   target is named in the fixture's ``fill_in.toml`` ``[executor]`` table gets
   that table's value instead.
@@ -37,8 +38,10 @@ _BLOCK = re.compile(
 
 def fill_in_stub(stub: Path) -> None:
     """Replace the stub's ``compute`` block with a call into ``physics.py``."""
-    name = stub.stem.removesuffix("_scaffold")
     text = stub.read_text()
+    (name,) = (
+        node.name for node in ast.parse(text).body if isinstance(node, ast.ClassDef)
+    )
     blocks = {m["key"]: m for m in _BLOCK.finditer(text)}
     if set(blocks) != {"compute"}:
         sys.exit(f"{stub}: expected one 'compute' block, found {sorted(blocks)}")
@@ -80,7 +83,11 @@ def fill_in_executor(executor: Path, settings: dict[str, str]) -> None:
 
 def main(solved: Path, project: Path) -> None:
     """Fill in ``project`` with the physics and settings from ``solved``."""
-    stubs = sorted((project / "disciplines").glob("*_scaffold.py"))
+    stubs = sorted(
+        path
+        for path in (project / "disciplines").glob("*.py")
+        if path.name != "__init__.py"
+    )
     if not stubs:
         sys.exit(f"{project}: no scaffolded disciplines")
     for stub in stubs:

@@ -14,6 +14,7 @@ from gemseo_gantry.model.data_model import (
 def _problem():
     sub = Scenario(
         name="Sub",
+        module="sub",
         design_variables=["x"],
         disciplines=["DiscA"],
         formulation_type="MDO",
@@ -22,6 +23,7 @@ def _problem():
     )
     root = Scenario(
         name="Root",
+        module="root",
         design_variables=["x"],
         disciplines=["DiscB", "Sub"],
         formulation_type="MDO",
@@ -43,8 +45,10 @@ def _problem():
             Variable(name="obj", data_type="float", dimension=1),
         ],
         disciplines=[
-            Discipline(name="DiscA", inputs=["x"], outputs=["sub_obj"]),
-            Discipline(name="DiscB", inputs=["x"], outputs=["obj"]),
+            Discipline(
+                name="DiscA", module="disc_a", inputs=["x"], outputs=["sub_obj"]
+            ),
+            Discipline(name="DiscB", module="disc_b", inputs=["x"], outputs=["obj"]),
         ],
         scenarios=[sub, root],
     )
@@ -59,8 +63,8 @@ def test_only_root_gets_executor(tmp_path: Path):
         import_root=tmp_path,
     )
     written = {p.path.name for p in out}
-    assert "execute_Root.py" in written
-    assert "execute_Sub.py" not in written
+    assert "execute_root.py" in written
+    assert "execute_sub.py" not in written
 
 
 def test_executor_wires_subscenarios(tmp_path: Path):
@@ -71,13 +75,13 @@ def test_executor_wires_subscenarios(tmp_path: Path):
         disciplines_dir=tmp_path / "lib",
         import_root=tmp_path,
     )
-    src = (tmp_path / "execute_Root.py").read_text()
+    src = (tmp_path / "execute_root.py").read_text()
     # sub-scenario constructed first, with MDF default + set_algorithm
-    assert "construct_Sub(" in src
+    assert "construct_sub(" in src
     assert "MDF_Settings()" in src
     assert ".set_algorithm(" in src
     # root constructed with the sub-scenario instance + BCD settings
-    assert "construct_Root(" in src
+    assert "construct_root(" in src
     assert "BiLevelBCD_Settings()" in src
     assert "RootSubScenarios(" in src
     # only the root is executed

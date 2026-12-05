@@ -34,7 +34,7 @@ upper_bound   = 10.0
 default_value = 1.0
 ```
 
-Discipline and scenario names become Python identifiers: `sellar_1` generates a `Sellar1` discipline class.
+Discipline and scenario names become Python identifiers. Words are split at spaces, punctuation and case changes, so `beam_mass`, `beam mass` and `BeamMass` all generate a `BeamMass` class in a `beam_mass.py` module. Acronyms count as one word: `MDAThing` gives `MdaThing` and `mda_thing.py`.
 
 ## Disciplines
 

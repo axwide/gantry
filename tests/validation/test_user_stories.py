@@ -177,7 +177,7 @@ def test_type_checker_catches_split_variable(tmp_path):
     # 2. Write user file that accesses ballistic_coefficient
     user_file = project_dir / "user_aero.py"
     user_file.write_text(
-        "from project.lib.Aero_io import AeroInputs\n\n"
+        "from project.lib.aero_io import AeroInputs\n\n"
         "def compute(inputs: AeroInputs) -> None:\n"
         "    _ = inputs.ballistic_coefficient\n",
         encoding="utf-8",

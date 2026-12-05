@@ -8,12 +8,29 @@ checks are errors and which are warnings.
 from __future__ import annotations
 
 import difflib
+from collections.abc import Iterable
 
 from slugify import slugify
 
 from ..model.data_model import BILEVEL_FORMULATIONS, FormulationType
+from ..naming import constructor_name, executor_variables, lib_modules
 from ..parser.toml_data_model import TomlProblemDefinition
-from ..parser.utils import pascalify, sanitize_identifier
+from ..parser.utils import pascalify, sanitize_identifier, snakify
+
+
+def _normalize(name: str) -> str:
+    """Normalize a discipline or scenario name the way the parser does."""
+    return sanitize_identifier(pascalify(name))
+
+
+def _resolve(keys: Iterable[str], ref: str) -> str | None:
+    """Return the TOML key that ``ref`` names, as the parser resolves it.
+
+    A reference resolves to a key when both normalize to the same class name, so
+    raw keys and class names both work, exactly as in the built problem.
+    """
+    by_name = {_normalize(key): key for key in keys}
+    return by_name.get(_normalize(ref))
 
 
 def check_has_disciplines(parsed: TomlProblemDefinition) -> list[str]:
@@ -92,15 +109,14 @@ def check_variable_refs(parsed: TomlProblemDefinition) -> list[str]:
 def check_scenario_disciplines(parsed: TomlProblemDefinition) -> list[str]:
     # Build a set of known discipline/scenario names, including both raw and pascalified versions
     """Check that scenarios only list known disciplines or scenarios."""
-    raw_known = set(parsed.disciplines.keys()) | set(parsed.scenarios.keys())
-    pascalified_known = {sanitize_identifier(pascalify(k)) for k in raw_known}
-    all_known = raw_known | pascalified_known
-
+    # Resolve references exactly as the parser does, so that a reference
+    # accepted here always resolves when the problem is built.
+    known = [*parsed.disciplines, *parsed.scenarios]
     return [
         f"Scenario {scenario_name!r} references unknown discipline {disc!r}"
         for scenario_name, scenario in parsed.scenarios.items()
         for disc in scenario.disciplines
-        if disc not in all_known
+        if _resolve(known, disc) is None
     ]
 
 
@@ -150,7 +166,7 @@ def check_normalized_name_collisions(parsed: TomlProblemDefinition) -> list[str]
         return result
 
     def _pascal(name: str) -> str:
-        return sanitize_identifier(pascalify(name))
+        return _normalize(name)
 
     def _slug(name: str) -> str:
         return sanitize_identifier(slugify(name, separator="_"))
@@ -161,18 +177,62 @@ def check_normalized_name_collisions(parsed: TomlProblemDefinition) -> list[str]
     return violations
 
 
+def check_module_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that no two generated lib modules get the same file name.
+
+    File names are snake_case, so names that are distinct as classes can still
+    collide as files, e.g. a scenario ``DragBase`` and the base module of a
+    discipline ``Drag``.
+    """
+
+    def _forms(key: str) -> tuple[str, str]:
+        return _normalize(key), sanitize_identifier(snakify(key))
+
+    disciplines = [_forms(key) for key in parsed.disciplines]
+    scenarios = [_forms(key) for key in parsed.scenarios]
+    origins: dict[str, list[str]] = {}
+    for module, origin in lib_modules(disciplines, scenarios):
+        origins.setdefault(module, []).append(origin)
+    # Equal origins are two names that normalize to the same class name, which
+    # `check_normalized_name_collisions` already reports.
+    return [
+        f"{' and '.join(sources)} both generate the module {module}.py; "
+        "rename a discipline or scenario so that each file name is unique"
+        for module, sources in origins.items()
+        if len(set(sources)) > 1
+    ]
+
+
+def check_executor_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that every name in the generated executor means one thing.
+
+    The executor names a scenario's variables after its module and imports each
+    scenario's ``construct_<module>`` function. So a scenario ``ConstructRoot``
+    next to a scenario ``Root`` would make ``construct_root`` a variable, and
+    scenarios ``X`` and ``XFormulation`` would both use ``x_formulation``.
+    """
+    modules = {key: sanitize_identifier(snakify(key)) for key in parsed.scenarios}
+    owners: dict[str, str] = {constructor_name(m): key for key, m in modules.items()}
+    violations: list[str] = []
+    for key, module in modules.items():
+        for var in executor_variables(module):
+            other = owners.setdefault(var, key)
+            if other == key:
+                continue
+            violations.append(
+                f"Scenarios {key!r} and {other!r} clash in the generated executor: "
+                f"both need the name {var}; rename one of them"
+            )
+    return violations
+
+
 def _scenario_has_sub(parsed: TomlProblemDefinition, scenario) -> bool:
     """Check if a scenario contains any sub-scenarios.
 
     A scenario contains sub-scenarios if any of its disciplines references another
-    scenario (by raw TOML key or pascalified form).
+    scenario, resolved as the parser does.
     """
-    raw_scenario_names = set(parsed.scenarios)
-    pascalified_scenario_names = {
-        sanitize_identifier(pascalify(k)) for k in raw_scenario_names
-    }
-    all_scenario_names = raw_scenario_names | pascalified_scenario_names
-    return any(disc in all_scenario_names for disc in scenario.disciplines)
+    return any(_resolve(parsed.scenarios, disc) for disc in scenario.disciplines)
 
 
 def _resolve_formulation(parsed: TomlProblemDefinition, scenario) -> FormulationType:
@@ -221,12 +281,10 @@ def check_disjoint_discipline_scenario_names(
     Nesting resolves a name in a scenario's ``disciplines`` against the union of
     discipline and scenario names, so a shared name would be ambiguous.
     """
-    disc_by_norm = {
-        sanitize_identifier(pascalify(name)): name for name in parsed.disciplines
-    }
+    disc_by_norm = {_normalize(name): name for name in parsed.disciplines}
     violations: list[str] = []
     for scenario_name in parsed.scenarios:
-        norm = sanitize_identifier(pascalify(scenario_name))
+        norm = _normalize(scenario_name)
         if norm in disc_by_norm:
             violations.append(
                 f"Scenario {scenario_name!r} and discipline "
@@ -240,28 +298,14 @@ def _sub_scenario_names(parsed: TomlProblemDefinition) -> set[str]:
     """Return the set of scenario names that are nested within other scenarios.
 
     A scenario name is considered nested if it appears in any scenario's disciplines
-    list (accounting for case normalization via pascalify).
+    list, resolved as the parser does. Returns their TOML keys.
     """
-    raw_scenario_names = set(parsed.scenarios)
-    pascalified_scenario_names = {
-        sanitize_identifier(pascalify(k)) for k in raw_scenario_names
+    return {
+        key
+        for scenario in parsed.scenarios.values()
+        for disc in scenario.disciplines
+        if (key := _resolve(parsed.scenarios, disc)) is not None
     }
-    all_scenario_names = raw_scenario_names | pascalified_scenario_names
-
-    # Collect all scenario names that appear in disciplines (after normalization)
-    nested_names: set[str] = set()
-    for scenario in parsed.scenarios.values():
-        for disc in scenario.disciplines:
-            if disc in all_scenario_names:
-                # Find which raw scenario name this refers to
-                if disc in raw_scenario_names:
-                    nested_names.add(disc)
-                else:
-                    # It's a pascalified form; find the raw name
-                    for raw_name in raw_scenario_names:
-                        if sanitize_identifier(pascalify(raw_name)) == disc:
-                            nested_names.add(raw_name)
-    return nested_names
 
 
 def check_root_exists(parsed: TomlProblemDefinition) -> list[str]:
@@ -308,17 +352,14 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
     # A discipline may currently be instantiated only once across the whole
     # problem: the same discipline appearing in more than one scenario (or
     # twice in a single scenario) is not yet supported. Scenario references
-    # (sub-scenarios) are excluded, in either raw or pascalified form.
-    scenario_name_forms = set(parsed.scenarios) | {
-        sanitize_identifier(pascalify(name)) for name in parsed.scenarios
-    }
+    # (sub-scenarios) are excluded, however they are spelled.
     used_by: dict[str, list[str]] = {}
     display: dict[str, str] = {}
     for scenario_name, scenario in parsed.scenarios.items():
         for disc in scenario.disciplines:
-            if disc in scenario_name_forms:
+            if _resolve(parsed.scenarios, disc) is not None:
                 continue
-            key = sanitize_identifier(pascalify(disc))
+            key = _normalize(disc)
             used_by.setdefault(key, []).append(scenario_name)
             display.setdefault(key, disc)
     for key, scenarios in used_by.items():
@@ -432,9 +473,9 @@ def _disc_outputs_for_scenario(
 ) -> set[str]:
     """Collect outputs from disciplines (not sub-scenarios) listed in a scenario."""
     outputs: set[str] = set()
-    for disc_name in scenario_disciplines:
-        if disc_name in parsed.disciplines:
-            outputs.update(parsed.disciplines[disc_name].outputs)
+    for ref in scenario_disciplines:
+        if (key := _resolve(parsed.disciplines, ref)) is not None:
+            outputs.update(parsed.disciplines[key].outputs)
     return outputs
 
 
@@ -580,8 +621,8 @@ def check_design_variable_not_output(parsed: TomlProblemDefinition) -> list[str]
         f"an output of discipline {disc_name!r} - a design variable "
         f"cannot be computed by a discipline."
         for scenario_name, scenario in parsed.scenarios.items()
-        for disc_name in scenario.disciplines
-        if disc_name in parsed.disciplines
+        for ref in scenario.disciplines
+        if (disc_name := _resolve(parsed.disciplines, ref)) is not None
         for dv in scenario.design_variables
         if dv in parsed.disciplines[disc_name].outputs
     ]
@@ -614,6 +655,8 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     errors.extend(check_default_value_in_bounds(parsed))
     errors.extend(check_normalized_name_collisions(parsed))
     errors.extend(check_disjoint_discipline_scenario_names(parsed))
+    errors.extend(check_module_name_collisions(parsed))
+    errors.extend(check_executor_name_collisions(parsed))
     errors.extend(check_nesting_formulation(parsed))
     errors.extend(check_root_exists(parsed))
     errors.extend(check_dimension(parsed))

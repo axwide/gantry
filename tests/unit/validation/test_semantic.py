@@ -7,6 +7,7 @@ from gemseo_gantry.parser.toml_data_model import (
     TomlVariable,
 )
 from gemseo_gantry.validation.semantic import (
+    assert_supported,
     check_bound_dimensions,
     check_constraint_outputs,
     check_default_value_in_bounds,
@@ -18,14 +19,17 @@ from gemseo_gantry.validation.semantic import (
     check_discipline_outputs,
     check_double_outputs,
     check_duplicate_variable_names,
+    check_executor_name_collisions,
     check_has_disciplines,
     check_has_variables,
     check_missing_units,
+    check_module_name_collisions,
     check_normalized_name_collisions,
     check_objective_is_output,
     check_objective_is_scalar,
     check_observable_outputs,
     check_orphan_variables,
+    check_root_exists,
     check_scenario_disciplines,
     check_variable_bounds,
     check_variable_refs,
@@ -298,6 +302,42 @@ def test_scenario_missing_discipline():
     assert any("vleo" in v for v in violations)
 
 
+def test_scenario_reference_is_normalized_like_the_parser():
+    # "aB" generates the class "AB", but the parser normalizes a reference "AB"
+    # to "Ab", so accepting "AB" would leave a dangling reference.
+    parsed = _make(
+        disciplines={"aB": _disc(outputs=["y"])},
+        scenarios={"s": _scenario(["AB"])},
+    )
+    assert check_scenario_disciplines(parsed) == [
+        "Scenario 's' references unknown discipline 'AB'"
+    ]
+
+
+def test_scenario_reference_by_class_name_is_accepted():
+    parsed = _make(
+        disciplines={"beam_mass": _disc(outputs=["y"])},
+        scenarios={"s": _scenario(["BeamMass"])},
+    )
+    assert check_scenario_disciplines(parsed) == []
+
+
+def test_sub_scenario_reference_spelled_differently_still_nests():
+    # The parser resolves "sub scenario" to the key "sub_scenario", so the nesting
+    # checks must too, or "sub_scenario" would look like a second root.
+    parsed = _make(
+        disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
+        variables=[_var("x"), _var("y")],
+        scenarios={
+            "root": _scenario(["sub scenario"]),
+            "sub_scenario": _scenario(["d"]),
+        },
+    )
+    assert check_scenario_disciplines(parsed) == []
+    assert_supported(parsed)  # no "multiple root scenarios" error
+    assert check_root_exists(parsed) == []
+
+
 def test_scenario_disciplines_ok():
     parsed = _make(
         disciplines={
@@ -487,6 +527,78 @@ def test_non_design_var_missing_default_is_ok():
         scenarios=_design_scenario([]),
     )
     assert check_design_variable_has_default(parsed) == []
+
+
+# -- check_module_name_collisions ---------------------------------------------
+
+
+def test_scenario_module_collides_with_discipline_base_module():
+    parsed = _make(
+        disciplines={"drag": _disc(outputs=["y"])},
+        scenarios={"DragBase": _scenario(["drag"])},
+    )
+    (violation,) = check_module_name_collisions(parsed)
+    assert "drag_base.py" in violation
+    assert "'Drag'" in violation
+    assert "'DragBase'" in violation
+
+
+def test_scenario_named_variables_collides_with_variables_module():
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"])},
+        scenarios={"Variables": _scenario(["d"])},
+    )
+    (violation,) = check_module_name_collisions(parsed)
+    assert "variables.py" in violation
+
+
+def test_same_class_name_is_left_to_the_class_name_check():
+    parsed = _make(
+        disciplines={"my_disc": _disc(outputs=["f"]), "my disc": _disc(outputs=["g"])}
+    )
+    assert check_module_name_collisions(parsed) == []
+
+
+def test_distinct_modules_pass():
+    parsed = _make(
+        disciplines={"Drag": _disc(outputs=["y"]), "Lift": _disc(outputs=["z"])},
+        scenarios={"Mission": _scenario(["Drag", "Lift"])},
+    )
+    assert check_module_name_collisions(parsed) == []
+
+
+def test_scenario_variable_hiding_a_constructor_is_rejected():
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"])},
+        scenarios={
+            "Root": _scenario(["ConstructRoot"]),
+            "ConstructRoot": _scenario(["d"]),
+        },
+    )
+    (violation,) = check_executor_name_collisions(parsed)
+    assert "'ConstructRoot'" in violation
+    assert "'Root'" in violation
+    assert "construct_root" in violation
+
+
+def test_scenarios_sharing_an_executor_variable_are_rejected():
+    # The settings variable of "X" is the scenario variable of "XFormulation".
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"])},
+        scenarios={"X": _scenario(["XFormulation"]), "XFormulation": _scenario(["d"])},
+    )
+    (violation,) = check_executor_name_collisions(parsed)
+    assert "'X'" in violation
+    assert "'XFormulation'" in violation
+    assert "x_formulation" in violation
+
+
+def test_distinct_executor_names_pass():
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"])},
+        scenarios={"Root": _scenario(["Sub"]), "Sub": _scenario(["d"])},
+    )
+    assert check_executor_name_collisions(parsed) == []
 
 
 # -- check_normalized_name_collisions -----------------------------------------

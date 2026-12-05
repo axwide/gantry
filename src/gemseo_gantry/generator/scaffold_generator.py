@@ -1,10 +1,12 @@
 """Generate the scaffold: the user-owned files that import lib.
 
-Scaffold files are written once and then left alone, so a later build never
-overwrites the user's discipline code.
+Scaffold files are written once and then left alone. Each one is created in
+exclusive mode, so scaffolding never overwrites or deletes a file, and a file
+that already exists is reported as skipped.
 """
 
-import re
+import sys
+from importlib.machinery import PathFinder
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
@@ -12,18 +14,50 @@ from jinja2 import Environment, FileSystemLoader
 from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus, GeneratedArtifact
 from gemseo_gantry.generator.lib_generator import (
     _format_code,
-    discipline_base_filename,
-    discipline_io_filename,
     first_party_roots,
     lib_import_root,
-    scenario_filename,
 )
 from gemseo_gantry.model.data_model import FormulationType, ProblemDefinition
+from gemseo_gantry.naming import (
+    constructor_name,
+    discipline_base_filename,
+    discipline_filename,
+    discipline_io_filename,
+    executor_filename,
+    lib_modules,
+    loader_filename,
+    results_filename,
+    scenario_filename,
+)
 
 
-def _pascal_to_snake(s: str) -> str:
-    """Convert PascalCase to snake_case."""
-    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", s).lower()
+def _write_new(path: Path, content: str) -> bool:
+    """Write a file only if it doesn't exist yet.
+
+    Opening in exclusive mode makes the check and the write one step, so an
+    existing file is never truncated.
+
+    Args:
+        path: The file to create.
+        content: The text to write.
+
+    Returns:
+        Whether the file was written. ``False`` means it already existed and was
+        left untouched.
+    """
+    try:
+        with path.open("x", encoding="utf-8") as f:
+            f.write(content)
+    except FileExistsError:
+        return False
+    return True
+
+
+def _status(path: Path, content: str) -> ArtifactStatus:
+    """Write a new file and report whether it was written or skipped."""
+    return (
+        ArtifactStatus.WRITTEN if _write_new(path, content) else ArtifactStatus.SKIPPED
+    )
 
 
 # Settings classes of the formulations, all importable from `gemseo.formulation`.
@@ -35,6 +69,10 @@ _FORMULATION_SETTINGS: dict[FormulationType, str] = {
 
 
 ALL_ARTIFACTS: frozenset[str] = frozenset({"disciplines", "executor", "loader"})
+
+
+class ScaffoldPathConflictError(ValueError):
+    """Raised when two scaffold files, or a scaffold file and lib, share a path."""
 
 
 def required_lib_modules(
@@ -53,12 +91,12 @@ def required_lib_modules(
     names: list[str] = []
     if "disciplines" in artifacts:
         for discipline in problem.disciplines:
-            names.append(discipline_base_filename(discipline.name))
-            names.append(discipline_io_filename(discipline.name))
+            names.append(discipline_base_filename(discipline.module))
+            names.append(discipline_io_filename(discipline.module))
     if "executor" in artifacts:
         for root in problem.root_scenarios:
             names.extend(
-                scenario_filename(scenario.name)
+                scenario_filename(scenario.module)
                 for scenario in problem.construction_order(root)
             )
     return list(dict.fromkeys(names))
@@ -80,40 +118,92 @@ def _check_lib_built(
     )
 
 
-def discipline_scaffold_filename(name: str) -> str:
-    """Build the discipline scaffold filename from a discipline name.
+def _check_paths_distinct(
+    problem: ProblemDefinition,
+    artifacts: frozenset[str],
+    disciplines_into: Path,
+    executor_into: Path,
+    lib_dir: Path,
+    import_root: Path,
+) -> None:
+    """Raise unless every scaffold file gets a path and a module name of its own.
 
-    Args:
-        name: The discipline name (e.g. 'Drag').
+    Output directories can coincide (``--disciplines-into`` and
+    ``--executor-into``, or either and the lib directory), so a discipline
+    ``ExecuteRoot`` could take the path of scenario ``Root``'s executor. Since an
+    existing file is skipped rather than overwritten, the clash would go unseen.
 
-    Returns:
-        The scaffold filename (e.g. 'Drag_scaffold.py').
+    Raises:
+        ScaffoldPathConflictError: If two files share a path, a file would land on
+            one of lib's own files, or a file would hide another module. Checked
+            before anything is written.
     """
-    return f"{name}_scaffold.py"
+    planned: list[tuple[Path, str]] = []
+    if "disciplines" in artifacts:
+        planned += [
+            (disciplines_into / discipline_filename(d.module), f"discipline {d.name!r}")
+            for d in problem.disciplines
+        ]
+    if "executor" in artifacts:
+        planned += [
+            (executor_into / executor_filename(s.module), f"executor of {s.name!r}")
+            for s in problem.root_scenarios
+        ]
+    if "loader" in artifacts:
+        planned += [
+            (executor_into / loader_filename(s.module), f"loader of {s.name!r}")
+            for s in problem.root_scenarios
+        ]
+    modules = lib_modules(
+        [(d.name, d.module) for d in problem.disciplines],
+        [(s.name, s.module) for s in problem.scenarios],
+    )
+    lib_files = {(lib_dir / f"{module}.py").resolve() for module, _ in modules}
+    owners: dict[Path, str] = {}
+    for path, owner in planned:
+        resolved = path.resolve()
+        if resolved in lib_files:
+            raise ScaffoldPathConflictError(
+                f"The {owner} would be written to {path}, which is a file of the "
+                "generated lib. Scaffold into a directory other than lib's."
+            )
+        if resolved in owners:
+            raise ScaffoldPathConflictError(
+                f"The {owners[resolved]} and the {owner} would both be written to "
+                f"{path}. Rename one, or scaffold them into different directories."
+            )
+        owners[resolved] = owner
+    _check_no_shadowing(planned, lib_dir, {import_root, executor_into})
 
 
-def executor_filename(name: str) -> str:
-    """Build the scenario executor filename from a scenario name.
+def _check_no_shadowing(
+    planned: list[tuple[Path, str]], lib_dir: Path, top_level_dirs: set[Path]
+) -> None:
+    """Raise if a scaffold file would hide a module of the same name.
 
-    Args:
-        name: The scenario name (e.g. 'MyScenario').
-
-    Returns:
-        The executor filename (e.g. 'execute_MyScenario.py').
+    A file in the import root, or next to the executor (the script's directory
+    is first on ``sys.path``), is a top-level module. Named like the lib package
+    beside it, a standard-library module or an installed package, it would be
+    imported in their place, e.g. a discipline ``Pathlib`` or ``Numpy``.
     """
-    return f"execute_{name}.py"
-
-
-def loader_filename(name: str) -> str:
-    """Build the scenario loader filename from a scenario name.
-
-    Args:
-        name: The scenario name (e.g. 'MyScenario').
-
-    Returns:
-        The loader filename (e.g. 'load_MyScenario.py').
-    """
-    return f"load_{name}.py"
+    top_level = {d.resolve() for d in top_level_dirs}
+    other_paths = [p for p in sys.path if p and Path(p).resolve() not in top_level]
+    for path, owner in planned:
+        if path.parent.resolve() not in top_level:
+            continue
+        module = path.stem
+        if lib_dir.parent.resolve() == path.parent.resolve() and module == lib_dir.name:
+            hidden = f"the generated lib package {lib_dir}"
+        elif module in sys.stdlib_module_names:
+            hidden = f"the standard-library module {module}"
+        elif PathFinder.find_spec(module, other_paths) is not None:
+            hidden = f"the installed module {module}"
+        else:
+            continue
+        raise ScaffoldPathConflictError(
+            f"The {owner} would be written to {path}, where it would hide {hidden}. "
+            "Rename it, or scaffold it into a package directory."
+        )
 
 
 def generate_disciplines(
@@ -121,13 +211,12 @@ def generate_disciplines(
     target_dir: Path,
     lib_dir: Path,
     import_root: Path,
-    force: bool = False,
     runnable: bool = False,
 ) -> list[GeneratedArtifact]:
     """Write-once discipline scaffold into target_dir.
 
-    For each discipline in `problem`, writes `<DisciplineName>_scaffold.py` into
-    `target_dir`. Skips existing files unless `force=True`. `target_dir` is created
+    For each discipline in `problem`, writes ``<discipline_name>.py`` into
+    `target_dir`. Skips files that already exist. `target_dir` is created
     if absent.
 
     Args:
@@ -135,7 +224,6 @@ def generate_disciplines(
         target_dir: Directory to write scaffold files into. Created if absent.
         lib_dir: Path to the generated lib/ directory.
         import_root: sys.path root for absolute imports (e.g. src/).
-        force: When True, overwrite existing files. Default False.
         runnable: When True, _run returns placeholder outputs instead of raising
             NotImplementedError. Default False.
 
@@ -155,8 +243,10 @@ def generate_disciplines(
     out: list[GeneratedArtifact] = []
 
     for discipline in problem.disciplines:
-        file_path = target_dir / discipline_scaffold_filename(discipline.name)
-        if file_path.exists() and not force:
+        file_path = target_dir / discipline_filename(discipline.module)
+        # Skip rendering what can't be written; `_write_new` is what guarantees
+        # that an existing file is left alone.
+        if file_path.exists():
             out.append(
                 GeneratedArtifact(
                     file_path, ArtifactKind.DISCIPLINE_SCAFFOLD, ArtifactStatus.SKIPPED
@@ -166,6 +256,7 @@ def generate_disciplines(
 
         content = template.render(
             discipline_name=discipline.name,
+            discipline_module=discipline.module,
             inputs=sorted(discipline.inputs),
             outputs=[
                 {
@@ -178,10 +269,9 @@ def generate_disciplines(
             runnable=runnable,
         )
         content = _format_code(content, first_party_roots(lib_package))
-        file_path.write_text(content, encoding="utf-8")
         out.append(
             GeneratedArtifact(
-                file_path, ArtifactKind.DISCIPLINE_SCAFFOLD, ArtifactStatus.WRITTEN
+                file_path, ArtifactKind.DISCIPLINE_SCAFFOLD, _status(file_path, content)
             )
         )
 
@@ -194,12 +284,11 @@ def generate_scenario_executor(
     lib_dir: Path,
     disciplines_dir: Path,
     import_root: Path,
-    force: bool = False,
 ) -> list[GeneratedArtifact]:
     """Write-once scenario executor into target_dir.
 
-    For the problem's scenario(s), writes ``execute_<ScenarioName>.py`` into
-    ``target_dir``. Skips existing files unless ``force=True``. ``target_dir`` is
+    For the problem's scenario(s), writes ``execute_<scenario_name>.py`` into
+    ``target_dir``. Skips files that already exist. ``target_dir`` is
     created (along with an ``__init__.py``) if absent.
 
     Args:
@@ -208,7 +297,6 @@ def generate_scenario_executor(
         lib_dir: Path to the generated lib/ directory.
         disciplines_dir: Path to the discipline stubs directory.
         import_root: sys.path root for absolute imports (e.g. src/).
-        force: When True, overwrite existing files. Default False.
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
@@ -221,8 +309,7 @@ def generate_scenario_executor(
     out: list[GeneratedArtifact] = []
 
     init_file = target_dir / "__init__.py"
-    if not init_file.exists():
-        init_file.write_text("", encoding="utf-8")
+    if _write_new(init_file, ""):
         out.append(
             GeneratedArtifact(
                 init_file, ArtifactKind.PACKAGE_INIT, ArtifactStatus.WRITTEN
@@ -234,10 +321,12 @@ def generate_scenario_executor(
 
     env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"))
     template = env.get_template("execute_scaffold.jinja")
+    disciplines_by_name = {d.name: d for d in problem.disciplines}
+    scenarios_by_name = {s.name: s for s in problem.scenarios}
 
     for root in problem.root_scenarios:
-        file_path = target_dir / executor_filename(root.name)
-        if file_path.exists() and not force:
+        file_path = target_dir / executor_filename(root.module)
+        if file_path.exists():
             out.append(
                 GeneratedArtifact(
                     file_path, ArtifactKind.EXECUTOR, ArtifactStatus.SKIPPED
@@ -267,11 +356,13 @@ def generate_scenario_executor(
             scenarios_ctx.append(
                 {
                     "name": scenario.name,
-                    "var": _pascal_to_snake(scenario.name),
+                    "module": scenario.module,
+                    "constructor": constructor_name(scenario.module),
+                    "var": scenario.module,
                     "is_root": scenario.name == root.name,
                     "plain_disciplines": plain,
                     "sub_scenarios": [
-                        {"field": sub, "var": _pascal_to_snake(sub)}
+                        {"field": sub, "var": scenarios_by_name[sub].module}
                         for sub in sorted(problem.sub_scenario_names_of(scenario))
                     ],
                     "settings_cls": cls,
@@ -279,27 +370,28 @@ def generate_scenario_executor(
             )
 
         content = template.render(
-            root_name=root.name,
-            root_var=_pascal_to_snake(root.name),
+            root_var=root.module,
             root_is_doe=root.formulation_type == "DOE",
             root_has_sub_scenarios=bool(problem.sub_scenario_names_of(root)),
             scenarios=scenarios_ctx,
-            disciplines=sorted(plain_disc_names),
+            disciplines=[
+                {"name": d, "module": disciplines_by_name[d].module}
+                for d in sorted(plain_disc_names)
+            ],
+            results_filename=results_filename(root.module),
             lib_package=lib_package,
             discipline_package=discipline_package,
             formulation_imports=formulation_imports,
         )
         first_party = first_party_roots(lib_package) | first_party_roots(
             discipline_package,
-            (
-                discipline_scaffold_filename(d).removesuffix(".py")
-                for d in plain_disc_names
-            ),
+            (disciplines_by_name[d].module for d in plain_disc_names),
         )
         content = _format_code(content, first_party)
-        file_path.write_text(content, encoding="utf-8")
         out.append(
-            GeneratedArtifact(file_path, ArtifactKind.EXECUTOR, ArtifactStatus.WRITTEN)
+            GeneratedArtifact(
+                file_path, ArtifactKind.EXECUTOR, _status(file_path, content)
+            )
         )
 
     return out
@@ -308,18 +400,16 @@ def generate_scenario_executor(
 def generate_scenario_loader(
     problem: ProblemDefinition,
     target_dir: Path,
-    force: bool = False,
 ) -> list[GeneratedArtifact]:
     """Write-once scenario data-loader script into target_dir.
 
-    For each scenario in `problem`, writes ``load_<ScenarioName>.py`` into
-    ``target_dir``. Skips existing files unless ``force=True``. ``target_dir`` is
+    For each scenario in `problem`, writes ``load_<scenario_name>.py`` into
+    ``target_dir``. Skips files that already exist. ``target_dir`` is
     created if absent.
 
     Args:
         problem: The parsed problem definition.
         target_dir: Directory to write loader file(s) into. Created if absent.
-        force: When True, overwrite existing files. Default False.
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
@@ -334,8 +424,8 @@ def generate_scenario_loader(
     out: list[GeneratedArtifact] = []
 
     for scenario in problem.root_scenarios:
-        file_path = target_dir / loader_filename(scenario.name)
-        if file_path.exists() and not force:
+        file_path = target_dir / loader_filename(scenario.module)
+        if file_path.exists():
             out.append(
                 GeneratedArtifact(
                     file_path, ArtifactKind.POSTPROCESSOR, ArtifactStatus.SKIPPED
@@ -343,12 +433,11 @@ def generate_scenario_loader(
             )
             continue
 
-        content = template.render(scenario_name=scenario.name)
+        content = template.render(results_filename=results_filename(scenario.module))
         content = _format_code(content)
-        file_path.write_text(content, encoding="utf-8")
         out.append(
             GeneratedArtifact(
-                file_path, ArtifactKind.POSTPROCESSOR, ArtifactStatus.WRITTEN
+                file_path, ArtifactKind.POSTPROCESSOR, _status(file_path, content)
             )
         )
 
@@ -363,7 +452,6 @@ def generate_scaffold(
     executor_into: Path | None = None,
     import_root: Path | None = None,
     artifacts: frozenset[str] = ALL_ARTIFACTS,
-    force: bool = False,
     runnable: bool = False,
 ) -> list[GeneratedArtifact]:
     """Generate discipline stubs and scenario executor/loader files.
@@ -378,7 +466,6 @@ def generate_scaffold(
             ``Path.cwd()`` when ``None``.
         artifacts: Which artifacts to generate. Defaults to all three:
             ``frozenset({"disciplines", "executor", "loader"})``.
-        force: When True, overwrite existing files. Default False.
         runnable: When True, discipline stubs return placeholder outputs instead of
             raising ``NotImplementedError``. Default False.
 
@@ -389,6 +476,9 @@ def generate_scaffold(
     Raises:
         FileNotFoundError: If ``lib_dir`` lacks a module the requested seeds
             import. Checked before anything is written.
+        ScaffoldPathConflictError: If two files would share a path, a file would
+            land on one of lib's, or a file would hide another module. Checked
+            before anything is written.
     """
     lib_dir = Path(lib_dir)
     _check_lib_built(problem, lib_dir, artifacts)
@@ -396,6 +486,14 @@ def generate_scaffold(
         executor_into if executor_into is not None else disciplines_into.parent
     )
     resolved_import_root = import_root if import_root is not None else Path.cwd()
+    _check_paths_distinct(
+        problem,
+        artifacts,
+        Path(disciplines_into),
+        Path(resolved_executor_into),
+        lib_dir,
+        Path(resolved_import_root),
+    )
 
     out: list[GeneratedArtifact] = []
 
@@ -405,7 +503,6 @@ def generate_scaffold(
             disciplines_into,
             lib_dir,
             resolved_import_root,
-            force=force,
             runnable=runnable,
         )
     if "executor" in artifacts:
@@ -415,13 +512,11 @@ def generate_scaffold(
             lib_dir,
             disciplines_into,
             resolved_import_root,
-            force=force,
         )
     if "loader" in artifacts:
         out += generate_scenario_loader(
             problem,
             resolved_executor_into,
-            force=force,
         )
 
     return out

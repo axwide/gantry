@@ -35,7 +35,7 @@ def test_grammar_input_field_names(all_problem_defs, temp_generated_dir):
     for discipline in all_problem_defs.disciplines:
         if not discipline.inputs:
             continue
-        mod = importlib.import_module(f"generated.{discipline.name}_grammar")
+        mod = importlib.import_module(f"generated.{discipline.module}_grammar")
         InputGrammar = getattr(mod, f"{discipline.name}InputGrammar")
         assert set(InputGrammar.model_fields) == set(discipline.inputs), (
             f"{discipline.name}InputGrammar field mismatch"
@@ -51,7 +51,7 @@ def test_grammar_output_field_names(all_problem_defs, temp_generated_dir):
     for discipline in all_problem_defs.disciplines:
         if not discipline.outputs:
             continue
-        mod = importlib.import_module(f"generated.{discipline.name}_grammar")
+        mod = importlib.import_module(f"generated.{discipline.module}_grammar")
         OutputGrammar = getattr(mod, f"{discipline.name}OutputGrammar")
         assert set(OutputGrammar.model_fields) == set(discipline.outputs), (
             f"{discipline.name}OutputGrammar field mismatch"
@@ -74,7 +74,7 @@ def test_io_inputs_dataclass_fields(all_problem_defs, temp_generated_dir):
     for discipline in all_problem_defs.disciplines:
         if not discipline.inputs:
             continue
-        mod = importlib.import_module(f"generated.{discipline.name}_io")
+        mod = importlib.import_module(f"generated.{discipline.module}_io")
         InputsClass = getattr(mod, f"{discipline.name}Inputs")
         assert dataclasses.is_dataclass(InputsClass), (
             f"{discipline.name}Inputs is not a dataclass"
@@ -98,25 +98,11 @@ def test_io_outputs_is_dict_subclass(all_problem_defs, temp_generated_dir):
     generate_discipline_io(all_problem_defs, temp_generated_dir)
 
     for discipline in all_problem_defs.disciplines:
-        mod = importlib.import_module(f"generated.{discipline.name}_io")
+        mod = importlib.import_module(f"generated.{discipline.module}_io")
         OutputsClass = getattr(mod, f"{discipline.name}Outputs")
         assert issubclass(OutputsClass, dict), (
             f"{discipline.name}Outputs is not a dict subclass"
         )
-
-
-# -- Scaffold files ------------------------------------------------------------
-
-
-def test_generate_discipline_scaffold_creates_scaffold_files(
-    all_problem_defs, tmp_path
-):
-    """generate_discipline_scaffold() emits *_scaffold.py for each discipline."""
-    from gemseo_gantry.generator.lib_generator import generate_discipline_scaffold
-
-    generate_discipline_scaffold(all_problem_defs, tmp_path, lib_package="generated")
-    for discipline in all_problem_defs.disciplines:
-        assert (tmp_path / f"{discipline.name}_scaffold.py").exists()
 
 
 # -- Variables enum -------------------------------------------------------------
@@ -224,7 +210,9 @@ def test_design_space_missing_bounds_round_trip_to_infinity(temp_generated_dir):
                 is_design_variable=True,
             ),  # no lower_bound / upper_bound
         ],
-        disciplines=[Discipline(name="disc1", inputs=["x"], outputs=["y"])],
+        disciplines=[
+            Discipline(name="disc1", module="disc1", inputs=["x"], outputs=["y"])
+        ],
     )
 
     generate_design_space(problem, temp_generated_dir)
@@ -256,25 +244,28 @@ def test_scenario_structure_and_construct(all_problem_defs, temp_generated_dir):
         generate_discipline_bases,
         generate_discipline_grammars,
         generate_discipline_io,
-        generate_discipline_scaffold,
         generate_scenario,
         generate_variables,
     )
+    from gemseo_gantry.generator.scaffold_generator import generate_disciplines
 
     generate_variables(all_problem_defs, temp_generated_dir)
     generate_discipline_grammars(all_problem_defs, temp_generated_dir)
     generate_discipline_io(all_problem_defs, temp_generated_dir)
     generate_discipline_bases(all_problem_defs, temp_generated_dir)
-    generate_discipline_scaffold(
-        all_problem_defs, temp_generated_dir, lib_package="generated"
+    generate_disciplines(
+        all_problem_defs,
+        temp_generated_dir,
+        temp_generated_dir,
+        temp_generated_dir.parent,
     )
     generate_design_space(all_problem_defs, temp_generated_dir)
     generate_scenario(all_problem_defs, temp_generated_dir)
 
     for scenario in all_problem_defs.scenarios:
-        mod = importlib.import_module(f"generated.{scenario.name}")
+        mod = importlib.import_module(f"generated.{scenario.module}")
 
-        construct_fn = getattr(mod, f"construct_{scenario.name}", None)
+        construct_fn = getattr(mod, f"construct_{scenario.module}", None)
         assert construct_fn is not None, f"missing construct_{scenario.name}"
 
         DisciplinesClass: type | None = getattr(
@@ -286,8 +277,10 @@ def test_scenario_structure_and_construct(all_problem_defs, temp_generated_dir):
         assert dataclasses.is_dataclass(DisciplinesClass)
 
         disc_kwargs = {}
+        disciplines = {d.name: d for d in all_problem_defs.disciplines}
         for disc_name in all_problem_defs.plain_discipline_names_of(scenario):
-            scaffold_mod = importlib.import_module(f"generated.{disc_name}_scaffold")
+            module = disciplines[disc_name].module
+            scaffold_mod = importlib.import_module(f"generated.{module}")
             disc_kwargs[disc_name] = getattr(scaffold_mod, disc_name)()
 
         result = construct_fn(
@@ -398,8 +391,8 @@ def test_generated_project_ruff_clean(tmp_path, runnable):
     """Generated lib/ and scaffolds pass ruff's default rules with no config.
 
     ``--isolated`` ignores this repo's ruff settings, so the check matches what a
-    user sees in a fresh project. File names follow discipline and scenario names
-    (``Aero_base.py``), so generated modules carry their own ``N999`` exemption.
+    user sees in a fresh project. File names are snake_case (``aero_base.py``), so
+    they pass ``N999`` without an exemption.
 
     Only fixtures that pass validation are checked: ``gantry build`` refuses the
     others, so their output (a discipline with no inputs, say) never reaches a user.
@@ -462,7 +455,7 @@ def test_grammar_default_values(all_problem_defs, temp_generated_dir):
     imported_modules = []
     try:
         for discipline in all_problem_defs.disciplines:
-            module_name = f"generated.{discipline.name}_grammar"
+            module_name = f"generated.{discipline.module}_grammar"
             grammar_module = importlib.import_module(module_name)
             imported_modules.append(module_name)
             InputGrammar = getattr(grammar_module, f"{discipline.name}InputGrammar")
@@ -502,9 +495,9 @@ def test_generate_lib_creates_lib_dir(all_problem_defs, tmp_path):
     assert (lib_dir / "variables.py").exists()
     assert (lib_dir / "design_space.csv").exists()
     for discipline in all_problem_defs.disciplines:
-        assert (lib_dir / f"{discipline.name}_grammar.py").exists()
-        assert (lib_dir / f"{discipline.name}_io.py").exists()
-        assert (lib_dir / f"{discipline.name}_base.py").exists()
+        assert (lib_dir / f"{discipline.module}_grammar.py").exists()
+        assert (lib_dir / f"{discipline.module}_io.py").exists()
+        assert (lib_dir / f"{discipline.module}_base.py").exists()
 
 
 def test_generate_lib_only_touches_lib(all_problem_defs, tmp_path):
@@ -520,7 +513,7 @@ def test_generate_lib_only_touches_lib(all_problem_defs, tmp_path):
     generate_lib(all_problem_defs, output_dir)
 
     assert sentinel.exists(), "generate_lib must not touch scaffold/"
-    assert not list(scaffold_dir.glob("*_scaffold.py")), (
+    assert list(scaffold_dir.iterdir()) == [sentinel], (
         "generate_lib must not write scaffold files"
     )
 
@@ -563,13 +556,14 @@ def test_generate_lib_creates_only_lib(all_problem_defs, tmp_path):
     assert (lib_dir / "variables.py").exists()
     assert (lib_dir / "design_space.csv").exists()
     for discipline in all_problem_defs.disciplines:
-        assert (lib_dir / f"{discipline.name}_grammar.py").exists()
-        assert (lib_dir / f"{discipline.name}_io.py").exists()
-        assert (lib_dir / f"{discipline.name}_base.py").exists()
+        assert (lib_dir / f"{discipline.module}_grammar.py").exists()
+        assert (lib_dir / f"{discipline.module}_io.py").exists()
+        assert (lib_dir / f"{discipline.module}_base.py").exists()
 
-    assert not list(lib_dir.glob("*_scaffold.py")), (
-        "Scaffold files must not appear in lib/"
-    )
+    for discipline in all_problem_defs.disciplines:
+        assert not (lib_dir / f"{discipline.module}.py").exists(), (
+            "Scaffold files must not appear in lib/"
+        )
 
 
 def test_discipline_scaffold_subclasses_base(all_problem_defs, temp_generated_dir):
@@ -578,21 +572,24 @@ def test_discipline_scaffold_subclasses_base(all_problem_defs, temp_generated_di
         generate_discipline_bases,
         generate_discipline_grammars,
         generate_discipline_io,
-        generate_discipline_scaffold,
         generate_variables,
     )
+    from gemseo_gantry.generator.scaffold_generator import generate_disciplines
 
     generate_variables(all_problem_defs, temp_generated_dir)
     generate_discipline_grammars(all_problem_defs, temp_generated_dir)
     generate_discipline_io(all_problem_defs, temp_generated_dir)
     generate_discipline_bases(all_problem_defs, temp_generated_dir)
-    generate_discipline_scaffold(
-        all_problem_defs, temp_generated_dir, lib_package="generated"
+    generate_disciplines(
+        all_problem_defs,
+        temp_generated_dir,
+        temp_generated_dir,
+        temp_generated_dir.parent,
     )
 
     for discipline in all_problem_defs.disciplines:
-        base_mod = importlib.import_module(f"generated.{discipline.name}_base")
-        scaffold_mod = importlib.import_module(f"generated.{discipline.name}_scaffold")
+        base_mod = importlib.import_module(f"generated.{discipline.module}_base")
+        scaffold_mod = importlib.import_module(f"generated.{discipline.module}")
 
         BaseClass = getattr(base_mod, f"{discipline.name}Base")
         ScaffoldClass = getattr(scaffold_mod, discipline.name)
@@ -628,11 +625,11 @@ def test_scaffold_creates_target_dir(all_problem_defs, scaffold_lib_setup):
 
     assert target_dir.exists()
     assert {a.path.name for a in result if a.status is ArtifactStatus.WRITTEN} == {
-        f"{d.name}_scaffold.py" for d in all_problem_defs.disciplines
+        f"{d.module}.py" for d in all_problem_defs.disciplines
     }
     assert all(a.status is ArtifactStatus.WRITTEN for a in result)
     for d in all_problem_defs.disciplines:
-        assert (target_dir / f"{d.name}_scaffold.py").exists()
+        assert (target_dir / f"{d.module}.py").exists()
 
 
 def test_scaffold_write_once_skips_existing(
@@ -648,26 +645,24 @@ def test_scaffold_write_once_skips_existing(
 
     # Capture file contents after first run
     first_contents = {
-        d.name: (target_dir / f"{d.name}_scaffold.py").read_bytes()
+        d.name: (target_dir / f"{d.module}.py").read_bytes()
         for d in all_problem_defs.disciplines
     }
 
     result2 = generate_disciplines(all_problem_defs, target_dir, lib_dir, import_root)
 
     assert {a.path.name for a in result2 if a.status is ArtifactStatus.SKIPPED} == {
-        f"{d.name}_scaffold.py" for d in all_problem_defs.disciplines
+        f"{d.module}.py" for d in all_problem_defs.disciplines
     }
     assert all(a.status is ArtifactStatus.SKIPPED for a in result2)
     for d in all_problem_defs.disciplines:
-        assert (target_dir / f"{d.name}_scaffold.py").read_bytes() == first_contents[
-            d.name
-        ]
+        assert (target_dir / f"{d.module}.py").read_bytes() == first_contents[d.name]
 
 
-def test_scaffold_force_overwrites_existing(
+def test_scaffold_never_overwrites_edited_file(
     all_problem_defs, scaffold_lib_setup, tmp_path
 ):
-    """force=True overwrites mutated files; result.written contains all disciplines."""
+    """An edited discipline file is kept and reported as SKIPPED."""
     from gemseo_gantry.generator.scaffold_generator import generate_disciplines
 
     lib_dir, import_root = scaffold_lib_setup
@@ -675,21 +670,14 @@ def test_scaffold_force_overwrites_existing(
 
     generate_disciplines(all_problem_defs, target_dir, lib_dir, import_root)
 
-    # Mutate one file
     first_discipline = all_problem_defs.disciplines[0]
-    mutated_file = target_dir / f"{first_discipline.name}_scaffold.py"
-    original_content = mutated_file.read_bytes()
-    mutated_file.write_text("# mutated", encoding="utf-8")
+    edited_file = target_dir / f"{first_discipline.module}.py"
+    edited_file.write_text("# edited", encoding="utf-8")
 
-    result = generate_disciplines(
-        all_problem_defs, target_dir, lib_dir, import_root, force=True
-    )
+    result = generate_disciplines(all_problem_defs, target_dir, lib_dir, import_root)
 
-    assert {a.path.name for a in result if a.status is ArtifactStatus.WRITTEN} == {
-        f"{d.name}_scaffold.py" for d in all_problem_defs.disciplines
-    }
-    assert all(a.status is ArtifactStatus.WRITTEN for a in result)
-    assert mutated_file.read_bytes() == original_content
+    assert all(a.status is ArtifactStatus.SKIPPED for a in result)
+    assert edited_file.read_text(encoding="utf-8") == "# edited"
 
 
 # -- Scaffold runnable/non-runnable behaviour ----------------------------------
@@ -715,7 +703,7 @@ def test_discipline_scaffold_raises_not_implemented(
     )
 
     for discipline in all_problem_defs.disciplines:
-        scaffold_file = target_dir / f"{discipline.name}_scaffold.py"
+        scaffold_file = target_dir / f"{discipline.module}.py"
         spec = importlib.util.spec_from_file_location(discipline.name, scaffold_file)
         assert spec is not None
         assert spec.loader is not None
@@ -748,7 +736,7 @@ def test_discipline_scaffold_runnable_does_not_raise(
     )
 
     for discipline in all_problem_defs.disciplines:
-        scaffold_file = target_dir / f"{discipline.name}_scaffold.py"
+        scaffold_file = target_dir / f"{discipline.module}.py"
         spec = importlib.util.spec_from_file_location(discipline.name, scaffold_file)
         assert spec is not None
         assert spec.loader is not None
@@ -836,10 +824,10 @@ def test_generated_executor_runs_scenario_end_to_end(
     try:
         # Only root scenarios get an executor; it constructs their sub-scenarios.
         for scenario in all_problem_defs.root_scenarios:
-            mod_name = f"scenarios.execute_{scenario.name}"
+            mod_name = f"scenarios.execute_{scenario.module}"
             mod = importlib.import_module(mod_name)
             imported.append(mod_name)
-            execute_fn = getattr(mod, f"execute_{scenario.name}")
+            execute_fn = getattr(mod, f"execute_{scenario.module}")
             result_scenario = execute_fn()
             assert isinstance(result_scenario, MDOScenario)
     finally:

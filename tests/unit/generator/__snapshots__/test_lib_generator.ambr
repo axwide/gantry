@@ -8,19 +8,18 @@
   
   '''
 # ---
-# name: test_generate_discipline_bases[Drag]
+# name: test_generate_discipline_bases[drag]
   '''
-  # ruff: noqa: N999
   from abc import ABC
   
   from gemseo.core.grammar.pydantic import PydanticGrammar
   from gemseo.discipline import Discipline
   
-  from .Drag_grammar import (
+  from .drag_grammar import (
       DragInputGrammar,
       DragOutputGrammar,
   )
-  from .Drag_io import DISCIPLINE_NAME
+  from .drag_io import DISCIPLINE_NAME
   
   
   class DragBase(Discipline, ABC):
@@ -35,19 +34,18 @@
   
   '''
 # ---
-# name: test_generate_discipline_bases[Link]
+# name: test_generate_discipline_bases[link]
   '''
-  # ruff: noqa: N999
   from abc import ABC
   
   from gemseo.core.grammar.pydantic import PydanticGrammar
   from gemseo.discipline import Discipline
   
-  from .Link_grammar import (
+  from .link_grammar import (
       LinkInputGrammar,
       LinkOutputGrammar,
   )
-  from .Link_io import DISCIPLINE_NAME
+  from .link_io import DISCIPLINE_NAME
   
   
   class LinkBase(Discipline, ABC):
@@ -62,19 +60,18 @@
   
   '''
 # ---
-# name: test_generate_discipline_bases[Mass]
+# name: test_generate_discipline_bases[mass]
   '''
-  # ruff: noqa: N999
   from abc import ABC
   
   from gemseo.core.grammar.pydantic import PydanticGrammar
   from gemseo.discipline import Discipline
   
-  from .Mass_grammar import (
+  from .mass_grammar import (
       MassInputGrammar,
       MassOutputGrammar,
   )
-  from .Mass_io import DISCIPLINE_NAME
+  from .mass_io import DISCIPLINE_NAME
   
   
   class MassBase(Discipline, ABC):
@@ -89,19 +86,18 @@
   
   '''
 # ---
-# name: test_generate_discipline_bases[Power]
+# name: test_generate_discipline_bases[power]
   '''
-  # ruff: noqa: N999
   from abc import ABC
   
   from gemseo.core.grammar.pydantic import PydanticGrammar
   from gemseo.discipline import Discipline
   
-  from .Power_grammar import (
+  from .power_grammar import (
       PowerInputGrammar,
       PowerOutputGrammar,
   )
-  from .Power_io import DISCIPLINE_NAME
+  from .power_io import DISCIPLINE_NAME
   
   
   class PowerBase(Discipline, ABC):
@@ -116,9 +112,8 @@
   
   '''
 # ---
-# name: test_generate_discipline_grammars[Drag]
+# name: test_generate_discipline_grammars[drag]
   '''
-  # ruff: noqa: N999
   from typing import cast
   
   import numpy as np
@@ -160,9 +155,8 @@
   
   '''
 # ---
-# name: test_generate_discipline_grammars[Link]
+# name: test_generate_discipline_grammars[link]
   '''
-  # ruff: noqa: N999
   from typing import cast
   
   import numpy as np
@@ -224,9 +218,8 @@
   
   '''
 # ---
-# name: test_generate_discipline_grammars[Mass]
+# name: test_generate_discipline_grammars[mass]
   '''
-  # ruff: noqa: N999
   from typing import cast
   
   import numpy as np
@@ -258,9 +251,8 @@
   
   '''
 # ---
-# name: test_generate_discipline_grammars[Power]
+# name: test_generate_discipline_grammars[power]
   '''
-  # ruff: noqa: N999
   from typing import cast
   
   import numpy as np
@@ -316,9 +308,8 @@
   
   '''
 # ---
-# name: test_generate_discipline_io[Drag]
+# name: test_generate_discipline_io[drag]
   '''
-  # ruff: noqa: N999
   from __future__ import annotations
   
   from collections.abc import Mapping
@@ -366,9 +357,8 @@
   
   '''
 # ---
-# name: test_generate_discipline_io[Link]
+# name: test_generate_discipline_io[link]
   '''
-  # ruff: noqa: N999
   from __future__ import annotations
   
   from collections.abc import Mapping
@@ -424,9 +414,8 @@
   
   '''
 # ---
-# name: test_generate_discipline_io[Mass]
+# name: test_generate_discipline_io[mass]
   '''
-  # ruff: noqa: N999
   from __future__ import annotations
   
   from collections.abc import Mapping
@@ -470,9 +459,8 @@
   
   '''
 # ---
-# name: test_generate_discipline_io[Power]
+# name: test_generate_discipline_io[power]
   '''
-  # ruff: noqa: N999
   from __future__ import annotations
   
   from collections.abc import Mapping
@@ -526,311 +514,8 @@
   
   '''
 # ---
-# name: test_generate_discipline_scaffold[Drag]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.Drag_base import DragBase
-  from generated.Drag_io import (
-      DragInputs,
-      DragOutputs,
-  )
-  
-  
-  class Drag(DragBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = DragInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_bus
-          _ = inputs.a_panel
-          _ = inputs.cd
-          _ = inputs.f_thruster
-          _ = inputs.h
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = DragOutputs(
-              duty_cycle=out1,
-          )
-          raise NotImplementedError
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_discipline_scaffold[Link]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.Link_base import LinkBase
-  from generated.Link_io import (
-      LinkInputs,
-      LinkOutputs,
-  )
-  
-  
-  class Link(LinkBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = LinkInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.d_min
-          _ = inputs.eb_n0_req
-          _ = inputs.f_carrier
-          _ = inputs.g_rx
-          _ = inputs.g_tx
-          _ = inputs.h
-          _ = inputs.p_tx
-          _ = inputs.t_pass
-          _ = inputs.t_sys
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = LinkOutputs(
-              link_margin=out1,
-          )
-          raise NotImplementedError
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_discipline_scaffold[Mass]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.Mass_base import MassBase
-  from generated.Mass_io import (
-      MassInputs,
-      MassOutputs,
-  )
-  
-  
-  class Mass(MassBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = MassInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.m_bus
-          _ = inputs.specific_mass_panel
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = MassOutputs(
-              m_total=out1,
-          )
-          raise NotImplementedError
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_discipline_scaffold[Power]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.Power_base import PowerBase
-  from generated.Power_io import (
-      PowerInputs,
-      PowerOutputs,
-  )
-  
-  
-  class Power(PowerBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = PowerInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.duty_cycle
-          _ = inputs.eta_panel
-          _ = inputs.f_sun
-          _ = inputs.i_solar
-          _ = inputs.p_payload
-          _ = inputs.p_thruster
-          _ = inputs.p_tx
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = PowerOutputs(
-              power_margin=out1,
-          )
-          raise NotImplementedError
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_discipline_scaffold_runnable[Drag]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.Drag_base import DragBase
-  from generated.Drag_io import (
-      DragInputs,
-      DragOutputs,
-  )
-  
-  
-  class Drag(DragBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = DragInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_bus
-          _ = inputs.a_panel
-          _ = inputs.cd
-          _ = inputs.f_thruster
-          _ = inputs.h
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = DragOutputs(
-              duty_cycle=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_discipline_scaffold_runnable[Link]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.Link_base import LinkBase
-  from generated.Link_io import (
-      LinkInputs,
-      LinkOutputs,
-  )
-  
-  
-  class Link(LinkBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = LinkInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.d_min
-          _ = inputs.eb_n0_req
-          _ = inputs.f_carrier
-          _ = inputs.g_rx
-          _ = inputs.g_tx
-          _ = inputs.h
-          _ = inputs.p_tx
-          _ = inputs.t_pass
-          _ = inputs.t_sys
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = LinkOutputs(
-              link_margin=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_discipline_scaffold_runnable[Mass]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.Mass_base import MassBase
-  from generated.Mass_io import (
-      MassInputs,
-      MassOutputs,
-  )
-  
-  
-  class Mass(MassBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = MassInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.m_bus
-          _ = inputs.specific_mass_panel
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = MassOutputs(
-              m_total=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_discipline_scaffold_runnable[Power]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.Power_base import PowerBase
-  from generated.Power_io import (
-      PowerInputs,
-      PowerOutputs,
-  )
-  
-  
-  class Power(PowerBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = PowerInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.duty_cycle
-          _ = inputs.eta_panel
-          _ = inputs.f_sun
-          _ = inputs.i_solar
-          _ = inputs.p_payload
-          _ = inputs.p_thruster
-          _ = inputs.p_tx
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = PowerOutputs(
-              power_margin=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
 # name: test_generate_scenario
   '''
-  # ruff: noqa: N999
   from dataclasses import dataclass
   from pathlib import Path
   from typing import Any
@@ -855,7 +540,7 @@
       Power: Discipline
   
   
-  def construct_Vleo(
+  def construct_vleo(
       *,
       disciplines: VleoDisciplines,
       design_space_path: Path = DESIGN_SPACE_PATH,
