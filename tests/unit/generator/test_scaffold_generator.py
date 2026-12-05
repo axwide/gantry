@@ -452,12 +452,18 @@ def test_scaffold_missing_lib_dir_raises_before_writing(problem_def, tmp_path):
     assert list(tmp_path.iterdir()) == []  # nothing written
 
 
-def test_scaffold_stale_lib_lists_missing_modules(problem_def, tmp_path):
+@pytest.mark.parametrize("kind", ["discipline_io", "scenario"])
+def test_scaffold_stale_lib_lists_missing_modules(problem_def, tmp_path, kind):
     from gemseo_gantry.generator import generate_scaffold
     from gemseo_gantry.generator.lib_generator import generate_lib
 
     generate_lib(problem_def, tmp_path)
-    stale = tmp_path / "lib" / f"{DISCIPLINE_MODULES[0]}_io.py"
+    name = (
+        f"{DISCIPLINE_MODULES[0]}_io.py"
+        if kind == "discipline_io"
+        else f"{problem_def.scenarios[0].module}.py"
+    )
+    stale = tmp_path / "lib" / name
     stale.unlink()
 
     with pytest.raises(FileNotFoundError, match=f"is missing {stale.name};"):
@@ -468,6 +474,7 @@ def test_scaffold_stale_lib_lists_missing_modules(problem_def, tmp_path):
         )
 
     assert not (tmp_path / "disciplines").exists()
+    assert not list(tmp_path.glob("execute_*.py"))
 
 
 def test_required_lib_modules_are_all_generated_by_build(problem_def, tmp_path):
