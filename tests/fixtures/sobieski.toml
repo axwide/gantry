@@ -25,21 +25,18 @@ outputs = ["y_4"]
 [scenarios.structure_scenario]
 design_variables = ["x_1"]
 disciplines      = ["structure"]
-scenario_type    = "MDO"
 objective        = { variable = "y_11", maximize = true }
 constraints      = [{ variable = "g_1", operator = "<", value = 0.0 }]
 
 [scenarios.aerodynamics_scenario]
 design_variables = ["x_2"]
 disciplines      = ["aerodynamics"]
-scenario_type    = "MDO"
 objective        = { variable = "y_24", maximize = true }
 constraints      = [{ variable = "g_2", operator = "<", value = 0.0 }]
 
 [scenarios.propulsion_scenario]
 design_variables = ["x_3"]
 disciplines      = ["propulsion"]
-scenario_type    = "MDO"
 objective        = { variable = "y_34" }
 constraints      = [{ variable = "g_3", operator = "<", value = 0.0 }]
 
@@ -53,7 +50,6 @@ disciplines      = [
     "aerodynamics_scenario",
     "propulsion_scenario",
 ]
-scenario_type    = "MDO"
 formulation      = "BiLevelBCD"
 objective        = { variable = "y_4", maximize = true }
 

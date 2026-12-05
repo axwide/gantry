@@ -12,7 +12,6 @@ outputs = ["y_1"]
 [scenarios.sellar]
 design_variables = ["x_1", "z"]
 disciplines      = ["sellar_1", "sellar_2", "sellar_system"]
-scenario_type    = "MDO"
 
 [scenarios.sellar.objective]
 variable = "obj"
@@ -50,7 +49,6 @@ Discipline and scenario names become Python identifiers. Words are split at spac
 | `design_variables` | yes | Variables the scenario optimizes over. |
 | `disciplines` | yes | Disciplines in the scenario. List other scenarios here to nest them (see below). |
 | `objective` | yes | Table with `variable` and optional `maximize` (default `false`). The objective must be a scalar output. |
-| `scenario_type` | no | `"MDO"` (optimization, default) or `"DOE"` (design of experiments). |
 | `formulation` | no | `MDF`, `IDF`, `BiLevel`, or `BiLevelBCD`. Defaults to `MDF`, or `BiLevelBCD` for a scenario with sub-scenarios. |
 | `constraints` | no | Array of tables with `variable`, `operator` (`"<"`, `">"`, or `"="`; default `"<"`), and `value` (default `0.0`). |
 | `observables` | no | Discipline outputs to record during the run for post-processing. |

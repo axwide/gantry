@@ -409,7 +409,6 @@ def generate_scenario(
         context = {
             "scenario_name": scenario.name,
             "constructor": constructor_name(scenario.module),
-            "scenario_type": scenario.formulation_type,
             "maximize_objective": scenario.objective.maximize,
             "design_variables": sorted(scenario.design_variables),
             "objective": scenario.objective.variable,

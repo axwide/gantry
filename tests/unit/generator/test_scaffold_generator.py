@@ -613,7 +613,6 @@ def _conflict_problem(discipline: str, scenario: str):
                 module=snakify(scenario),
                 design_variables=["x"],
                 disciplines=[discipline],
-                formulation_type="MDO",
                 objective=Objective(variable="y"),
                 constraints=[],
             )

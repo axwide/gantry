@@ -16,7 +16,6 @@ def _scenario(
         module=name.lower(),
         design_variables=list(design_variables),
         disciplines=list(disciplines),
-        formulation_type="MDO",
         formulation=formulation,
         objective=Objective(variable=objective),
         constraints=[],

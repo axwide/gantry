@@ -778,11 +778,11 @@ def test_generated_executor_runs_scenario_end_to_end(
         v.data_type == DataType.INTEGER
         for v in all_problem_defs.variables
         if v.is_design_variable
-    ) and any(s.formulation_type == "MDO" for s in all_problem_defs.scenarios):
+    ):
         request.node.add_marker(
             pytest.mark.xfail(
                 strict=True,
-                reason="default MDO scenario algorithm does not handle integer design variables",
+                reason="placeholder optimizer does not handle integer design variables",
             )
         )
 
