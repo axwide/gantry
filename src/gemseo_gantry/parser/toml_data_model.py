@@ -30,7 +30,7 @@ class TomlVariable(BaseModel):
     name: str
     unit: str | None = None
     data_type: DataType
-    dimension: int
+    dimension: int = Field(ge=1)
     description: str | None = None
     lower_bound: float | list[float] | None = None
     upper_bound: float | list[float] | None = None
@@ -75,6 +75,6 @@ class TomlProblemDefinition(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    disciplines: dict[str, TomlDiscipline]
-    variables: list[TomlVariable] = Field(default_factory=list)
+    disciplines: dict[str, TomlDiscipline] = Field(min_length=1)
+    variables: list[TomlVariable] = Field(min_length=1)
     scenarios: dict[str, TomlScenario] = Field(default_factory=dict)

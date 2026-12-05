@@ -257,6 +257,19 @@ outputs = ["duty_cycle"]
 [disciplines.power]
 inputs = ["h"]
 outputs = ["duty_cycle"]
+
+[[variables]]
+name = "h"
+unit = "m"
+data_type = "float"
+dimension = 1
+default_value = 1.0
+
+[[variables]]
+name = "duty_cycle"
+unit = "-"
+data_type = "float"
+dimension = 1
 """,
     )
     with pytest.raises(ValueError, match="duty_cycle"):
@@ -281,6 +294,19 @@ disciplines = ["drag", "power", "ghost"]
 
 [scenarios.vleo.objective]
 variable = "duty_cycle"
+
+[[variables]]
+name = "h"
+unit = "m"
+data_type = "float"
+dimension = 1
+default_value = 1.0
+
+[[variables]]
+name = "duty_cycle"
+unit = "-"
+data_type = "float"
+dimension = 1
 """,
     )
     with pytest.raises(ValueError, match="duty_cycle") as exc_info:
@@ -292,7 +318,9 @@ variable = "duty_cycle"
 
 def test_no_disciplines_raises_value_error(tmp_path):
     p = _write(tmp_path, "[disciplines]\n")  # present but empty
-    with pytest.raises(ValueError, match="No disciplines"):
+    with pytest.raises(
+        ValueError, match="disciplines: Dictionary should have at least 1 item"
+    ):
         validate_toml(p)
 
 

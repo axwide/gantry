@@ -1,4 +1,8 @@
-"""Run the validation stages in order: TOML syntax, structure, then semantics."""
+"""Run the validation stages in order.
+
+The stages are TOML syntax, structure, gantry's semantic checks, then the
+checks GEMSEO makes when the problem is built from placeholder disciplines.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +13,7 @@ from pathlib import Path
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 
+from .. import validation
 from ..model.data_model import ProblemDefinition
 from ..parser.toml_data_model import TomlProblemDefinition
 from ..parser.toml_parser import build_problem_definition
@@ -80,6 +85,12 @@ def validate_toml(path: Path) -> ValidationResult:
         raise ValueError("\n".join(messages)) from exc
 
     errors, warnings = semantic.run_all(parsed)
+    # The GEMSEO build needs every reference to resolve, so it only runs on a
+    # problem that passed gantry's own checks.
+    if not errors:
+        gemseo_errors, gemseo_warnings = validation.gemseo_checks.run_all(parsed)
+        errors.extend(gemseo_errors)
+        warnings.extend(gemseo_warnings)
     if errors:
         raise SemanticValidationError(errors, warnings)
 

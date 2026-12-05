@@ -69,6 +69,9 @@ def test_run_validate_semantic_error(tmp_path: Path) -> None:
         "[disciplines.power]\n"
         'inputs = ["h"]\n'
         'outputs = ["duty_cycle"]\n'
+        "[[variables]]\nname = 'h'\nunit = 'm'\ndata_type = 'float'\ndimension = 1\n"
+        "[[variables]]\nname = 'duty_cycle'\nunit = '-'\ndata_type = 'float'\n"
+        "dimension = 1\n"
     )
     result = run_validate(toml)
     assert result.valid is False
