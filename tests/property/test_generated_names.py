@@ -261,17 +261,19 @@ def _executor_rebindings(source: str) -> list[str]:
     """Names the executor binds more than once, in one scope or across two.
 
     A module-level name comes from one import or definition, and a function
-    assigns each local once without hiding a module-level name, so every name
-    in the executor means one thing.
+    assigns each local once without hiding an import, so every name the
+    executor uses means one thing. A local may reuse its own function's name
+    (`execute_root` in `execute_root()`), since nothing in there calls it.
     """
     tree = ast.parse(source)
-    module_names: list[str] = []
+    imported: list[str] = []
+    defined: list[str] = []
     for node in tree.body:
         if isinstance(node, ast.ImportFrom | ast.Import):
-            module_names += [(a.asname or a.name).split(".")[0] for a in node.names]
+            imported += [(a.asname or a.name).split(".")[0] for a in node.names]
         elif isinstance(node, ast.FunctionDef):
-            module_names.append(node.name)
-    rebound = [name for name, n in Counter(module_names).items() if n > 1]
+            defined.append(node.name)
+    rebound = [name for name, n in Counter(imported + defined).items() if n > 1]
     for func in tree.body:
         if not isinstance(func, ast.FunctionDef):
             continue
@@ -283,7 +285,7 @@ def _executor_rebindings(source: str) -> list[str]:
             if isinstance(target, ast.Name)
         )
         rebound += [
-            name for name, n in local_names.items() if n > 1 or name in module_names
+            name for name, n in local_names.items() if n > 1 or name in imported
         ]
     return rebound
 
@@ -337,8 +339,22 @@ _KNOWN_CLASHES = [
 ]
 
 
-def _with_known_clashes(test):
-    for raw in reversed(_KNOWN_CLASHES):
+# Names close to a clash that validation accepts and that must generate working
+# code: a sub-scenario whose executor variable is named like the executor's own
+# function.
+_NEAR_CLASHES = [
+    _problem(
+        ["Drag", "Lift"],
+        ("Root", "ExecuteRoot"),
+        ["x", "z"],
+        ["y1", "y2"],
+        nested=True,
+    ),
+]
+
+
+def _with_explicit_examples(test):
+    for raw in reversed(_KNOWN_CLASHES + _NEAR_CLASHES):
         test = example(raw)(test)
     return test
 
@@ -354,7 +370,7 @@ def _with_known_clashes(test):
     deadline=None,
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much],
 )
-@_with_known_clashes
+@_with_explicit_examples
 @given(problems())
 def test_accepted_problems_generate_consistent_code(raw):
     problem = _accepted(raw)
@@ -398,6 +414,12 @@ def test_accepted_problems_generate_consistent_code(raw):
 
         sys.path.insert(0, str(root))
         try:
+            # The loader isn't imported: it reads the results file at import.
+            # The executor only runs under `__main__`.
+            for scenario in problem.scenarios:
+                importlib.import_module(f"{package}.lib.{scenario.module}")
+            for path in project.glob("execute_*.py"):
+                importlib.import_module(f"{package}.{path.stem}")
             for discipline in problem.disciplines:
                 module = importlib.import_module(
                     f"{package}.disciplines.{discipline.module}"
