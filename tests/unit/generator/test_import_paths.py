@@ -136,6 +136,26 @@ def test_script_in_packaged_project_runs_as_module_anywhere(tmp_path):
     )
 
 
+def test_script_in_packaged_project_outside_src_cds_to_root(tmp_path):
+    # The backend installs src/, not every folder of the project.
+    (tmp_path / "pyproject.toml").write_text("[build-system]\n", encoding="utf-8")
+    script = tmp_path / "study" / "pkg" / "execute_x.py"
+    script.parent.mkdir(parents=True)
+
+    assert run_command(script, tmp_path / "study", tmp_path) == (
+        "(cd study && uv run -m pkg.execute_x)"
+    )
+
+
+def test_script_outside_root_fails_when_root_is_not_src(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[build-system]\n", encoding="utf-8")
+    script = tmp_path / "scripts" / "execute_x.py"
+    script.parent.mkdir()
+
+    with pytest.raises(ImportPathError, match="won't resolve"):
+        run_command(script, tmp_path / "study", tmp_path)
+
+
 def test_script_outside_root_runs_by_path_when_packaged(tmp_path):
     (tmp_path / "pyproject.toml").write_text("[build-system]\n", encoding="utf-8")
     script = tmp_path / "scripts" / "execute_x.py"
