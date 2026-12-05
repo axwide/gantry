@@ -190,8 +190,13 @@ def problems(draw: st.DrawFn) -> dict:
     )
 
 
-def _generate(problem, project: Path, import_root: Path):
-    """Run ``build`` and ``scaffold`` into ``project``, without formatting."""
+def _generate(problem, project: Path):
+    """Run ``build`` and ``scaffold`` into ``project``, without formatting.
+
+    ``project`` is made a package, so scaffold's import root is its parent.
+    """
+    project.mkdir(parents=True)
+    (project / "__init__.py").touch()
     with ExitStack() as stack:
         # ruff formatting costs a subprocess per file and doesn't change what's
         # defined, so skip it to afford many examples.
@@ -208,7 +213,6 @@ def _generate(problem, project: Path, import_root: Path):
             disciplines_into=project / "disciplines",
             lib_dir=project / "lib",
             executor_into=project,
-            import_root=import_root,
             runnable=True,
         )
     return lib_artifacts, scaffold_artifacts
@@ -221,7 +225,7 @@ def _generated_names() -> list[str]:
     problem = build_problem_definition(TomlProblemDefinition.model_validate(raw))
     names: set[str] = set()
     with tempfile.TemporaryDirectory() as tmp:
-        _generate(problem, Path(tmp) / "pkg", Path(tmp))
+        _generate(problem, Path(tmp) / "pkg")
         for path in Path(tmp).rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if isinstance(node, ast.Name):
@@ -386,7 +390,7 @@ def test_accepted_problems_generate_consistent_code(raw):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         project = root / package
-        lib_artifacts, scaffold_artifacts = _generate(problem, project, root)
+        lib_artifacts, scaffold_artifacts = _generate(problem, project)
 
         # Each lib module is written once: a clash would overwrite silently.
         expected = {
