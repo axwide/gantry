@@ -406,6 +406,8 @@ def generate_scenario(
     written: list[GeneratedArtifact] = []
 
     for scenario in problem.scenarios:
+        sub_outputs = problem.sub_scenario_outputs_of(scenario)
+        has_subs = bool(problem.sub_scenario_names_of(scenario))
         context = {
             "scenario_name": scenario.name,
             "constructor": constructor_name(scenario.module),
@@ -421,6 +423,8 @@ def generate_scenario(
                     "type": constraint.constraint_type,
                     "value": constraint.value,
                     "positive": constraint.positive,
+                    "top_level_only": has_subs
+                    and constraint.variable not in sub_outputs,
                 }
                 for constraint in scenario.constraints
             ],

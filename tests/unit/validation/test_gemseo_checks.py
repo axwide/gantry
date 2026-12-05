@@ -183,21 +183,36 @@ def test_failed_sub_scenario_is_reported_once():
     assert errors[0].startswith("Scenario 'sub': ")
 
 
-def test_bilevel_constraint_failure_is_a_warning():
-    # The sub-scenario can't compute "y2" on its own, so GEMSEO's default
-    # BiLevel settings can't place the constraint; the user's settings might.
+def _top_level_constraint(raw):
+    # "c" is computed by "d3", a discipline of the root scenario, and by no
+    # sub-scenario, so a bilevel formulation can't hand it down.
+    _nested(raw)
+    raw["disciplines"]["d3"] = {"inputs": ["z"], "outputs": ["c"]}
+    raw["disciplines"]["system"]["outputs"] = ["obj"]
+    raw["scenarios"]["root"]["disciplines"].append("d3")
+    raw["scenarios"]["root"]["constraints"] = [{"variable": "c"}]
+
+
+def test_constraint_only_the_top_level_computes_is_kept_there():
+    assert _check(_top_level_constraint) == ([], [])
+
+
+def test_constraint_a_sub_scenario_computes_is_accepted():
     def edit(raw):
         _nested(raw)
-        raw["disciplines"]["d3"] = {"inputs": ["z"], "outputs": ["c"]}
-        raw["disciplines"]["system"]["outputs"] = ["obj"]
-        raw["scenarios"]["root"]["disciplines"].append("d3")
         raw["scenarios"]["root"]["constraints"] = [{"variable": "c"}]
 
-    errors, warnings = _check(edit)
-    assert errors == []
-    assert len(warnings) == 1
-    assert warnings[0].startswith("Scenario 'root', constraint 'c': ")
-    assert "default formulation settings" in warnings[0]
+    assert _check(edit) == ([], [])
+
+
+def test_constraint_nothing_computes_is_an_error_under_bilevel():
+    def edit(raw):
+        _nested(raw)
+        raw["scenarios"]["root"]["constraints"] = [{"variable": "z"}]
+
+    errors, _ = _check(edit)
+    assert len(errors) == 1
+    assert errors[0].startswith("Scenario 'root', constraint 'z': ")
 
 
 def test_gemseo_log_level_is_restored():

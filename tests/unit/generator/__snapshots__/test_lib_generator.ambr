@@ -547,7 +547,6 @@
       formulation_settings_model: BaseFormulationSettings | None = None,
       **formulation_settings: Any,
   ) -> MDOScenario:
-      # ------------------------ from the ProblemFormulation ----------------------- #
       scenario_name = "Vleo"
       scenario_type = "MDO"
       maximize_objective = False
@@ -566,9 +565,7 @@
           disciplines.Mass,
           disciplines.Power,
       ]
-      # ------------------------------------ end ----------------------------------- #
   
-      # --------------------------- This part is generic --------------------------- #
       design_space = DesignSpace.from_csv(
           file_path=design_space_path,
           delimiter=",",
@@ -584,9 +581,7 @@
           formulation_settings_model=formulation_settings_model,
           **formulation_settings,
       )
-      # ------------------------------------ end ----------------------------------- #
   
-      # ------------------------ from the ProblemFormulation ----------------------- #
       scenario.add_constraint(
           Var.LINK_MARGIN,
           constraint_type="ineq",  # pyright: ignore[reportArgumentType]  # GEMSEO accepts string literals at runtime
@@ -605,7 +600,6 @@
           value=0.0,
           positive=True,
       )
-      # ------------------------------------ end ----------------------------------- #
   
       return scenario
   

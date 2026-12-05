@@ -8,8 +8,8 @@ outputs come from the TOML, and reports what GEMSEO raises, prefixed with the
 TOML entry it came from.
 
 The problem's formulation settings live in the user's code, so scenarios are
-built with GEMSEO's default settings. Whether a bilevel formulation accepts a
-constraint depends on those settings, so those failures are warnings.
+built with GEMSEO's default settings. Constraints are added the way the
+generated scenario code adds them.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from gemseo import create_design_space, create_scenario
 from gemseo.enum import VariableType
@@ -27,7 +27,7 @@ from gemseo.space import DesignSpace
 from gemseo.util.discipline import DummyDiscipline
 from pydantic import ValidationError
 
-from ..model.data_model import BILEVEL_FORMULATIONS, Constraint, DataType
+from ..model.data_model import Constraint, DataType
 from ..parser.toml_data_model import TomlProblemDefinition, TomlScenario
 from .semantic import resolve, resolve_formulation
 
@@ -121,6 +121,26 @@ class _ScenarioBuilder:
             self._built[key] = self._build(key, self._parsed.scenarios[key])
         return self._built[key]
 
+    def _sub_scenario_outputs(self, scenario: TomlScenario) -> set[str] | None:
+        """Return what the sub-scenarios' disciplines compute, or None without any.
+
+        Mirrors `ProblemDefinition.sub_scenario_outputs_of`, on the TOML keys.
+        """
+        subs = [
+            self._parsed.scenarios[key]
+            for ref in scenario.disciplines
+            if (key := resolve(self._parsed.scenarios, ref)) is not None
+        ]
+        if not subs:
+            return None
+        return {
+            output
+            for sub in subs
+            for ref in sub.disciplines
+            if (key := resolve(self._parsed.disciplines, ref)) is not None
+            for output in self._parsed.disciplines[key].outputs
+        }
+
     def _build(self, key: str, scenario: TomlScenario) -> MDOScenario | None:
         members: list[DummyDiscipline | MDOScenario] = []
         for ref in scenario.disciplines:
@@ -155,27 +175,29 @@ class _ScenarioBuilder:
             self._report.errors.append(f"{context}: {_message(exc)}")
             return None
 
-        bilevel = resolve_formulation(self._parsed, scenario) in BILEVEL_FORMULATIONS
+        sub_outputs = self._sub_scenario_outputs(scenario)
         for toml_constraint in scenario.constraints:
             constraint = Constraint(**toml_constraint.model_dump())
+            # As in the generated code: a constraint no sub-scenario computes
+            # stays at this level, where a bilevel formulation would otherwise
+            # fail to hand it down.
+            placement: dict[str, Any] = (
+                {"apply_to_sub_level": False}
+                if sub_outputs is not None and constraint.variable not in sub_outputs
+                else {}
+            )
             try:
                 built.add_constraint(
                     constraint.variable,
                     constraint_type=constraint.constraint_type,  # pyright: ignore[reportArgumentType]  # GEMSEO accepts the string literal at runtime
                     value=constraint.value,
                     positive=constraint.positive,
+                    **placement,
                 )
             except ValueError as exc:
-                message = (
+                self._report.errors.append(
                     f"{context}, constraint {constraint.variable!r}: {_message(exc)}"
                 )
-                if bilevel:
-                    self._report.warnings.append(
-                        f"{message} (with GEMSEO's default formulation settings; "
-                        "yours may place the constraint differently)"
-                    )
-                else:
-                    self._report.errors.append(message)
         for observable in scenario.observables:
             try:
                 built.add_observable(observable)
