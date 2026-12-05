@@ -58,7 +58,6 @@ def test_parse_toml_scenario():
     assert len(result.scenarios) == 1
     scenario = result.scenarios[0]
     assert set(scenario.design_variables) == {"x"}
-    assert scenario.formulation_type == "MDO"
     assert set(scenario.disciplines) == {"Discipline1", "Discipline2"}
     assert scenario.objective.variable == "y"
 
@@ -157,30 +156,6 @@ def test_parse_toml_self_coupled():
     disc2 = next(d for d in result.disciplines if d.name == "Discipline2")
     assert set(disc2.inputs) == {"b"}
     assert set(disc2.outputs) == {"f", "g"}
-
-
-def test_parse_toml_raises_for_invalid_scenario_type(tmp_path):
-    """parse_toml raises when scenario_type is not DOE or MDO."""
-    toml_content = """
-[disciplines.disc_1]
-inputs = ["x"]
-outputs = ["y"]
-
-[scenarios.scenario_1]
-design_variables = ["x"]
-disciplines = ["disc_1"]
-scenario_type = "INVALID"
-
-[scenarios.scenario_1.objective]
-variable = "y"
-"""
-    toml_file = tmp_path / "invalid_scenario_type.toml"
-    toml_file.write_text(toml_content)
-
-    from gemseo_gantry.parser.toml_parser import parse_toml
-
-    with pytest.raises(ValidationError):
-        parse_toml(toml_file)
 
 
 def test_parse_toml_self_coupled_one_disc():

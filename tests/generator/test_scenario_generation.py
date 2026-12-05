@@ -16,7 +16,6 @@ def _problem():
         module="sub",
         design_variables=["x"],
         disciplines=["DiscA"],
-        formulation_type="MDO",
         objective=Objective(variable="sub_obj"),
         constraints=[],
     )
@@ -25,7 +24,6 @@ def _problem():
         module="root",
         design_variables=["x"],
         disciplines=["DiscB", "Sub"],
-        formulation_type="MDO",
         objective=Objective(variable="obj"),
         constraints=[],
     )

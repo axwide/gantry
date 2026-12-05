@@ -16,8 +16,8 @@ def test_build_schema_has_expected_shape():
     schema = build_schema()
     # top-level tables of a problem definition
     assert set(schema["properties"]) == {"disciplines", "variables", "scenarios"}
-    # only `disciplines` is structurally required (variables is enforced semantically)
-    assert schema["required"] == ["disciplines"]
+    # disciplines and variables are required and non-empty; scenarios are optional
+    assert schema["required"] == ["disciplines", "variables"]
     # unknown keys are rejected -> editors flag typos
     assert schema["additionalProperties"] is False
     # enum carried through from the DataType StrEnum

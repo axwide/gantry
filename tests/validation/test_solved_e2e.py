@@ -42,7 +42,7 @@ def test_solved_project_reaches_reference_optimum(solved, tmp_path):
     toml_path = tmp_path / f"{solved.name}.toml"
     shutil.copy(FIXTURES / toml_path.name, toml_path)
 
-    for command in (["build"], ["scaffold", "--import-root", str(tmp_path)]):
+    for command in (["build"], ["scaffold"]):
         result = _cli_runner.invoke(app, [*command, str(toml_path)])
         assert result.exit_code == 0, f"{command[0]} failed:\n{result.output}"
 

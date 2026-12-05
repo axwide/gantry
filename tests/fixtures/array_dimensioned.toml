@@ -43,7 +43,6 @@ default_value = 2.0
 [scenarios.scenario_1]
 design_variables = ["x"]
 disciplines = ["discipline_1", "discipline_2"]
-scenario_type = "MDO"
 
 [scenarios.scenario_1.objective]
 variable = "y"

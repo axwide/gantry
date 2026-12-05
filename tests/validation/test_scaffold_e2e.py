@@ -4,6 +4,8 @@ import sys
 
 from typer.testing import CliRunner
 
+from tests.conftest import run_placeholder_stubs
+
 _cli_runner = CliRunner()
 
 
@@ -20,11 +22,12 @@ def _clean_env() -> dict[str, str]:
 
 
 def test_scaffold_e2e_workflow(tmp_path):
-    """Full pipeline: init -> build -> scaffold --runnable -> execute -> load.
+    """Full pipeline: init -> build -> scaffold -> execute -> load.
 
-    Verifies that the template TOML produced by `init` can be built, scaffolded
-    with runnable stubs, executed as an optimization, and the resulting HDF5 file
-    loaded - all without manual edits to generated code. Also verifies that the
+    Verifies that the template TOML produced by `init` can be built, scaffolded,
+    executed as an optimization once the stubs' ``raise NotImplementedError`` is
+    deleted, and the resulting HDF5 file loaded, with no other edit to generated
+    code. Also verifies that the
     template's observable (the coupling variable ``z``, which is neither an
     objective, constraint, nor design variable) is recorded during the run and
     surfaces in the loaded post-processing dataset.
@@ -42,10 +45,11 @@ def test_scaffold_e2e_workflow(tmp_path):
 
     result = _cli_runner.invoke(
         app,
-        ["scaffold", str(toml_path), "--runnable", "--import-root", str(tmp_path)],
+        ["scaffold", str(toml_path)],
     )
     assert result.exit_code == 0, f"scaffold failed:\n{result.output}"
     assert (tmp_path / "disciplines").is_dir()
+    run_placeholder_stubs(tmp_path / "disciplines")
 
     execute_script = next(tmp_path.glob("execute_*.py"), None)
     postprocess_script = next(tmp_path.glob("postprocess_*.py"), None)
