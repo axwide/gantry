@@ -199,7 +199,7 @@ def test_json_missing_file(tmp_path: Path) -> None:
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "file_not_found"
+    assert data["errors"][0]["code"] == "toml_not_found"
 
 
 def test_json_resolve_error_no_toml(tmp_wd: Path) -> None:
@@ -207,7 +207,7 @@ def test_json_resolve_error_no_toml(tmp_wd: Path) -> None:
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "no_toml_found"
 
 
 def test_json_and_quiet_are_mutually_exclusive(tmp_path: Path) -> None:
@@ -500,5 +500,5 @@ def test_json_output_includes_warnings(tmp_path: Path) -> None:
     data = json.loads(result.output)
     assert data["success"] is True
     assert len(data["warnings"]) == 1
-    assert data["warnings"][0]["type"] == "validation"
+    assert data["warnings"][0]["code"] == "validation_warning"
     assert "sink" in data["warnings"][0]["message"]

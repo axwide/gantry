@@ -7,7 +7,8 @@ import pytest
 from rich.console import Console
 from rich.status import Status
 
-from gemseo_gantry.cli._common import ResolveError, run_validate
+from gemseo_gantry.cli._common import run_validate
+from gemseo_gantry.cli._result import CliFailure, DiagnosticCode
 
 # -- run_validate --------------------------------------------------------------
 
@@ -31,7 +32,7 @@ def test_run_validate_missing_file(tmp_path: Path) -> None:
     assert result.valid is False
     assert result.problem is None
     assert len(result.errors) == 1
-    assert result.errors[0].type == "file_not_found"
+    assert result.errors[0].code == "toml_not_found"
 
 
 def test_run_validate_toml_syntax_error(tmp_path: Path) -> None:
@@ -39,7 +40,7 @@ def test_run_validate_toml_syntax_error(tmp_path: Path) -> None:
     toml.write_text("[disciplines\n")
     result = run_validate(toml)
     assert result.valid is False
-    assert result.errors[0].type == "syntax"
+    assert result.errors[0].code == "toml_syntax"
 
 
 def test_run_validate_schema_error(tmp_path: Path) -> None:
@@ -53,7 +54,7 @@ def test_run_validate_schema_error(tmp_path: Path) -> None:
     )
     result = run_validate(toml)
     assert result.valid is False
-    assert result.errors[0].type == "structural"
+    assert result.errors[0].code == "toml_structure"
     assert any(
         "unit" in e.message or "data_type" in e.message or "dimension" in e.message
         for e in result.errors
@@ -98,7 +99,7 @@ def test_run_validate_propagates_warnings_as_diagnostics(tmp_path: Path) -> None
     result = run_validate(toml)
     assert result.valid is True
     assert len(result.warnings) == 1
-    assert result.warnings[0].type == "validation"
+    assert result.warnings[0].code == "validation_warning"
     assert "sink" in result.warnings[0].message
 
 
@@ -118,16 +119,7 @@ def test_run_validate_surfaces_warnings_even_when_invalid(tmp_path: Path) -> Non
     assert result.valid is False
     assert any("dup" in e.message for e in result.errors)
     assert any("sink" in w.message for w in result.warnings)
-    assert all(w.type == "validation" for w in result.warnings)
-
-
-# -- ResolveError --------------------------------------------------------------
-
-
-def test_resolve_error_is_exception() -> None:
-    exc = ResolveError("no toml found")
-    assert isinstance(exc, Exception)
-    assert str(exc) == "no toml found"
+    assert all(w.code == "validation_warning" for w in result.warnings)
 
 
 # -- resolve_toml --------------------------------------------------------------
@@ -142,10 +134,11 @@ def test_resolve_toml_returns_given_path(tmp_path: Path) -> None:
 
 
 def test_resolve_toml_wrong_suffix_raises(tmp_path: Path) -> None:
-    from gemseo_gantry.cli._common import ResolveError, resolve_toml
+    from gemseo_gantry.cli._common import resolve_toml
 
-    with pytest.raises(ResolveError, match="Expected a .toml file"):
+    with pytest.raises(CliFailure, match="Expected a .toml file") as excinfo:
         resolve_toml(tmp_path / "problem.json")
+    assert [e.code for e in excinfo.value.errors] == [DiagnosticCode.NOT_A_TOML_FILE]
 
 
 def test_resolve_toml_auto_detects_single_toml(tmp_wd: Path) -> None:
@@ -157,19 +150,23 @@ def test_resolve_toml_auto_detects_single_toml(tmp_wd: Path) -> None:
 
 
 def test_resolve_toml_no_toml_raises(tmp_wd: Path) -> None:
-    from gemseo_gantry.cli._common import ResolveError, resolve_toml
+    from gemseo_gantry.cli._common import resolve_toml
 
-    with pytest.raises(ResolveError, match="No problem definition .toml found"):
+    with pytest.raises(
+        CliFailure, match="No problem definition .toml found"
+    ) as excinfo:
         resolve_toml(None)
+    assert [e.code for e in excinfo.value.errors] == [DiagnosticCode.NO_TOML_FOUND]
 
 
 def test_resolve_toml_multiple_tomls_raises(tmp_wd: Path) -> None:
     (tmp_wd / "a.toml").touch()
     (tmp_wd / "b.toml").touch()
-    from gemseo_gantry.cli._common import ResolveError, resolve_toml
+    from gemseo_gantry.cli._common import resolve_toml
 
-    with pytest.raises(ResolveError, match="Multiple .toml files found"):
+    with pytest.raises(CliFailure, match="Multiple .toml files found") as excinfo:
         resolve_toml(None)
+    assert [e.code for e in excinfo.value.errors] == [DiagnosticCode.AMBIGUOUS_TOML]
 
 
 def test_resolve_toml_skips_pyproject(tmp_wd: Path) -> None:
@@ -183,10 +180,13 @@ def test_resolve_toml_skips_pyproject(tmp_wd: Path) -> None:
 
 def test_resolve_toml_never_picks_pyproject(tmp_wd: Path) -> None:
     (tmp_wd / "pyproject.toml").touch()
-    from gemseo_gantry.cli._common import ResolveError, resolve_toml
+    from gemseo_gantry.cli._common import resolve_toml
 
-    with pytest.raises(ResolveError, match="No problem definition .toml found"):
+    with pytest.raises(
+        CliFailure, match="No problem definition .toml found"
+    ) as excinfo:
         resolve_toml(None)
+    assert [e.code for e in excinfo.value.errors] == [DiagnosticCode.NO_TOML_FOUND]
 
 
 def test_resolve_toml_ignores_directories(tmp_wd: Path) -> None:

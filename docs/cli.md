@@ -6,9 +6,34 @@ Every command that reads a problem definition takes an optional path to the TOML
 
 | Option | Description |
 |---|---|
-| `--quiet`, `-q` | Suppress output. |
+| `--quiet`, `-q` | Suppress output when the command succeeds. Failures are still reported. |
 | `--json`, `-j` | Emit a single-line, machine-readable JSON result envelope on stdout instead of rich output. Mutually exclusive with `--quiet`. |
 | `--force`, `-f` | On `init` and `schema`: overwrite existing files. `scaffold` has no such option. |
+
+## Errors in JSON output
+
+A failed command exits with status 1, and its envelope has `"success": false` and one entry per problem in `errors`. Each entry has a stable `code` to branch on and a human-readable `message` that may change wording between releases. Warnings use the same shape.
+
+| `code` | When |
+|---|---|
+| `not_a_toml_file` | The path given isn't a `.toml` file. |
+| `no_toml_found` | No path given and no TOML in the current directory. |
+| `ambiguous_toml` | No path given and several TOMLs in the current directory. |
+| `toml_not_found` | The TOML path doesn't exist. |
+| `toml_syntax` | The file isn't valid TOML. |
+| `toml_structure` | The TOML doesn't match the problem-definition schema. |
+| `toml_semantic` | The problem is inconsistent, for example two disciplines computing the same output. |
+| `validation_warning` | A validation warning (in `warnings`, never `errors`). |
+| `invalid_lib_name` | `build --lib-name` isn't a valid Python package name. |
+| `target_exists` | A write-once command would overwrite a file; pass `--force`. |
+| `lib_not_found` | `scaffold` can't find the built `lib/` package. |
+| `scaffold_path_conflict` | `scaffold` output paths clash. |
+| `import_path` | `scaffold` can't import `lib` or the disciplines from the import root (an error), or an executor outside it can't import them however it's run (a warning). |
+| `n2_too_few_disciplines` | `usage` | `diagram n2` on a problem with fewer than two disciplines. |
+| `xdsm_no_scenarios` | `diagram xdsm` on a problem with no scenarios. |
+| `internal` | Anything unexpected. Please report it. |
+
+Structural and semantic errors currently arrive as one entry each, with every problem in the message.
 
 ## Commands
 

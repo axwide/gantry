@@ -13,7 +13,6 @@ _gantry: Any = lazy.load("gemseo_gantry")
 
 from ._artifacts import rel_to_cwd
 from ._common import (
-    ResolveError,
     invocation_from_ctx,
     make_spinner,
     resolve_toml,
@@ -22,13 +21,14 @@ from ._common import (
 from ._render import (
     emit_human,
     emit_json,
-    render_resolve_error,
     render_warnings,
 )
 from ._result import (
     Artifact,
+    CliFailure,
     CliResult,
     Diagnostic,
+    DiagnosticCode,
     NextStep,
 )
 
@@ -45,16 +45,18 @@ def _scaffold_failure_diagnostic(exc: Exception) -> Diagnostic:
     from gemseo_gantry.generator.import_paths import ImportPathError
     from gemseo_gantry.generator.scaffold_generator import ScaffoldPathConflictError
 
-    if isinstance(exc, ScaffoldPathConflictError | ImportPathError):
-        return Diagnostic("usage", str(exc))
+    if isinstance(exc, ScaffoldPathConflictError):
+        return Diagnostic(DiagnosticCode.SCAFFOLD_PATH_CONFLICT, str(exc))
+    if isinstance(exc, ImportPathError):
+        return Diagnostic(DiagnosticCode.IMPORT_PATH, str(exc))
     if isinstance(exc, FileNotFoundError):
         return Diagnostic(
-            "usage",
+            DiagnosticCode.LIB_NOT_FOUND,
             f"{exc} Run `gantry build` to (re)build it, or pass --lib-dir to point at "
             "where it wrote the package (e.g. --lib-dir src/pkg/lib after "
             "`gantry build --out src/pkg`).",
         )
-    return Diagnostic("internal", str(exc))
+    return Diagnostic(DiagnosticCode.INTERNAL, str(exc))
 
 
 def _next_steps(
@@ -88,7 +90,7 @@ def _next_steps(
         try:
             command = run_command(artifact.path, import_root, cwd)
         except ImportPathError as exc:
-            warnings.append(Diagnostic("usage", str(exc)))
+            warnings.append(Diagnostic(DiagnosticCode.IMPORT_PATH, str(exc)))
             continue
         steps.append(NextStep(description=f"Run {artifact.path.name}", command=command))
     # Loaders import nothing of the user's, so they always run by path.
@@ -150,36 +152,13 @@ def scaffold(
     ] = False,
 ) -> None:
     """Generate discipline stubs and scenario executor from a problem definition TOML."""
-    if json_mode and quiet:
-        raise typer.BadParameter("--json and --quiet are mutually exclusive")
-
-    try:
-        toml_path = resolve_toml(toml)
-    except ResolveError as exc:
-        diag = Diagnostic("usage", str(exc))
-        if json_mode:
-            emit_json(
-                CliResult(
-                    invocation=invocation_from_ctx(ctx), success=False, errors=[diag]
-                )
-            )
-        else:
-            render_resolve_error(exc, console)
-        raise typer.Exit(code=1) from None
+    toml_path = resolve_toml(toml)
 
     val_result = run_validate(toml_path)
     if not val_result.valid:
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx, toml=toml_path.name),
-            success=False,
-            warnings=val_result.warnings,
-            errors=val_result.errors,
+        raise CliFailure(
+            *val_result.errors, warnings=val_result.warnings, toml=toml_path.name
         )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1)
     elif not quiet and not json_mode:
         render_warnings(val_result.warnings, console)
         console.print(f"[green]✓[/green] {toml_path.name} is valid")
@@ -203,18 +182,11 @@ def scaffold(
             )
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001
-        diag = _scaffold_failure_diagnostic(exc)
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx, toml=toml_path.name),
-            success=False,
+        raise CliFailure(
+            _scaffold_failure_diagnostic(exc),
             warnings=val_result.warnings,
-            errors=[diag],
-        )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1) from None
+            toml=toml_path.name,
+        ) from None
 
     json_artifacts: list[Artifact] = [
         Artifact(path=rel_to_cwd(a.path), kind=a.kind, status=a.status) for a in output

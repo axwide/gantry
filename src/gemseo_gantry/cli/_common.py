@@ -10,7 +10,7 @@ from rich.console import Console
 from rich.status import Status
 
 from ..validation import SemanticValidationError, validate_toml
-from ._result import Diagnostic, Invocation, ValidateResult
+from ._result import CliFailure, Diagnostic, DiagnosticCode, Invocation, ValidateResult
 
 
 def _jsonable(value: object) -> object:
@@ -49,23 +49,35 @@ def invocation_from_ctx(ctx: typer.Context, **overrides: object) -> Invocation:
     return Invocation(command=ctx.command_path.split()[1:], params=params)
 
 
-class ResolveError(Exception):
-    pass
-
-
 # Project config that sits next to a problem TOML but is never one.
 _NOT_PROBLEM_TOMLS = frozenset({"pyproject.toml"})
 
 
 def resolve_toml(path: Path | None) -> Path:
-    """Return path if given; otherwise auto-detect a single *.toml in cwd.
+    """Return the problem-definition TOML a command should read.
 
     Auto-detection skips ``pyproject.toml``, so a problem TOML at a project's
     root is still found.
+
+    Args:
+        path: The TOML the user passed, or ``None`` to auto-detect the single
+            ``*.toml`` in the working directory.
+
+    Returns:
+        The TOML path.
+
+    Raises:
+        CliFailure: If ``path`` isn't a ``.toml`` file, or auto-detection finds
+            no TOML or more than one.
     """
     if path is not None:
         if path.suffix != ".toml":
-            raise ResolveError(f"Expected a .toml file, got: {path.name}")
+            raise CliFailure(
+                Diagnostic(
+                    DiagnosticCode.NOT_A_TOML_FILE,
+                    f"Expected a .toml file, got: {path.name}",
+                )
+            )
         return path
     candidates = sorted(
         p
@@ -75,12 +87,20 @@ def resolve_toml(path: Path | None) -> Path:
     if len(candidates) == 1:
         return candidates[0]
     if not candidates:
-        raise ResolveError(
-            "No problem definition .toml found in the current directory "
-            "(pyproject.toml doesn't count). Specify one explicitly."
+        raise CliFailure(
+            Diagnostic(
+                DiagnosticCode.NO_TOML_FOUND,
+                "No problem definition .toml found in the current directory "
+                "(pyproject.toml doesn't count). Specify one explicitly.",
+            )
         )
     names = ", ".join(c.name for c in candidates)
-    raise ResolveError(f"Multiple .toml files found: {names}. Specify one explicitly.")
+    raise CliFailure(
+        Diagnostic(
+            DiagnosticCode.AMBIGUOUS_TOML,
+            f"Multiple .toml files found: {names}. Specify one explicitly.",
+        )
+    )
 
 
 def run_validate(path: Path) -> ValidateResult:
@@ -88,7 +108,9 @@ def run_validate(path: Path) -> ValidateResult:
     file = path.name
     try:
         result = validate_toml(path)
-        warnings = [Diagnostic("validation", w) for w in result.warnings]
+        warnings = [
+            Diagnostic(DiagnosticCode.VALIDATION_WARNING, w) for w in result.warnings
+        ]
         return ValidateResult(
             valid=True, file=file, problem=result.problem, warnings=warnings
         )
@@ -96,26 +118,30 @@ def run_validate(path: Path) -> ValidateResult:
         return ValidateResult(
             valid=False,
             file=file,
-            errors=[Diagnostic("file_not_found", f"File not found: {path}")],
+            errors=[
+                Diagnostic(DiagnosticCode.TOML_NOT_FOUND, f"File not found: {path}")
+            ],
         )
     except TOMLDecodeError as exc:
         return ValidateResult(
             valid=False,
             file=file,
-            errors=[Diagnostic("syntax", str(exc))],
+            errors=[Diagnostic(DiagnosticCode.TOML_SYNTAX, str(exc))],
         )
     except SemanticValidationError as exc:
         return ValidateResult(
             valid=False,
             file=file,
-            errors=[Diagnostic("semantic", str(exc))],
-            warnings=[Diagnostic("validation", w) for w in exc.warnings],
+            errors=[Diagnostic(DiagnosticCode.TOML_SEMANTIC, str(exc))],
+            warnings=[
+                Diagnostic(DiagnosticCode.VALIDATION_WARNING, w) for w in exc.warnings
+            ],
         )
     except ValueError as exc:
         return ValidateResult(
             valid=False,
             file=file,
-            errors=[Diagnostic("structural", str(exc))],
+            errors=[Diagnostic(DiagnosticCode.TOML_STRUCTURE, str(exc))],
         )
 
 

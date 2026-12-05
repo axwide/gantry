@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from ._command import GantryCommand
 from .build import build
 from .diagram import diagram_app
 from .init import init
@@ -48,11 +49,11 @@ def main(
     """Handle the options that apply to ``gantry`` itself rather than a subcommand."""
 
 
-app.command("init")(init)
-app.command("build")(build)
-app.command("scaffold")(scaffold)
-app.command("schema")(schema)
-app.command("validate")(validate)
+app.command("init", cls=GantryCommand)(init)
+app.command("build", cls=GantryCommand)(build)
+app.command("scaffold", cls=GantryCommand)(scaffold)
+app.command("schema", cls=GantryCommand)(schema)
+app.command("validate", cls=GantryCommand)(validate)
 app.add_typer(
     diagram_app,
     name="diagram",

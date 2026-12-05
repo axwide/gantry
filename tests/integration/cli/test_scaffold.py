@@ -175,7 +175,7 @@ def test_scaffold_json_resolve_error(tmp_wd):
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "no_toml_found"
 
 
 def test_scaffold_json_and_quiet_mutually_exclusive(tmp_path):
@@ -243,12 +243,12 @@ def test_scaffold_without_build_fails_with_hint(tmp_path):
     assert not (tmp_path / "execute_sellar.py").exists()
 
 
-def test_scaffold_path_conflict_is_a_usage_error():
+def test_scaffold_path_conflict_has_its_code():
     from gemseo_gantry.cli.scaffold import _scaffold_failure_diagnostic
     from gemseo_gantry.generator.scaffold_generator import ScaffoldPathConflictError
 
     diag = _scaffold_failure_diagnostic(ScaffoldPathConflictError("clash"))
-    assert diag.type == "usage"
+    assert diag.code == "scaffold_path_conflict"
     assert diag.message == "clash"
 
 
@@ -303,7 +303,10 @@ def test_scaffold_next_steps_for_plain_folder(tmp_wd):
     data = _scaffold_json(str(toml))
 
     assert data["next_steps"] == [
-        {"description": "Run execute_sellar.py", "command": "uv run mdo/execute_sellar.py"},
+        {
+            "description": "Run execute_sellar.py",
+            "command": "uv run mdo/execute_sellar.py",
+        },
         {
             "description": "Load results with load_sellar.py",
             "command": "uv run mdo/load_sellar.py",
@@ -319,9 +322,9 @@ def test_scaffold_next_steps_for_package(tmp_wd):
     data = _scaffold_json(str(toml))
 
     assert data["next_steps"][0]["command"] == "uv run -m mdo.execute_sellar"
-    assert "from mdo.lib.sellar import" in (tmp_wd / "mdo" / "execute_sellar.py").read_text(
-        encoding="utf-8"
-    )
+    assert "from mdo.lib.sellar import" in (
+        tmp_wd / "mdo" / "execute_sellar.py"
+    ).read_text(encoding="utf-8")
 
 
 def test_scaffold_next_steps_for_packaged_src_layout(tmp_wd):
@@ -345,7 +348,9 @@ def test_scaffold_warns_when_executor_cannot_import_lib(tmp_wd):
 
     data = _scaffold_json(str(toml), "--executor-into", "scripts")
 
-    assert [s["command"] for s in data["next_steps"]] == ["uv run scripts/load_sellar.py"]
+    assert [s["command"] for s in data["next_steps"]] == [
+        "uv run scripts/load_sellar.py"
+    ]
     assert any("won't resolve" in w["message"] for w in data["warnings"])
 
 
@@ -358,7 +363,7 @@ def test_scaffold_disciplines_outside_import_root_is_a_usage_error(tmp_wd):
 
     assert result.exit_code == 1
     error = json.loads(result.output)["errors"][0]
-    assert error["type"] == "usage"
+    assert error["code"] == "import_path"
     assert "import root" in error["message"]
     assert not (tmp_wd / "disc").exists()
 
