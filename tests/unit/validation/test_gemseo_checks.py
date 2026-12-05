@@ -106,8 +106,7 @@ def test_one_element_default_is_broadcast():
 
 def test_default_of_wrong_length_is_rejected():
     errors, _ = _check(lambda raw: _var(raw, "z").update(default_value=[4.0, 3.0, 2.0]))
-    assert len(errors) == 1
-    assert errors[0].startswith("Variable 'z': ")
+    assert errors == ["Variable 'z': default_value has 3 components but dimension is 2"]
 
 
 def test_gemseo_accepts_equal_bounds():

@@ -27,7 +27,7 @@ def _print_version(value: bool) -> None:
         value: Whether ``--version`` was passed.
 
     Raises:
-        typer.Exit: Always, once the version is printed.
+        typer.Exit: When ``value`` is true, after printing the version.
     """
     if value:
         typer.echo(f"gantry {version('gemseo-gantry')}")
