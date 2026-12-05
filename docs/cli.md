@@ -6,9 +6,34 @@ Every command that reads a problem definition takes an optional path to the TOML
 
 | Option | Description |
 |---|---|
-| `--quiet`, `-q` | Suppress output. |
+| `--quiet`, `-q` | Suppress output when the command succeeds. Failures are still reported. |
 | `--json`, `-j` | Emit a single-line, machine-readable JSON result envelope on stdout instead of rich output. Mutually exclusive with `--quiet`. |
 | `--force`, `-f` | On `init` and `schema`: overwrite existing files. `scaffold` has no such option. |
+
+## Errors in JSON output
+
+A failed command exits with status 1, and its envelope has `"success": false` and one entry per problem in `errors`. Each entry has a stable `code` to branch on and a human-readable `message` that may change wording between releases. Warnings use the same shape.
+
+| `code` | When |
+|---|---|
+| `not_a_toml_file` | The path given isn't a `.toml` file. |
+| `no_toml_found` | No path given and no TOML in the current directory. |
+| `ambiguous_toml` | No path given and several TOMLs in the current directory. |
+| `toml_not_found` | The TOML path doesn't exist. |
+| `toml_syntax` | The file isn't valid TOML. |
+| `toml_structure` | The TOML doesn't match the problem-definition schema. |
+| `toml_semantic` | The problem is inconsistent, for example two disciplines computing the same output. |
+| `validation_warning` | A validation warning (in `warnings`, never `errors`). |
+| `invalid_lib_name` | `build --lib-name` isn't a valid Python package name. |
+| `target_exists` | A write-once command would overwrite a file; pass `--force`. |
+| `lib_not_found` | `scaffold` can't find the built `lib/` package. |
+| `scaffold_path_conflict` | `scaffold` output paths clash. |
+| `import_path` | `scaffold` can't import `lib` or the disciplines from the import root (an error), or an executor outside it can't import them however it's run (a warning). |
+| `n2_too_few_disciplines` | `usage` | `diagram n2` on a problem with fewer than two disciplines. |
+| `xdsm_no_scenarios` | `diagram xdsm` on a problem with no scenarios. |
+| `internal` | Anything unexpected. Please report it. |
+
+Structural and semantic errors currently arrive as one entry each, with every problem in the message.
 
 ## Commands
 
@@ -40,33 +65,39 @@ Runs structural and semantic validation and reports any errors and warnings. Onc
 ### `build`
 
 ```bash
-gantry build [TOML] [--out DIR] [--lib-name NAME] [--flat]
+gantry build [TOML] [--out DIR] [--lib-name NAME]
 ```
 
-Validates, then rebuilds the generated package. Only the generated package directory is ever wiped.
+Validates, then rebuilds the generated package. Only the generated package directory is ever wiped, and `build` writes no `__init__.py` outside it: whether the folder holding `lib/` is a package is up to you.
 
 | Option | Description |
 |---|---|
 | `--out`, `-o` | Directory to generate into (default: the TOML's directory). |
 | `--lib-name` | Name of the generated lib package directory (default: `lib`). |
-| `--flat` | Use when generating directly into a source root (e.g. `src/`). Prevents a spurious `__init__.py` that breaks type-checker import resolution. |
 
 ### `scaffold`
 
 ```bash
-gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR] [--import-root DIR] [--only ARTIFACTS] [--runnable]
+gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR]
 ```
 
-Writes seed files that you own, then never touches them again. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again.
+Writes seed files that you own, then never touches them again. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again. Scaffold always writes every seed that is missing, so a seed you delete because you don't need it comes back on the next run.
 
 | Option | Description |
 |---|---|
 | `--disciplines-into` | Directory for discipline stubs (default: `<toml-dir>/disciplines`). |
 | `--executor-into` | Directory for the scenario executor (default: the TOML's directory). |
 | `--lib-dir` | The `lib` directory produced by `gantry build` (default: `<toml-dir>/lib`). Set this when you built with `--out` or `--lib-name`. Scaffold fails without writing anything if this directory lacks a module the seeds import, e.g. because `build` hasn't been run or is out of date. |
-| `--import-root` | The `sys.path` root used to compute the absolute import paths baked into the seeds (default: the current directory). |
-| `--only` | Generate only some artifacts: `d`/`disciplines`, `e`/`executor`, `l`/`loader`. Repeat or comma-separate, e.g. `--only d,e`. |
-| `--runnable` | Generate discipline stubs that return placeholder outputs, so the executor runs end to end before any physics is written. |
+
+The seeds import `lib` and your disciplines by absolute paths, measured from the *import root*: going up from `lib/`, the first folder without an `__init__.py`. That's the same rule pytest and mypy use, and it doesn't depend on the directory you run `scaffold` from. The discipline stubs have to live under the import root, or `scaffold` stops before writing anything. An executor outside it is still written, but its imports only resolve if uv installs the project, so otherwise `scaffold` warns and suggests no command for it.
+
+When it's done, `scaffold` prints the `uv run` command for each executor and loader (`next_steps` in `--json` output), with paths relative to the directory you ran it from. Which one you get depends on your layout:
+
+| Layout | Command |
+|---|---|
+| Executor in a plain folder (no `__init__.py`), e.g. `mdo/` | `uv run mdo/execute_<scenario>.py`, by its path, so from any folder once you adjust the path |
+| Executor in a package of a project uv installs (a `[build-system]` or `tool.uv.package = true` in `pyproject.toml`), e.g. `src/pkg/` | `uv run -m pkg.execute_<scenario>`, from anywhere |
+| Executor in a package of a project uv doesn't install | `uv run -m mdo.execute_<scenario>`, from the import root (`scaffold` adds a `cd` in a subshell when you ran it elsewhere) |
 
 ### `schema`
 

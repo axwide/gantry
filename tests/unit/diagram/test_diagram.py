@@ -6,24 +6,24 @@ FIXTURES_DIR = Path(__file__).parent.parent.parent / "fixtures"
 
 
 @pytest.fixture
-def vleo_problem():
+def sellar_problem():
     from gemseo_gantry.parser.toml_parser import parse_toml
 
-    return parse_toml(FIXTURES_DIR / "vleo.toml")
+    return parse_toml(FIXTURES_DIR / "sellar.toml")
 
 
-def test_generate_n2_creates_file(tmp_path, vleo_problem):
+def test_generate_n2_creates_file(tmp_path, sellar_problem):
     from gemseo_gantry.diagram import generate_n2
 
-    generate_n2(vleo_problem, tmp_path)
+    generate_n2(sellar_problem, tmp_path)
 
     assert (tmp_path / "n2.pdf").exists()
 
 
-def test_generate_xdsm_creates_file(tmp_path, vleo_problem):
+def test_generate_xdsm_creates_file(tmp_path, sellar_problem):
     from gemseo_gantry.diagram import generate_xdsm
 
-    generate_xdsm(vleo_problem, tmp_path)
+    generate_xdsm(sellar_problem, tmp_path)
 
     assert (tmp_path / "xdsm.html").exists()
 

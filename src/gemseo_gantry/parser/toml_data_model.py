@@ -63,7 +63,6 @@ class TomlScenario(BaseModel):
 
     design_variables: list[str]
     disciplines: list[str]
-    scenario_type: Literal["DOE", "MDO"] = "MDO"
     formulation: FormulationType | None = None
     objective: TomlObjective
     constraints: list[TomlConstraint] = Field(default_factory=list)

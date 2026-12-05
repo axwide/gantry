@@ -23,15 +23,14 @@ def test_nested_lib_emits_subscenarios_dataclass(tmp_path: Path):
 
 def test_nested_emits_single_root_executor(tmp_path: Path):
     problem = validate_toml(SOBIESKI).problem
-    generate_disciplines(
-        problem, tmp_path / "lib", lib_dir=tmp_path / "lib", import_root=tmp_path
-    )
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "__init__.py").touch()
+    generate_disciplines(problem, tmp_path / "lib", lib_dir=tmp_path / "lib")
     out = generate_scenario_executor(
         problem,
         tmp_path,
         lib_dir=tmp_path / "lib",
         disciplines_dir=tmp_path / "lib",
-        import_root=tmp_path,
     )
     written = {p.path.name for p in out if p.path.name.startswith("execute_")}
     assert written == {"execute_system_scenario.py"}

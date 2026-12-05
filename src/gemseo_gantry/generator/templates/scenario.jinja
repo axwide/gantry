@@ -41,7 +41,6 @@ def {{ constructor }}(
     **formulation_settings: Any,
 ) -> MDOScenario:
     scenario_name = "{{ scenario_name }}"
-    scenario_type = "{{ scenario_type }}"
     maximize_objective = {{ maximize_objective }}
 
     design_variables = [
@@ -71,7 +70,6 @@ def {{ constructor }}(
         objective_name=objective,
         design_space=design_space,
         name=scenario_name,
-        scenario_type=scenario_type,
         maximize_objective=maximize_objective,
         formulation_settings_model=formulation_settings_model,
         **formulation_settings,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -13,17 +14,75 @@ if TYPE_CHECKING:  # pragma: no cover
     from ..model.data_model import ProblemDefinition
 
 
+class DiagnosticCode(StrEnum):
+    """Stable, machine-readable identity of a diagnostic.
+
+    ``--json`` consumers, such as agents, branch on the code instead of parsing
+    the message. Codes are part of the CLI's output contract: rename one only as
+    a breaking change.
+    """
+
+    # The TOML argument
+    NOT_A_TOML_FILE = "not_a_toml_file"
+    NO_TOML_FOUND = "no_toml_found"
+    AMBIGUOUS_TOML = "ambiguous_toml"
+    TOML_NOT_FOUND = "toml_not_found"
+    # Validation. Per-error codes are tracked in axwide/gantry-internal#66.
+    TOML_SYNTAX = "toml_syntax"
+    TOML_STRUCTURE = "toml_structure"
+    TOML_SEMANTIC = "toml_semantic"
+    VALIDATION_WARNING = "validation_warning"
+    # Command options and output targets
+    INVALID_LIB_NAME = "invalid_lib_name"
+    TARGET_EXISTS = "target_exists"
+    LIB_NOT_FOUND = "lib_not_found"
+    SCAFFOLD_PATH_CONFLICT = "scaffold_path_conflict"
+    IMPORT_PATH = "import_path"
+    N2_TOO_FEW_DISCIPLINES = "n2_too_few_disciplines"
+    XDSM_NO_SCENARIOS = "xdsm_no_scenarios"
+    # Anything unexpected
+    INTERNAL = "internal"
+
+
 @pydantic.dataclasses.dataclass(config=ConfigDict(extra="forbid"))
 class Diagnostic:
-    type: str  # "file_not_found" | "syntax" | "structural" | "semantic" | "usage" | "internal"
+    """One error or warning reported by a CLI command.
+
+    Attributes:
+        code: The stable identity of the diagnostic.
+        message: The human-readable explanation.
+        loc: Where in the input the diagnostic applies, if known.
+    """
+
+    code: DiagnosticCode
     message: str
     loc: str | None = None
 
-    def to_dict(self) -> dict[str, object]:
-        d: dict[str, object] = {"type": self.type, "message": self.message}
-        if self.loc is not None:
-            d["loc"] = self.loc
-        return d
+
+class CliFailure(Exception):
+    """Raised by a command to fail with diagnostics.
+
+    The command class catches it, reports it as a failed :class:`CliResult` (JSON
+    or human, as the invocation asked) and exits with status 1.
+    """
+
+    def __init__(
+        self,
+        *errors: Diagnostic,
+        warnings: Sequence[Diagnostic] = (),
+        toml: str | None = None,
+    ) -> None:
+        """Initialize the failure.
+
+        Args:
+            *errors: The diagnostics that made the command fail.
+            warnings: Warnings gathered before the failure, reported alongside.
+            toml: The resolved TOML name to echo in the invocation, once known.
+        """
+        super().__init__("; ".join(e.message for e in errors))
+        self.errors = list(errors)
+        self.warnings = list(warnings)
+        self.toml = toml
 
 
 class Command(StrEnum):
@@ -58,6 +117,19 @@ class Invocation(BaseModel):
     params: dict[str, object] = {}
 
 
+class NextStep(BaseModel):
+    """A command the user can run next, such as the generated executor.
+
+    Attributes:
+        description: What the command does, e.g. ``"Run execute_sellar.py"``.
+        command: The shell command, with paths relative to the working directory.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    description: str
+    command: str
+
+
 class CliResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     invocation: Invocation
@@ -65,6 +137,7 @@ class CliResult(BaseModel):
     artifacts: list[Artifact] = []
     warnings: list[Diagnostic] = []
     errors: list[Diagnostic] = []
+    next_steps: list[NextStep] = []
 
 
 @dataclass

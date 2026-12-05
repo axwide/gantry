@@ -145,7 +145,6 @@ class Scenario(BaseModel):
     """The snake_case form of the name, for the files generated for it."""
     design_variables: list[str]
     disciplines: list[str]
-    formulation_type: Literal["DOE", "MDO"]
     formulation: FormulationType | None = None
     objective: Objective
     constraints: list[Constraint]

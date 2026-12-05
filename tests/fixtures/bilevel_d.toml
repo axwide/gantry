@@ -17,7 +17,6 @@ outputs = ["oc"]
 [scenarios.scenarios]
 design_variables = ["mt"]
 disciplines = ["sa", "ap"]
-scenario_type = "MDO"
 
 [scenarios.scenarios.objective]
 variable = "obj"
@@ -30,7 +29,6 @@ value = 0.0
 [scenarios.scenarioa]
 design_variables = ["prof"]
 disciplines = ["apa", "ap"]
-scenario_type = "MDO"
 
 [scenarios.scenarioa.objective]
 variable = "obj"
@@ -38,7 +36,6 @@ variable = "obj"
 [scenarios.scenariosystem]
 design_variables = ["pp"]
 disciplines = ["scenarioa", "scenarios", "o", "ap"]
-scenario_type = "MDO"
 
 [scenarios.scenariosystem.objective]
 variable = "obj"
