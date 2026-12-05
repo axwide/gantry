@@ -51,10 +51,9 @@ class {{ discipline_name }}({{ discipline_name }}Base):
         _ = inputs.{{ input.name }}
 {%- endfor %}
 
-        # One block per (output, input) pair of float variables, shaped
-        # (output size, input size). GEMSEO doesn't differentiate integers.
-{%- for output in outputs if output.continuous %}
-{%- for input in inputs if input.continuous %}
+        # One block per (output, input) pair, shaped (output size, input size).
+{%- for output in outputs %}
+{%- for input in inputs %}
         # d {{ output.name }} / d {{ input.name }}
         self.jac[Var.{{ output.name|upper }}][Var.{{ input.name|upper }}] = np.zeros(({{ output.dimension }}, {{ input.dimension }}))
 {%- endfor %}
