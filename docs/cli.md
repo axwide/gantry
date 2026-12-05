@@ -29,7 +29,7 @@ A failed command exits with status 1, and its envelope has `"success": false` an
 | `lib_not_found` | `scaffold` can't find the built `lib/` package. |
 | `scaffold_path_conflict` | `scaffold` output paths clash. |
 | `import_path` | `scaffold` can't import `lib` or the disciplines from the import root (an error), or an executor outside it can't import them however it's run (a warning). |
-| `n2_too_few_disciplines` | `usage` | `diagram n2` on a problem with fewer than two disciplines. |
+| `n2_too_few_disciplines` | `diagram n2` on a problem with fewer than two disciplines. |
 | `xdsm_no_scenarios` | `diagram xdsm` on a problem with no scenarios. |
 | `internal` | Anything unexpected. Please report it. |
 
