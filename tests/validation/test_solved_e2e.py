@@ -58,6 +58,9 @@ def test_solved_project_reaches_reference_optimum(solved, tmp_path):
             f"{script.name} failed (exit {proc.returncode}):\n"
             f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
         )
+    # The post-processing script writes its plots under output/<scenario>/.
+    scenario_module = postprocess.stem.removeprefix("postprocess_")
+    assert list((tmp_path / "output" / scenario_module).glob("*.png"))
 
     from gemseo.optimization import OptimizationProblem
 
