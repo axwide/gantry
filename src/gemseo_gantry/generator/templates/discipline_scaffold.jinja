@@ -1,3 +1,5 @@
+from collections.abc import Iterable
+
 import numpy as np
 from gemseo.util.typing import StrKeyMapping
 
@@ -6,6 +8,7 @@ from {{ lib_package }}.{{ discipline_module }}_io import (
     {{ discipline_name }}Inputs,
     {{ discipline_name }}Outputs,
 )
+from {{ lib_package }}.variables import Var
 
 
 class {{ discipline_name }}({{ discipline_name }}Base):
@@ -15,7 +18,7 @@ class {{ discipline_name }}({{ discipline_name }}Base):
         # TODO(gantry): begin compute. Replace this block with your analysis.
         # Access input variables via the 'inputs' object, e.g.:
 {%- for input in inputs %}
-        _ = inputs.{{ input }}
+        _ = inputs.{{ input.name }}
 {%- endfor %}
 
         # Replace with actual computation
@@ -32,3 +35,28 @@ class {{ discipline_name }}({{ discipline_name }}Base):
         raise NotImplementedError
         # TODO(gantry): end compute
         return outputs
+
+
+    def _compute_jacobian(
+        self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
+    ) -> None:
+        inputs = {{ discipline_name }}Inputs.from_dict(self.io.data)
+        _ = self._init_jacobian(input_names, output_names)
+
+        # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
+        # GEMSEO only calls this when the Jacobian isn't approximated by finite
+        # differences.
+        # Access input variables via the 'inputs' object, e.g.:
+{%- for input in inputs %}
+        _ = inputs.{{ input.name }}
+{%- endfor %}
+
+        # One block per (output, input) pair, shaped (output size, input size).
+{%- for output in outputs %}
+{%- for input in inputs %}
+        # d {{ output.name }} / d {{ input.name }}
+        self.jac[Var.{{ output.name|upper }}][Var.{{ input.name|upper }}] = np.zeros(({{ output.dimension }}, {{ input.dimension }}))
+{%- endfor %}
+{%- endfor %}
+        raise NotImplementedError
+        # TODO(gantry): end jacobian

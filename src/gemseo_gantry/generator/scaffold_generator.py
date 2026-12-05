@@ -6,6 +6,7 @@ that already exists is reported as skipped.
 """
 
 import sys
+from collections.abc import Mapping
 from importlib.machinery import PathFinder
 from pathlib import Path
 
@@ -14,7 +15,11 @@ from jinja2 import Environment, FileSystemLoader
 from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus, GeneratedArtifact
 from gemseo_gantry.generator.import_paths import dotted_name, find_import_root
 from gemseo_gantry.generator.lib_generator import _format_code, first_party_roots
-from gemseo_gantry.model.data_model import FormulationType, ProblemDefinition
+from gemseo_gantry.model.data_model import (
+    FormulationType,
+    ProblemDefinition,
+    Variable,
+)
 from gemseo_gantry.naming import (
     constructor_name,
     discipline_base_filename,
@@ -166,6 +171,15 @@ def _check_no_shadowing(
         )
 
 
+def _sized(name: str, var_map: Mapping[str, Variable]) -> dict[str, str | int]:
+    """Pair a variable name with its dimension for the discipline template.
+
+    A name missing from the problem's variable table is a scalar.
+    """
+    dimension = var_map[name].dimension if name in var_map else 1
+    return {"name": name, "dimension": dimension}
+
+
 def generate_disciplines(
     problem: ProblemDefinition,
     target_dir: Path,
@@ -218,14 +232,8 @@ def generate_disciplines(
         content = template.render(
             discipline_name=discipline.name,
             discipline_module=discipline.module,
-            inputs=sorted(discipline.inputs),
-            outputs=[
-                {
-                    "name": name,
-                    "dimension": var_map[name].dimension if name in var_map else 1,
-                }
-                for name in sorted(discipline.outputs)
-            ],
+            inputs=[_sized(name, var_map) for name in sorted(discipline.inputs)],
+            outputs=[_sized(name, var_map) for name in sorted(discipline.outputs)],
             lib_package=lib_package,
         )
         content = _format_code(content, first_party_roots(lib_package))
