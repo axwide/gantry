@@ -123,8 +123,8 @@ def run_command(script: Path, import_root: Path, cwd: Path) -> str:
 
     A script directly in the import root runs by its path, since Python puts the
     script's folder on ``sys.path``. One deeper in the package runs as a module,
-    from the import root, unless uv installs the project, in which case it
-    imports from anywhere. The command always runs in the environment of the
+    from the import root, unless the installed project puts the import root on
+    the path, in which case it imports from anywhere. The command always runs in the environment of the
     project that holds the import root: when uv would find another project from
     ``cwd`` or the script's folder, it names it with ``--project``.
 
@@ -138,9 +138,9 @@ def run_command(script: Path, import_root: Path, cwd: Path) -> str:
         quoted for the shell.
 
     Raises:
-        ImportPathError: If the script is outside the import root and uv doesn't
-            install the import root's project, so its imports of lib can't
-            resolve.
+        ImportPathError: If the script is outside the import root and the import
+            root isn't on the path of an installed project, so its imports of
+            lib can't resolve.
     """
     script = Path(script).resolve()
     root = Path(import_root).resolve()
@@ -150,25 +150,36 @@ def run_command(script: Path, import_root: Path, cwd: Path) -> str:
         project = _project_dir(root)
         if (
             project is None
-            or not is_packaged_project(root)
+            or not _installs_import_root(root)
             or not script.is_relative_to(project)
         ):
             raise ImportPathError(
                 f"{_relative(script, cwd)} is outside the import root "
-                f"{_relative(root, cwd)} and uv doesn't install the project that "
-                "holds it, so its imports of lib won't resolve. Move it under the "
-                "import root, or make that project a package (add a "
-                "[build-system] to its pyproject.toml)."
+                f"{_relative(root, cwd)}, which isn't the src/ folder of a project "
+                "uv installs, so its imports of lib won't resolve. Move it under "
+                "the import root."
             )
         return f"{uv_run} {_quoted(script, cwd)}"
     if script.parent == root:
         return f"{uv_run} {_quoted(script, cwd)}"
     module = f"{dotted_name(script.parent, root)}.{script.stem}"
-    if root == cwd or is_packaged_project(root):
+    if root == cwd or _installs_import_root(root):
         return f"{uv_run} -m {module}"
     root_from_cwd = shlex.quote(Path(os.path.relpath(root, cwd)).as_posix())
     # A subshell, so the user's shell stays where the other commands expect it.
     return f"(cd {root_from_cwd} && uv run -m {module})"
+
+
+def _installs_import_root(root: Path) -> bool:
+    """Whether installing the project puts the import root on ``sys.path``.
+
+    A build backend installs one module root, not every folder of the project.
+    uv_build and hatchling both default to ``src/`` and put that folder on the
+    path, so only an import root at ``<project>/src`` counts. Anywhere else gets
+    the command that works without the install.
+    """
+    project = _project_dir(root)
+    return project is not None and root == project / "src" and is_packaged_project(root)
 
 
 def script_command(script: Path, import_root: Path, cwd: Path) -> str:
