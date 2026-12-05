@@ -125,8 +125,8 @@ def run_command(script: Path, import_root: Path, cwd: Path) -> str:
     script's folder on ``sys.path``. One deeper in the package runs as a module,
     from the import root, unless uv installs the project, in which case it
     imports from anywhere. The command always runs in the environment of the
-    project that holds the import root: when ``cwd`` is outside that project,
-    it names it with ``--project``.
+    project that holds the import root: when uv would find another project from
+    ``cwd`` or the script's folder, it names it with ``--project``.
 
     Args:
         script: The generated ``.py`` file.
@@ -145,7 +145,7 @@ def run_command(script: Path, import_root: Path, cwd: Path) -> str:
     script = Path(script).resolve()
     root = Path(import_root).resolve()
     cwd = Path(cwd).resolve()
-    uv_run = f"uv run{_project_option(root, cwd)}"
+    uv_run = f"uv run{_project_option(root, cwd, script)}"
     if not script.is_relative_to(root):
         project = _project_dir(root)
         if (
@@ -184,14 +184,25 @@ def script_command(script: Path, import_root: Path, cwd: Path) -> str:
         A shell command that runs the script by its path.
     """
     cwd = Path(cwd).resolve()
-    option = _project_option(Path(import_root).resolve(), cwd)
-    return f"uv run{option} {_quoted(Path(script).resolve(), cwd)}"
+    script = Path(script).resolve()
+    option = _project_option(Path(import_root).resolve(), cwd, script)
+    return f"uv run{option} {_quoted(script, cwd)}"
 
 
-def _project_option(root: Path, cwd: Path) -> str:
-    """Return `` --project <dir>`` when ``cwd`` is outside ``root``'s project."""
+def _project_option(root: Path, cwd: Path, script: Path | None = None) -> str:
+    """Return `` --project <dir>`` unless uv would find ``root``'s project anyway.
+
+    uv looks for the nearest ``pyproject.toml`` above ``cwd``, so a nested
+    project there, or around the script, could win. The option is left out only
+    when both lead to ``root``'s project.
+    """
     project = _project_dir(root)
-    if project is None or cwd.is_relative_to(project):
+    if project is None:
+        return ""
+    found = {_project_dir(cwd)}
+    if script is not None:
+        found.add(_project_dir(script.parent))
+    if found == {project}:
         return ""
     return f" --project {_quoted(project, cwd)}"
 

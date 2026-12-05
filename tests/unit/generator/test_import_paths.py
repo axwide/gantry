@@ -196,3 +196,29 @@ def test_script_command_runs_by_path_in_the_roots_project(tmp_path):
     assert script_command(project / "load_x.py", project, project) == (
         "uv run load_x.py"
     )
+
+
+def test_run_command_names_the_project_from_a_nested_one(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[build-system]\n", encoding="utf-8")
+    nested = tmp_path / "tools"
+    nested.mkdir()
+    (nested / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    script = tmp_path / "src" / "pkg" / "execute_x.py"
+    script.parent.mkdir(parents=True)
+
+    assert run_command(script, tmp_path / "src", nested) == (
+        f"uv run --project {tmp_path.as_posix()} -m pkg.execute_x"
+    )
+
+
+def test_script_command_names_the_project_when_the_script_sits_in_a_nested_one(
+    tmp_path,
+):
+    (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    nested = tmp_path / "study"
+    nested.mkdir()
+    (nested / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+
+    assert script_command(nested / "load_x.py", tmp_path, tmp_path) == (
+        "uv run --project . study/load_x.py"
+    )
