@@ -38,12 +38,31 @@ def test_make_dir_fails_on_a_file(writer, tmp_path):
         writer.make_dir(blocker)
 
 
-@pytest.mark.parametrize("writer", [DiskWriter(), DryRunWriter()], ids=type)
-def test_make_dir_fails_under_a_file(writer, tmp_path):
+def _error(call) -> str:
+    """The type and message of the ``OSError`` that ``call`` raises."""
+    try:
+        call()
+    except OSError as exc:
+        return f"{type(exc).__name__}: {exc}"
+    pytest.fail("expected an OSError")
+
+
+def test_make_dir_under_a_file_fails_the_same_way(tmp_path):
     blocker = tmp_path / "blocker"
     blocker.write_text("", encoding="utf-8")
-    with pytest.raises((FileExistsError, NotADirectoryError)):
-        writer.make_dir(blocker / "sub" / "dir")
+    target = blocker / "sub" / "dir"
+    assert _error(lambda: DryRunWriter().make_dir(target)) == _error(
+        lambda: DiskWriter().make_dir(target)
+    )
+
+
+def test_replace_dir_on_a_symlink_fails_the_same_way(tmp_path):
+    (tmp_path / "real").mkdir()
+    link = tmp_path / "lib"
+    link.symlink_to(tmp_path / "real")
+    assert _error(lambda: DryRunWriter().replace_dir(link)) == _error(
+        lambda: DiskWriter().replace_dir(link)
+    )
 
 
 @pytest.mark.parametrize("writer", [DiskWriter(), DryRunWriter()], ids=type)
