@@ -57,7 +57,7 @@ jobs:
               uv add "gemseo>=7.0.0rc0"
               uv pip list | grep -i '^gemseo '
               uv run "$GITHUB_WORKSPACE/tests/fixtures/solved/fill_in.py" "$solved" .
-              for script in execute_*.py load_*.py; do uv run "$script"; done
+              for script in execute_*.py postprocess_*.py; do uv run "$script"; done
               uv run "$GITHUB_WORKSPACE/tests/fixtures/solved/check_optimum.py" "$solved/reference.toml" .
             )
           done

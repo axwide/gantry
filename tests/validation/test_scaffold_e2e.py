@@ -81,10 +81,10 @@ def test_scaffold_e2e_workflow(tmp_path):
         env=env,
     )
     assert proc.returncode == 0, (
-        f"load script failed (exit {proc.returncode}):\n"
+        f"post-processing script failed (exit {proc.returncode}):\n"
         f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
     )
-    assert proc.stdout.strip(), "load script produced no output"
+    assert proc.stdout.strip(), "post-processing script produced no output"
 
     # The observable ``z`` must appear in the post-processing dataset. Matched as
     # a whole word so the "z" inside log noise (e.g. "optimization") can't pass it.

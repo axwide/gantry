@@ -190,11 +190,11 @@ def test_script_command_runs_by_path_in_the_roots_project(tmp_path):
     project.mkdir()
     (project / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
 
-    assert script_command(project / "load_x.py", project, tmp_path) == (
-        "uv run --project proj proj/load_x.py"
+    assert script_command(project / "postprocess_x.py", project, tmp_path) == (
+        "uv run --project proj proj/postprocess_x.py"
     )
-    assert script_command(project / "load_x.py", project, project) == (
-        "uv run load_x.py"
+    assert script_command(project / "postprocess_x.py", project, project) == (
+        "uv run postprocess_x.py"
     )
 
 
@@ -219,6 +219,6 @@ def test_script_command_names_the_project_when_the_script_sits_in_a_nested_one(
     nested.mkdir()
     (nested / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
 
-    assert script_command(nested / "load_x.py", tmp_path, tmp_path) == (
-        "uv run --project . study/load_x.py"
+    assert script_command(nested / "postprocess_x.py", tmp_path, tmp_path) == (
+        "uv run --project . study/postprocess_x.py"
     )
