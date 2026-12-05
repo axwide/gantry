@@ -110,15 +110,6 @@
           "title": "Disciplines",
           "type": "array"
         },
-        "scenario_type": {
-          "default": "MDO",
-          "enum": [
-            "DOE",
-            "MDO"
-          ],
-          "title": "Scenario Type",
-          "type": "string"
-        },
         "formulation": {
           "anyOf": [
             {

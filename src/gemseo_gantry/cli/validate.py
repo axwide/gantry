@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import sys
 import threading
 from pathlib import Path
@@ -12,14 +11,13 @@ import typer
 from rich.console import Console
 
 from ._common import (
-    ResolveError,
     invocation_from_ctx,
     make_spinner,
     resolve_toml,
     run_validate,
 )
 from ._render import emit_human, emit_json
-from ._result import CliResult, Diagnostic, Invocation, ValidateResult
+from ._result import CliResult, Invocation, ValidateResult
 
 console = Console()
 
@@ -31,6 +29,24 @@ def _validate_envelope(result: ValidateResult, invocation: Invocation) -> CliRes
         warnings=result.warnings,
         errors=result.errors,
     )
+
+
+def _report(
+    result: ValidateResult,
+    invocation: Invocation,
+    console: Console,
+    *,
+    quiet: bool,
+    json_mode: bool,
+) -> None:
+    """Report one validation run; ``--quiet`` hides a pass but never a failure."""
+    envelope = _validate_envelope(result, invocation)
+    if json_mode:
+        emit_json(envelope)
+    elif result.valid and quiet:
+        return
+    else:
+        emit_human(envelope, console)
 
 
 def _is_quit_key(key: str) -> bool:
@@ -103,14 +119,11 @@ def _run(
     console: Console,
     invocation: Invocation,
     *,
+    quiet: bool = False,
     json_mode: bool = False,
 ) -> int:
     result = run_validate(path)
-    envelope = _validate_envelope(result, invocation)
-    if json_mode:
-        emit_json(envelope)
-    else:
-        emit_human(envelope, console)
+    _report(result, invocation, console, quiet=quiet, json_mode=json_mode)
 
     if not watch:
         return 0 if result.valid else 1
@@ -123,21 +136,19 @@ def _run(
     stop_event = threading.Event()
     _start_quit_key_listener(stop_event)
 
-    spinner = make_spinner(console, f"Watching '{path.name}'", json_mode=json_mode)
+    spinner = make_spinner(
+        console, f"Watching '{path.name}'", quiet=quiet, json_mode=json_mode
+    )
     spinner.start()
     try:
         for _ in watchfiles.watch(
             path.parent, watch_filter=_only_this_file, stop_event=stop_event
         ):
             spinner.stop()
-            if not json_mode:
+            if not json_mode and not quiet:
                 console.rule()
             result = run_validate(path)
-            envelope = _validate_envelope(result, invocation)
-            if json_mode:
-                emit_json(envelope)
-            else:
-                emit_human(envelope, console)
+            _report(result, invocation, console, quiet=quiet, json_mode=json_mode)
             spinner.start()
     except KeyboardInterrupt:
         pass
@@ -177,31 +188,13 @@ def validate(
     ] = False,
 ) -> None:
     """Validate a problem definition TOML against the gemseo-gantry schema."""
-    if json_mode and quiet:
-        raise typer.BadParameter("--json and --quiet are mutually exclusive")
-
-    try:
-        path = resolve_toml(toml)
-    except ResolveError as exc:
-        diag = Diagnostic("usage", str(exc))
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx),
-            success=False,
-            errors=[diag],
-        )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1) from None
-
-    invocation = invocation_from_ctx(ctx, toml=path.name)
-    out_console = Console(file=io.StringIO()) if quiet else console
+    path = resolve_toml(toml)
     rc = _run(
         path,
         watch=watch,
-        console=out_console,
-        invocation=invocation,
+        console=console,
+        invocation=invocation_from_ctx(ctx, toml=path.name),
+        quiet=quiet,
         json_mode=json_mode,
     )
     raise typer.Exit(code=rc)

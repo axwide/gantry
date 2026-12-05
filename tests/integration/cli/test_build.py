@@ -7,7 +7,7 @@ from typer.testing import CliRunner
 
 runner = CliRunner()
 
-FIXTURES_TOML = Path(__file__).parent.parent.parent / "fixtures" / "vleo.toml"
+FIXTURES_TOML = Path(__file__).parent.parent.parent / "fixtures" / "sellar.toml"
 
 
 def get_app():
@@ -17,7 +17,7 @@ def get_app():
 
 
 def test_build_generates_lib_next_to_toml(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(get_app(), ["build", str(toml_path)])
@@ -29,7 +29,7 @@ def test_build_generates_lib_next_to_toml(tmp_path):
 
 
 def test_build_custom_out(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
     out_dir = tmp_path / "custom_out"
 
@@ -40,7 +40,7 @@ def test_build_custom_out(tmp_path):
 
 
 def test_build_is_idempotent(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     runner.invoke(get_app(), ["build", str(toml_path)])
@@ -51,7 +51,7 @@ def test_build_is_idempotent(tmp_path):
 
 
 def test_build_output_message(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(get_app(), ["build", str(toml_path)])
@@ -62,11 +62,11 @@ def test_build_output_message(tmp_path):
     assert "lib/ in" in result.output
     assert str(tmp_path / "lib") not in result.output
     # Should show the TOML filename
-    assert "vleo.toml" in result.output
+    assert "sellar.toml" in result.output
 
 
 def test_build_rejects_non_identifier_lib_name(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(
@@ -97,7 +97,7 @@ def test_build_fails_on_missing_disciplines(tmp_path):
 
 
 def test_build_custom_lib_name(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(get_app(), ["build", str(toml_path), "--lib-name", "my_lib"])
@@ -108,7 +108,7 @@ def test_build_custom_lib_name(tmp_path):
 
 
 def test_build_quiet_suppresses_output(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(get_app(), ["build", str(toml_path), "--quiet"])
@@ -118,7 +118,7 @@ def test_build_quiet_suppresses_output(tmp_path):
 
 
 def test_build_json_success(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
     result = runner.invoke(get_app(), ["build", str(toml_path), "--json"])
     assert result.exit_code == 0
@@ -144,11 +144,11 @@ def test_build_json_resolve_error(tmp_wd):
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "no_toml_found"
 
 
 def test_build_json_and_quiet_mutually_exclusive(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
     result = runner.invoke(get_app(), ["build", str(toml_path), "--json", "--quiet"])
     assert result.exit_code != 0
@@ -156,12 +156,12 @@ def test_build_json_and_quiet_mutually_exclusive(tmp_path):
 
 def test_build_output_message_is_rich_specific(tmp_path):
     """Rich output contains 'lib/ in' - definitively not JSON."""
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
     result = runner.invoke(get_app(), ["build", str(toml_path)])
     assert result.exit_code == 0
     assert "lib/ in" in result.output
-    assert "vleo.toml" in result.output
+    assert "sellar.toml" in result.output
 
 
 _WARNING_TOML = (
@@ -184,7 +184,7 @@ def test_warnings_displayed_before_build_success(tmp_path: Path) -> None:
 
 
 def test_build_lib_exception_renders_rich_error(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     with patch("gemseo_gantry.generate_lib", side_effect=RuntimeError("disk full")):
@@ -195,7 +195,7 @@ def test_build_lib_exception_renders_rich_error(tmp_path):
 
 
 def test_build_lib_exception_renders_json_error(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     with patch("gemseo_gantry.generate_lib", side_effect=RuntimeError("boom")):
@@ -208,13 +208,35 @@ def test_build_lib_exception_renders_json_error(tmp_path):
 
 
 def test_build_refreshes_schema_next_to_toml(tmp_path):
-    src = Path(__file__).parents[2] / "fixtures" / "vleo.toml"
+    src = Path(__file__).parents[2] / "fixtures" / "sellar.toml"
     toml = tmp_path / "problem.toml"
     shutil.copyfile(src, toml)
 
-    result = runner.invoke(get_app(), ["build", str(toml), "--flat"])
+    result = runner.invoke(get_app(), ["build", str(toml)])
     assert result.exit_code == 0
 
     schema_file = tmp_path / "schema" / "problem.schema.json"
     assert schema_file.exists()
     json.loads(schema_file.read_text(encoding="utf-8"))
+
+
+def test_build_writes_no_init_next_to_the_toml(tmp_path):
+    src = Path(__file__).parents[2] / "fixtures" / "sellar.toml"
+    toml = tmp_path / "problem.toml"
+    shutil.copyfile(src, toml)
+
+    result = runner.invoke(get_app(), ["build", str(toml)])
+
+    assert result.exit_code == 0
+    assert not (tmp_path / "__init__.py").exists()
+    assert (tmp_path / "lib" / "__init__.py").exists()
+
+
+def test_build_has_no_flat_option(tmp_path):
+    src = Path(__file__).parents[2] / "fixtures" / "sellar.toml"
+    toml = tmp_path / "problem.toml"
+    shutil.copyfile(src, toml)
+
+    result = runner.invoke(get_app(), ["build", str(toml), "--flat"])
+
+    assert result.exit_code != 0

@@ -23,6 +23,13 @@ reviews:
     - "!schema/problem.schema.json"
 
   path_instructions:
+    - path: "**"
+      instructions: |
+        gantry is pre-1.0 and has no users yet. Breaking changes are fine and
+        are announced through the version number (`feat!` / BREAKING CHANGE),
+        so don't ask for deprecation paths, compatibility shims or migration
+        notes. Don't ask for guards against hand-edited, broken or older
+        generated output either (e.g. a lib/ that `gantry build` didn't write).
     - path: "src/**/*.py"
       instructions: |
         Follow CONTRIBUTING.md. In particular:

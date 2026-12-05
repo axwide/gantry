@@ -12,7 +12,6 @@ outputs = ["y_1"]
 [scenarios.sellar]
 design_variables = ["x_1", "z"]
 disciplines      = ["sellar_1", "sellar_2", "sellar_system"]
-scenario_type    = "MDO"
 
 [scenarios.sellar.objective]
 variable = "obj"
@@ -36,6 +35,8 @@ default_value = 1.0
 
 Discipline and scenario names become Python identifiers. Words are split at spaces, punctuation and case changes, so `beam_mass`, `beam mass` and `BeamMass` all generate a `BeamMass` class in a `beam_mass.py` module. Acronyms count as one word: `MDAThing` gives `MdaThing` and `mda_thing.py`.
 
+Variable names become fields of the generated pydantic grammars and IO classes, lowercased, with spaces and punctuation turned into underscores. So a variable name must start with a letter, can't be `self`, `super` or `from_dict` (the IO classes use those), and can't reuse a pydantic `BaseModel` attribute such as `copy`, `model_config` or anything starting with `model_dump` or `model_validate`. `gantry validate` reports any name that breaks these rules.
+
 ## Disciplines
 
 | Key | Required | Description |
@@ -50,7 +51,6 @@ Discipline and scenario names become Python identifiers. Words are split at spac
 | `design_variables` | yes | Variables the scenario optimizes over. |
 | `disciplines` | yes | Disciplines in the scenario. List other scenarios here to nest them (see below). |
 | `objective` | yes | Table with `variable` and optional `maximize` (default `false`). The objective must be a scalar output. |
-| `scenario_type` | no | `"MDO"` (optimization, default) or `"DOE"` (design of experiments). |
 | `formulation` | no | `MDF`, `IDF`, `BiLevel`, or `BiLevelBCD`. Defaults to `MDF`, or `BiLevelBCD` for a scenario with sub-scenarios. |
 | `constraints` | no | Array of tables with `variable`, `operator` (`"<"`, `">"`, or `"="`; default `"<"`), and `value` (default `0.0`). |
 | `observables` | no | Discipline outputs to record during the run for post-processing. |

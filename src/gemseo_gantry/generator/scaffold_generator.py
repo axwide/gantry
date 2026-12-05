@@ -12,11 +12,8 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 
 from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus, GeneratedArtifact
-from gemseo_gantry.generator.lib_generator import (
-    _format_code,
-    first_party_roots,
-    lib_import_root,
-)
+from gemseo_gantry.generator.import_paths import dotted_name, find_import_root
+from gemseo_gantry.generator.lib_generator import _format_code, first_party_roots
 from gemseo_gantry.model.data_model import FormulationType, ProblemDefinition
 from gemseo_gantry.naming import (
     constructor_name,
@@ -68,45 +65,35 @@ _FORMULATION_SETTINGS: dict[FormulationType, str] = {
 }
 
 
-ALL_ARTIFACTS: frozenset[str] = frozenset({"disciplines", "executor", "loader"})
-
-
 class ScaffoldPathConflictError(ValueError):
     """Raised when two scaffold files, or a scaffold file and lib, share a path."""
 
 
-def required_lib_modules(
-    problem: ProblemDefinition, artifacts: frozenset[str]
-) -> list[str]:
-    """List the lib modules that the requested seeds import.
+def required_lib_modules(problem: ProblemDefinition) -> list[str]:
+    """List the lib modules that the scaffold files import.
 
     Args:
         problem: The parsed problem definition.
-        artifacts: Which artifacts will be generated (see :data:`ALL_ARTIFACTS`).
 
     Returns:
         Module filenames relative to the lib directory, deduplicated, in order of
         first use. The loader imports nothing from lib, so it contributes none.
     """
     names: list[str] = []
-    if "disciplines" in artifacts:
-        for discipline in problem.disciplines:
-            names.append(discipline_base_filename(discipline.module))
-            names.append(discipline_io_filename(discipline.module))
-    if "executor" in artifacts:
-        for root in problem.root_scenarios:
-            names.extend(
-                scenario_filename(scenario.module)
-                for scenario in problem.construction_order(root)
-            )
+    for discipline in problem.disciplines:
+        names.append(discipline_base_filename(discipline.module))
+        names.append(discipline_io_filename(discipline.module))
+    for root in problem.root_scenarios:
+        names.extend(
+            scenario_filename(scenario.module)
+            for scenario in problem.construction_order(root)
+        )
     return list(dict.fromkeys(names))
 
 
-def _check_lib_built(
-    problem: ProblemDefinition, lib_dir: Path, artifacts: frozenset[str]
-) -> None:
+def _check_lib_built(problem: ProblemDefinition, lib_dir: Path) -> None:
     """Raise ``FileNotFoundError`` unless ``lib_dir`` has every required module."""
-    required = required_lib_modules(problem, artifacts)
+    required = required_lib_modules(problem)
     missing = sorted(name for name in required if not (lib_dir / name).is_file())
     if not missing:
         return
@@ -120,7 +107,6 @@ def _check_lib_built(
 
 def _check_paths_distinct(
     problem: ProblemDefinition,
-    artifacts: frozenset[str],
     disciplines_into: Path,
     executor_into: Path,
     lib_dir: Path,
@@ -138,22 +124,18 @@ def _check_paths_distinct(
             one of lib's own files, or a file would hide another module. Checked
             before anything is written.
     """
-    planned: list[tuple[Path, str]] = []
-    if "disciplines" in artifacts:
-        planned += [
-            (disciplines_into / discipline_filename(d.module), f"discipline {d.name!r}")
-            for d in problem.disciplines
-        ]
-    if "executor" in artifacts:
-        planned += [
-            (executor_into / executor_filename(s.module), f"executor of {s.name!r}")
-            for s in problem.root_scenarios
-        ]
-    if "loader" in artifacts:
-        planned += [
-            (executor_into / loader_filename(s.module), f"loader of {s.name!r}")
-            for s in problem.root_scenarios
-        ]
+    planned: list[tuple[Path, str]] = [
+        (disciplines_into / discipline_filename(d.module), f"discipline {d.name!r}")
+        for d in problem.disciplines
+    ]
+    planned += [
+        (executor_into / executor_filename(s.module), f"executor of {s.name!r}")
+        for s in problem.root_scenarios
+    ]
+    planned += [
+        (executor_into / loader_filename(s.module), f"loader of {s.name!r}")
+        for s in problem.root_scenarios
+    ]
     modules = lib_modules(
         [(d.name, d.module) for d in problem.disciplines],
         [(s.name, s.module) for s in problem.scenarios],
@@ -210,8 +192,6 @@ def generate_disciplines(
     problem: ProblemDefinition,
     target_dir: Path,
     lib_dir: Path,
-    import_root: Path,
-    runnable: bool = False,
 ) -> list[GeneratedArtifact]:
     """Write-once discipline scaffold into target_dir.
 
@@ -222,19 +202,20 @@ def generate_disciplines(
     Args:
         problem: The parsed problem definition.
         target_dir: Directory to write scaffold files into. Created if absent.
-        lib_dir: Path to the generated lib/ directory.
-        import_root: sys.path root for absolute imports (e.g. src/).
-        runnable: When True, _run returns placeholder outputs instead of raising
-            NotImplementedError. Default False.
+        lib_dir: Path to the generated lib/ directory. Imports of it are measured
+            from its import root (see :func:`find_import_root`).
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
         ``DISCIPLINE_SCAFFOLD`` and status ``WRITTEN`` or ``SKIPPED`` per file.
+
+    Raises:
+        ImportPathError: If lib can't be imported from its import root.
     """
+    lib_package = dotted_name(lib_dir, find_import_root(lib_dir))
     target_dir = Path(target_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    lib_package = lib_import_root(Path(lib_dir), Path(import_root))
     var_map = {var.name: var for var in problem.variables}
 
     env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"))
@@ -266,7 +247,6 @@ def generate_disciplines(
                 for name in sorted(discipline.outputs)
             ],
             lib_package=lib_package,
-            runnable=runnable,
         )
         content = _format_code(content, first_party_roots(lib_package))
         out.append(
@@ -283,41 +263,37 @@ def generate_scenario_executor(
     target_dir: Path,
     lib_dir: Path,
     disciplines_dir: Path,
-    import_root: Path,
 ) -> list[GeneratedArtifact]:
     """Write-once scenario executor into target_dir.
 
     For the problem's scenario(s), writes ``execute_<scenario_name>.py`` into
     ``target_dir``. Skips files that already exist. ``target_dir`` is
-    created (along with an ``__init__.py``) if absent.
+    created if absent. No ``__init__.py`` is written: whether it's a package is
+    the user's call.
 
     Args:
         problem: The parsed problem definition.
         target_dir: Directory to write executor file(s) into. Created if absent.
-        lib_dir: Path to the generated lib/ directory.
+        lib_dir: Path to the generated lib/ directory. Imports of it, and of
+            the disciplines, are measured from its import root (see
+            :func:`find_import_root`).
         disciplines_dir: Path to the discipline stubs directory.
-        import_root: sys.path root for absolute imports (e.g. src/).
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
-        ``EXECUTOR`` per scenario file (and ``PACKAGE_INIT`` when ``__init__.py`` is
-        newly created), each with status ``WRITTEN`` or ``SKIPPED``.
+        ``EXECUTOR`` and status ``WRITTEN`` or ``SKIPPED`` per scenario file.
+
+    Raises:
+        ImportPathError: If lib or the disciplines can't be imported from lib's
+            import root.
     """
+    import_root = find_import_root(lib_dir)
+    lib_package = dotted_name(lib_dir, import_root)
+    discipline_package = dotted_name(disciplines_dir, import_root)
     target_dir = Path(target_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
 
     out: list[GeneratedArtifact] = []
-
-    init_file = target_dir / "__init__.py"
-    if _write_new(init_file, ""):
-        out.append(
-            GeneratedArtifact(
-                init_file, ArtifactKind.PACKAGE_INIT, ArtifactStatus.WRITTEN
-            )
-        )
-
-    lib_package = lib_import_root(Path(lib_dir), Path(import_root))
-    discipline_package = lib_import_root(Path(disciplines_dir), Path(import_root))
 
     env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"))
     template = env.get_template("execute_scaffold.jinja")
@@ -371,7 +347,6 @@ def generate_scenario_executor(
 
         content = template.render(
             root_var=root.module,
-            root_is_doe=root.formulation_type == "DOE",
             root_has_sub_scenarios=bool(problem.sub_scenario_names_of(root)),
             scenarios=scenarios_ctx,
             disciplines=[
@@ -450,9 +425,6 @@ def generate_scaffold(
     disciplines_into: Path,
     lib_dir: Path,
     executor_into: Path | None = None,
-    import_root: Path | None = None,
-    artifacts: frozenset[str] = ALL_ARTIFACTS,
-    runnable: bool = False,
 ) -> list[GeneratedArtifact]:
     """Generate discipline stubs and scenario executor/loader files.
 
@@ -462,61 +434,43 @@ def generate_scaffold(
         lib_dir: Path to the generated lib/ directory (output of :func:`generate_lib`).
         executor_into: Directory for executor and loader files. Defaults to
             ``disciplines_into.parent`` when ``None``.
-        import_root: sys.path root for absolute import-path computation. Defaults to
-            ``Path.cwd()`` when ``None``.
-        artifacts: Which artifacts to generate. Defaults to all three:
-            ``frozenset({"disciplines", "executor", "loader"})``.
-        runnable: When True, discipline stubs return placeholder outputs instead of
-            raising ``NotImplementedError``. Default False.
 
     Returns:
         Flat list of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` in order:
-        disciplines, executor (including ``PACKAGE_INIT`` when newly created), loader.
+        disciplines, executor, loader.
 
     Raises:
-        FileNotFoundError: If ``lib_dir`` lacks a module the requested seeds
+        FileNotFoundError: If ``lib_dir`` lacks a module the scaffold files
             import. Checked before anything is written.
         ScaffoldPathConflictError: If two files would share a path, a file would
             land on one of lib's, or a file would hide another module. Checked
             before anything is written.
+        ImportPathError: If lib or the disciplines can't be imported from lib's
+            import root. Checked before anything is written.
     """
     lib_dir = Path(lib_dir)
-    _check_lib_built(problem, lib_dir, artifacts)
+    _check_lib_built(problem, lib_dir)
     resolved_executor_into = (
         executor_into if executor_into is not None else disciplines_into.parent
     )
-    resolved_import_root = import_root if import_root is not None else Path.cwd()
+    import_root = find_import_root(lib_dir)
+    dotted_name(lib_dir, import_root)
+    dotted_name(disciplines_into, import_root)
     _check_paths_distinct(
         problem,
-        artifacts,
         Path(disciplines_into),
         Path(resolved_executor_into),
         lib_dir,
-        Path(resolved_import_root),
+        import_root,
     )
 
-    out: list[GeneratedArtifact] = []
-
-    if "disciplines" in artifacts:
-        out += generate_disciplines(
-            problem,
-            disciplines_into,
-            lib_dir,
-            resolved_import_root,
-            runnable=runnable,
-        )
-    if "executor" in artifacts:
-        out += generate_scenario_executor(
+    return [
+        *generate_disciplines(problem, disciplines_into, lib_dir),
+        *generate_scenario_executor(
             problem,
             resolved_executor_into,
             lib_dir,
             disciplines_into,
-            resolved_import_root,
-        )
-    if "loader" in artifacts:
-        out += generate_scenario_loader(
-            problem,
-            resolved_executor_into,
-        )
-
-    return out
+        ),
+        *generate_scenario_loader(problem, resolved_executor_into),
+    ]

@@ -149,7 +149,6 @@ class _ScenarioBuilder:
                 design_space,
                 name=key,
                 formulation_name=resolve_formulation(self._parsed, scenario).value,
-                scenario_type=scenario.scenario_type,
                 maximize_objective=scenario.objective.maximize,
             )
         except (ValueError, TypeError, KeyError) as exc:

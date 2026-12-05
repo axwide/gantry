@@ -13,7 +13,6 @@ outputs = ["w"]
 [scenarios.scenarioa]
 design_variables = ["x"]
 disciplines = ["d_1", "d_2"]
-scenario_type = "MDO"
 
 [scenarios.scenarioa.objective]
 variable = "z"
@@ -21,7 +20,6 @@ variable = "z"
 [scenarios.scenariob]
 design_variables = ["x"]
 disciplines = ["d_2", "d_3"]
-scenario_type = "MDO"
 
 [scenarios.scenariob.objective]
 variable = "w"

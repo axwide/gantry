@@ -6,7 +6,6 @@ the scenario modules.
 """
 
 import json
-import keyword
 import shutil
 import subprocess
 from collections.abc import Iterable
@@ -24,57 +23,6 @@ from gemseo_gantry.naming import (
     discipline_io_filename,
     scenario_filename,
 )
-
-
-def lib_import_root(lib_dest: Path, import_root: Path) -> str:
-    """Dotted module path of `lib_dest`, measured from `import_root`.
-
-    `import_root` is the directory on `sys.path` from which the user's project is
-    importable - e.g. the `src/` directory in a src-layout project, or the project
-    root if that is what is on the path. It is NOT necessarily the repo/project root;
-    it is specifically the path entry that makes the user's packages importable.
-
-    The returned dotted name is what scaffold files use to import lib by an absolute,
-    relocation-proof path. lib's own internal imports stay relative and never use it.
-
-    Example:
-        import_root = <repo>/src
-        lib_dest    = <repo>/src/myproject/generated/lib
-        returns     "myproject.generated.lib"
-
-    Raises:
-        ValueError: if `import_root` is not an existing directory, if `lib_dest` is not
-            located under `import_root`, or if any path segment between them is not a
-            valid Python identifier (and thus not importable).
-    """
-    import_root = import_root.resolve()
-    lib_dest = lib_dest.resolve()
-
-    if not import_root.is_dir():
-        raise ValueError(
-            f"import_root does not exist or is not a directory: {import_root}"
-        )
-
-    try:
-        relative = lib_dest.relative_to(import_root)
-    except ValueError:
-        raise ValueError(
-            f"lib_dest ({lib_dest}) is not located under import_root ({import_root}). lib must live somewhere inside the importable source root."
-        ) from None
-
-    parts = relative.parts
-    bad = [p for p in parts if not p.isidentifier() or keyword.iskeyword(p)]
-    if bad:
-        from slugify import slugify
-
-        suggestions = [slugify(p, separator="_") for p in bad]
-        raise ValueError(
-            f"Path segment(s) {bad!r} between import_root and lib_dest are not valid Python identifiers "
-            f"and cannot form an importable dotted name. "
-            f"Rename using only letters, digits, and underscores (e.g. {suggestions!r})."
-        )
-
-    return ".".join(parts)
 
 
 def first_party_roots(package: str, modules: Iterable[str] = ()) -> set[str]:
@@ -409,7 +357,6 @@ def generate_scenario(
         context = {
             "scenario_name": scenario.name,
             "constructor": constructor_name(scenario.module),
-            "scenario_type": scenario.formulation_type,
             "maximize_objective": scenario.objective.maximize,
             "design_variables": sorted(scenario.design_variables),
             "objective": scenario.objective.variable,
@@ -439,22 +386,15 @@ def generate_lib(
     problem: ProblemDefinition,
     output_dir: Path,
     lib_name: str = "lib",
-    is_import_root: bool = False,
 ) -> list[GeneratedArtifact]:
     """Regenerates the lib package from the problem definition. Destructive and idempotent.
 
-    Creates output_dir/ and (when not the import root) output_dir/__init__.py, then
-    wipes and rebuilds output_dir/<lib_name>/. Never touches scaffold/ or any other directory.
+    Wipes and rebuilds output_dir/<lib_name>/. Never touches anything else in
+    output_dir, and never writes an ``__init__.py`` outside lib: whether
+    output_dir is a package is the user's call. Scaffold reads that choice back
+    to work out how to import lib.
 
-    Generated layout (nested, default)::
-
-        output_dir/
-            __init__.py
-            <lib_name>/
-                __init__.py
-                ...
-
-    Generated layout (flat, ``is_import_root=True``)::
+    Generated layout::
 
         output_dir/
             <lib_name>/
@@ -463,24 +403,15 @@ def generate_lib(
 
     Args:
         problem: The parsed problem definition.
-        output_dir: The root directory for generated lib files.
+        output_dir: The directory to put the lib package in. Created if absent.
         lib_name: Name of the generated lib package directory. Defaults to ``"lib"``.
-        is_import_root: When True, skip writing ``output_dir/__init__.py``. Use this
-            when ``output_dir`` is directly on ``sys.path`` (flat layout); writing an
-            ``__init__.py`` there would make the import root look like a package and
-            break type-checker path resolution.
 
     Returns:
         List of generated artifacts under ``output_dir/lib_name/``, all with
-        ``status=WRITTEN``. The outer ``output_dir/__init__.py`` is written as a
-        packaging side effect but intentionally not included in the returned list.
+        ``status=WRITTEN``.
     """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    outer_init = output_dir / "__init__.py"
-    if not is_import_root and not outer_init.exists():
-        # packaging side effect; intentionally not reported as an artifact
-        outer_init.write_text("", encoding="utf-8")
 
     lib_dir = output_dir / lib_name
     if lib_dir.exists():

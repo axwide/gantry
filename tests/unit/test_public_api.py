@@ -1,5 +1,4 @@
 EXPECTED_ALL = {
-    "ALL_ARTIFACTS",
     "ProblemDefinition",
     "validate_toml",
     "generate_lib",
