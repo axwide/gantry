@@ -437,7 +437,10 @@ def generate_postprocess_script(
             )
             continue
 
-        content = template.render(results_filename=results_filename(scenario.module))
+        content = template.render(
+            scenario_module=scenario.module,
+            results_filename=results_filename(scenario.module),
+        )
         content = _format_code(content)
         out.append(
             GeneratedArtifact(

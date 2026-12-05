@@ -305,9 +305,14 @@
   '''
   from pathlib import Path
   
+  from gemseo import execute_post
   from gemseo.optimization import OptimizationProblem
+  from gemseo.post import OptHistoryView_Settings
   
-  problem = OptimizationProblem.from_hdf(Path(__file__).parent / "vleo.h5")
+  HERE = Path(__file__).parent
+  OUTPUT_DIR = HERE / "output" / "vleo"
+  
+  problem = OptimizationProblem.from_hdf(HERE / "vleo.h5")
   dataset = problem.to_dataset()
   
   meta = dataset.misc["optimization_metadata"]
@@ -318,6 +323,12 @@
   print("Solution:           ", problem.solution)
   print()
   print(dataset)
+  
+  # TODO(gantry): placeholder post-processing
+  OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+  post = execute_post(
+      problem, settings_model=OptHistoryView_Settings(directory_path=OUTPUT_DIR)
+  )
   
   '''
 # ---
