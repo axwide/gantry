@@ -27,10 +27,9 @@ def test_scaffold_e2e_workflow(tmp_path):
     Verifies that the template TOML produced by `init` can be built, scaffolded,
     executed as an optimization once the stubs' ``raise NotImplementedError`` is
     deleted, and the resulting HDF5 file loaded, with no other edit to generated
-    code. Also verifies that the
-    template's observable (the coupling variable ``z``, which is neither an
-    objective, constraint, nor design variable) is recorded during the run and
-    surfaces in the loaded post-processing dataset.
+    code. Also verifies that the template's observable (the coupling variable
+    ``z``, which is neither an objective, constraint, nor design variable) is
+    recorded during the run and surfaces in the loaded post-processing dataset.
     """
     app = _get_app()
     toml_path = tmp_path / "problem.toml"

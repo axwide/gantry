@@ -2,6 +2,8 @@
 
 Every command that reads a problem definition takes an optional path to the TOML file; without one, it auto-detects a problem TOML in the current directory. Run `gantry <command> --help` for the full, current option list.
 
+`gantry --version` prints `gantry <version>` and exits. It has no `--json` form.
+
 ## Common options
 
 | Option | Description |
@@ -29,7 +31,7 @@ A failed command exits with status 1, and its envelope has `"success": false` an
 | `lib_not_found` | `scaffold` can't find the built `lib/` package. |
 | `scaffold_path_conflict` | `scaffold` output paths clash. |
 | `import_path` | `scaffold` can't import `lib` or the disciplines from the import root (an error), or an executor outside it can't import them however it's run (a warning). |
-| `n2_too_few_disciplines` | `usage` | `diagram n2` on a problem with fewer than two disciplines. |
+| `n2_too_few_disciplines` | `diagram n2` on a problem with fewer than two disciplines. |
 | `xdsm_no_scenarios` | `diagram xdsm` on a problem with no scenarios. |
 | `internal` | Anything unexpected. Please report it. |
 
@@ -95,9 +97,9 @@ When it's done, `scaffold` prints the `uv run` command for each executor and loa
 
 | Layout | Command |
 |---|---|
-| Executor in a plain folder (no `__init__.py`), e.g. `mdo/` | `uv run mdo/execute_<scenario>.py`, by its path, so from any folder once you adjust the path |
-| Executor in a package of a project uv installs (a `[build-system]` or `tool.uv.package = true` in `pyproject.toml`), e.g. `src/pkg/` | `uv run -m pkg.execute_<scenario>`, from anywhere |
-| Executor in a package of a project uv doesn't install | `uv run -m mdo.execute_<scenario>`, from the import root (`scaffold` adds a `cd` in a subshell when you ran it elsewhere) |
+| Executor directly in the import root, e.g. `mdo/` holding `lib/` and no `__init__.py` | `uv run mdo/execute_<scenario>.py`, by its path, so from any folder once you adjust the path |
+| Executor deeper under the import root, in a project uv installs (a `[build-system]` or `tool.uv.package = true` in `pyproject.toml`), e.g. `src/pkg/` | `uv run -m pkg.execute_<scenario>`, from anywhere |
+| Executor deeper under the import root, in a project uv doesn't install, e.g. `mdo/` holding an `__init__.py` | `uv run -m mdo.execute_<scenario>`, from the import root (`scaffold` adds a `cd` in a subshell when you ran it elsewhere) |
 
 ### `schema`
 

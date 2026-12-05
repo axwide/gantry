@@ -49,8 +49,14 @@ def test_quiet_still_reports_failure(tmp_path, monkeypatch, args):
     assert "No problem definition .toml found" in result.output
 
 
-@pytest.mark.parametrize("args", [["init", "notes.txt"], ["schema"]])
-def test_quiet_still_reports_failure_without_toml(tmp_path, monkeypatch, args):
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["init", "notes.txt"], "does not have a .toml extension"),
+        (["schema"], "already exists"),
+    ],
+)
+def test_quiet_still_reports_failure_without_toml(tmp_path, monkeypatch, args, message):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "schema").mkdir()
     (tmp_path / "schema" / "problem.schema.json").write_text("{}")
@@ -58,7 +64,7 @@ def test_quiet_still_reports_failure_without_toml(tmp_path, monkeypatch, args):
     result = runner.invoke(app, [*args, "--quiet"])
 
     assert result.exit_code == 1
-    assert result.output.strip()
+    assert message in " ".join(result.output.split())
 
 
 def test_validate_quiet_reports_invalid_toml(tmp_path):
@@ -91,3 +97,14 @@ def test_failure_echoes_resolved_toml(tmp_path, monkeypatch):
     data = json.loads(result.output)
     assert data["invocation"]["params"]["toml"] == "problem.toml"
     assert [e["code"] for e in data["errors"]] == ["toml_syntax"]
+
+
+def test_unexpected_error_still_gets_an_envelope(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "afile").write_text("")
+
+    result = runner.invoke(app, ["init", "afile/problem.toml", "--json"])
+
+    assert result.exit_code == 1
+    data = json.loads(result.stdout)
+    assert [e["code"] for e in data["errors"]] == ["internal"]
