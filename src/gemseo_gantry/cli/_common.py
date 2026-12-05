@@ -68,13 +68,16 @@ def resolve_toml(path: Path | None) -> Path:
             raise ResolveError(f"Expected a .toml file, got: {path.name}")
         return path
     candidates = sorted(
-        p for p in Path.cwd().glob("*.toml") if p.name not in _NOT_PROBLEM_TOMLS
+        p
+        for p in Path.cwd().glob("*.toml")
+        if p.name not in _NOT_PROBLEM_TOMLS and p.is_file()
     )
     if len(candidates) == 1:
         return candidates[0]
     if not candidates:
         raise ResolveError(
-            "No .toml file found in the current directory. Specify one explicitly."
+            "No problem definition .toml found in the current directory "
+            "(pyproject.toml doesn't count). Specify one explicitly."
         )
     names = ", ".join(c.name for c in candidates)
     raise ResolveError(f"Multiple .toml files found: {names}. Specify one explicitly.")

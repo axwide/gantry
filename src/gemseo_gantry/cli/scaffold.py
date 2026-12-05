@@ -100,26 +100,27 @@ def _next_steps(
         ImportPathError,
         find_import_root,
         run_command,
+        script_command,
     )
 
     cwd = Path.cwd()
+    import_root = find_import_root(lib_dir)
     steps: list[NextStep] = []
     warnings: list[Diagnostic] = []
-    executors = [a.path for a in output if a.kind is ArtifactKind.EXECUTOR]
-    if executors:
-        import_root = find_import_root(lib_dir)
-        for path in executors:
-            try:
-                command = run_command(path, import_root, cwd)
-            except ImportPathError as exc:
-                warnings.append(Diagnostic("usage", str(exc)))
-                continue
-            steps.append(NextStep(description=f"Run {path.name}", command=command))
+    for artifact in output:
+        if artifact.kind is not ArtifactKind.EXECUTOR:
+            continue
+        try:
+            command = run_command(artifact.path, import_root, cwd)
+        except ImportPathError as exc:
+            warnings.append(Diagnostic("usage", str(exc)))
+            continue
+        steps.append(NextStep(description=f"Run {artifact.path.name}", command=command))
     # Loaders import nothing of the user's, so they always run by path.
     steps += [
         NextStep(
             description=f"Load results with {a.path.name}",
-            command=f"uv run {rel_to_cwd(a.path)}",
+            command=script_command(a.path, import_root, cwd),
         )
         for a in output
         if a.kind is ArtifactKind.POSTPROCESSOR

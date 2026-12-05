@@ -9,6 +9,7 @@ from gemseo_gantry.generator.import_paths import (
     find_import_root,
     is_packaged_project,
     run_command,
+    script_command,
 )
 
 
@@ -53,8 +54,9 @@ def test_dotted_name_of_nested_package(tmp_path):
     assert dotted_name(tmp_path / "pkg" / "lib", tmp_path) == "pkg.lib"
 
 
-def test_dotted_name_of_file_drops_suffix(tmp_path):
-    assert dotted_name(tmp_path / "pkg" / "execute_x.py", tmp_path) == "pkg.execute_x"
+def test_dotted_name_keeps_a_py_suffix_on_a_folder(tmp_path):
+    with pytest.raises(ImportPathError, match="valid Python identifiers"):
+        dotted_name(tmp_path / "disciplines.py", tmp_path)
 
 
 def test_dotted_name_of_root_is_empty(tmp_path):
@@ -120,7 +122,7 @@ def test_script_in_package_cds_to_root_when_run_elsewhere(tmp_path):
     script = tmp_path / "mdo" / "execute_x.py"
 
     assert run_command(script, tmp_path, tmp_path / "mdo") == (
-        "cd .. && uv run -m mdo.execute_x"
+        "(cd .. && uv run -m mdo.execute_x)"
     )
 
 
@@ -150,3 +152,47 @@ def test_script_outside_root_fails_when_not_packaged(tmp_path):
 
     with pytest.raises(ImportPathError, match="won't resolve"):
         run_command(script, tmp_path / "mdo", tmp_path)
+
+
+def test_run_command_quotes_paths(tmp_path):
+    root = tmp_path / "my study"
+
+    assert run_command(root / "execute_x.py", root, tmp_path) == (
+        "uv run 'my study/execute_x.py'"
+    )
+
+
+def test_run_command_names_the_project_when_run_outside_it(tmp_path):
+    project = tmp_path / "proj"
+    (project / "src" / "pkg").mkdir(parents=True)
+    (project / "pyproject.toml").write_text("[build-system]\n", encoding="utf-8")
+    script = project / "src" / "pkg" / "execute_x.py"
+
+    assert run_command(script, project / "src", tmp_path) == (
+        "uv run --project proj -m pkg.execute_x"
+    )
+
+
+def test_script_outside_root_fails_when_only_its_own_project_is_packaged(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[build-system]\n", encoding="utf-8")
+    inner = tmp_path / "inner"
+    inner.mkdir()
+    (inner / "pyproject.toml").write_text('[project]\nname = "x"\n', encoding="utf-8")
+    script = tmp_path / "scripts" / "execute_x.py"
+    script.parent.mkdir()
+
+    with pytest.raises(ImportPathError, match="won't resolve"):
+        run_command(script, inner, tmp_path)
+
+
+def test_script_command_runs_by_path_in_the_roots_project(tmp_path):
+    project = tmp_path / "proj"
+    project.mkdir()
+    (project / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+
+    assert script_command(project / "load_x.py", project, tmp_path) == (
+        "uv run --project proj proj/load_x.py"
+    )
+    assert script_command(project / "load_x.py", project, project) == (
+        "uv run load_x.py"
+    )

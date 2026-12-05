@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import keyword
 import os
+import shlex
 import tomllib
 from pathlib import Path
 
@@ -42,7 +43,7 @@ def dotted_name(path: Path, import_root: Path) -> str:
     """Return the dotted module name of ``path``, measured from ``import_root``.
 
     Args:
-        path: A directory or ``.py`` file under ``import_root``.
+        path: A directory under ``import_root``.
         import_root: The import root, as returned by :func:`find_import_root`.
 
     Returns:
@@ -65,8 +66,6 @@ def dotted_name(path: Path, import_root: Path) -> str:
             "without an __init__.py. Put the scaffold somewhere under it, or add "
             "__init__.py files to make a higher folder part of the package."
         ) from None
-    if resolved.suffix == ".py":
-        relative = relative.with_suffix("")
     parts = relative.parts
     bad = [p for p in parts if not p.isidentifier() or keyword.iskeyword(p)]
     if bad:
@@ -80,6 +79,15 @@ def dotted_name(path: Path, import_root: Path) -> str:
             f"them using only letters, digits and underscores (e.g. {suggestions!r})."
         )
     return ".".join(parts)
+
+
+def _project_dir(start: Path) -> Path | None:
+    """Return the folder of the nearest ``pyproject.toml`` at or above ``start``."""
+    start = Path(start).resolve()
+    for directory in (start, *start.parents):
+        if (directory / "pyproject.toml").is_file():
+            return directory
+    return None
 
 
 def is_packaged_project(start: Path) -> bool:
@@ -97,18 +105,17 @@ def is_packaged_project(start: Path) -> bool:
         Whether uv installs the project. ``False`` when there's no
         ``pyproject.toml`` or it can't be parsed.
     """
-    for directory in (Path(start).resolve(), *Path(start).resolve().parents):
-        pyproject = directory / "pyproject.toml"
-        if pyproject.is_file():
-            try:
-                data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-            except (OSError, tomllib.TOMLDecodeError):
-                return False
-            package = data.get("tool", {}).get("uv", {}).get("package")
-            if isinstance(package, bool):
-                return package
-            return "build-system" in data
-    return False
+    project = _project_dir(start)
+    if project is None:
+        return False
+    try:
+        data = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    package = data.get("tool", {}).get("uv", {}).get("package")
+    if isinstance(package, bool):
+        return package
+    return "build-system" in data
 
 
 def run_command(script: Path, import_root: Path, cwd: Path) -> str:
@@ -117,7 +124,9 @@ def run_command(script: Path, import_root: Path, cwd: Path) -> str:
     A script directly in the import root runs by its path, since Python puts the
     script's folder on ``sys.path``. One deeper in the package runs as a module,
     from the import root, unless uv installs the project, in which case it
-    imports from anywhere.
+    imports from anywhere. The command always runs in the environment of the
+    project that holds the import root: when ``cwd`` is outside that project,
+    it names it with ``--project``.
 
     Args:
         script: The generated ``.py`` file.
@@ -125,31 +134,71 @@ def run_command(script: Path, import_root: Path, cwd: Path) -> str:
         cwd: The directory the command will be typed in.
 
     Returns:
-        A shell command, with paths relative to ``cwd`` where possible.
+        A shell command, with paths relative to ``cwd`` where possible and
+        quoted for the shell.
 
     Raises:
-        ImportPathError: If the script is outside the import root and the
-            project isn't installed, so its imports of lib can't resolve.
+        ImportPathError: If the script is outside the import root and uv doesn't
+            install the import root's project, so its imports of lib can't
+            resolve.
     """
     script = Path(script).resolve()
     root = Path(import_root).resolve()
     cwd = Path(cwd).resolve()
+    uv_run = f"uv run{_project_option(root, cwd)}"
     if not script.is_relative_to(root):
-        if not is_packaged_project(script.parent):
+        project = _project_dir(root)
+        if (
+            project is None
+            or not is_packaged_project(root)
+            or not script.is_relative_to(project)
+        ):
             raise ImportPathError(
                 f"{_relative(script, cwd)} is outside the import root "
-                f"{_relative(root, cwd)} and uv doesn't install this project, so "
-                "its imports of lib won't resolve. Move it under the import root, "
-                "or make the project a package (add a [build-system] to "
-                "pyproject.toml)."
+                f"{_relative(root, cwd)} and uv doesn't install the project that "
+                "holds it, so its imports of lib won't resolve. Move it under the "
+                "import root, or make that project a package (add a "
+                "[build-system] to its pyproject.toml)."
             )
-        return f"uv run {_relative(script, cwd)}"
+        return f"{uv_run} {_quoted(script, cwd)}"
     if script.parent == root:
-        return f"uv run {_relative(script, cwd)}"
-    module = dotted_name(script, root)
+        return f"{uv_run} {_quoted(script, cwd)}"
+    module = f"{dotted_name(script.parent, root)}.{script.stem}"
     if root == cwd or is_packaged_project(root):
-        return f"uv run -m {module}"
-    return f"cd {Path(os.path.relpath(root, cwd)).as_posix()} && uv run -m {module}"
+        return f"{uv_run} -m {module}"
+    root_from_cwd = shlex.quote(Path(os.path.relpath(root, cwd)).as_posix())
+    # A subshell, so the user's shell stays where the other commands expect it.
+    return f"(cd {root_from_cwd} && uv run -m {module})"
+
+
+def script_command(script: Path, import_root: Path, cwd: Path) -> str:
+    """Return the ``uv run`` command for a script that imports none of lib.
+
+    Args:
+        script: The generated ``.py`` file, such as a loader.
+        import_root: The import root of the generated code, whose project
+            provides the environment.
+        cwd: The directory the command will be typed in.
+
+    Returns:
+        A shell command that runs the script by its path.
+    """
+    cwd = Path(cwd).resolve()
+    option = _project_option(Path(import_root).resolve(), cwd)
+    return f"uv run{option} {_quoted(Path(script).resolve(), cwd)}"
+
+
+def _project_option(root: Path, cwd: Path) -> str:
+    """Return `` --project <dir>`` when ``cwd`` is outside ``root``'s project."""
+    project = _project_dir(root)
+    if project is None or cwd.is_relative_to(project):
+        return ""
+    return f" --project {_quoted(project, cwd)}"
+
+
+def _quoted(path: Path, cwd: Path) -> str:
+    """Return ``path`` relative to ``cwd`` where possible, quoted for the shell."""
+    return shlex.quote(_relative(path, cwd))
 
 
 def _relative(path: Path, cwd: Path) -> str:

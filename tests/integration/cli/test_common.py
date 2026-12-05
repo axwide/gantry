@@ -159,7 +159,7 @@ def test_resolve_toml_auto_detects_single_toml(tmp_wd: Path) -> None:
 def test_resolve_toml_no_toml_raises(tmp_wd: Path) -> None:
     from gemseo_gantry.cli._common import ResolveError, resolve_toml
 
-    with pytest.raises(ResolveError, match="No .toml file found"):
+    with pytest.raises(ResolveError, match="No problem definition .toml found"):
         resolve_toml(None)
 
 
@@ -185,8 +185,17 @@ def test_resolve_toml_never_picks_pyproject(tmp_wd: Path) -> None:
     (tmp_wd / "pyproject.toml").touch()
     from gemseo_gantry.cli._common import ResolveError, resolve_toml
 
-    with pytest.raises(ResolveError, match="No .toml file found"):
+    with pytest.raises(ResolveError, match="No problem definition .toml found"):
         resolve_toml(None)
+
+
+def test_resolve_toml_ignores_directories(tmp_wd: Path) -> None:
+    (tmp_wd / "cache.toml").mkdir()
+    toml = tmp_wd / "problem.toml"
+    toml.touch()
+    from gemseo_gantry.cli._common import resolve_toml
+
+    assert resolve_toml(None) == toml
 
 
 # -- make_spinner --------------------------------------------------------------
