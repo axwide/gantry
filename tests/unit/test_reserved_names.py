@@ -14,7 +14,13 @@ def test_template_names_come_from_the_io_classes():
 
 def test_template_names_leave_out_names_a_field_can_take():
     # Parameters of other methods and names read inside nested scopes are safe.
-    assert not {"cls", "d", "np", "cast"} & template_reserved_names()
+    assert not {"cls", "d", "cast"} & template_reserved_names()
+
+
+def test_names_integer_annotations_read_are_reserved():
+    # An ``np`` input with a default shadows numpy for a later integer field's
+    # ``NDArrayPydantic[np.int64]`` annotation.
+    assert "np" in template_reserved_names()
 
 
 def test_class_body_reads_count_only_when_the_field_has_a_value():

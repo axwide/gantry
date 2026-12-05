@@ -143,6 +143,12 @@ def run_validate(path: Path) -> ValidateResult:
             file=file,
             errors=[Diagnostic(DiagnosticCode.TOML_STRUCTURE, str(exc))],
         )
+    except NotImplementedError as exc:
+        return ValidateResult(
+            valid=False,
+            file=file,
+            errors=[Diagnostic(DiagnosticCode.UNSUPPORTED, str(exc))],
+        )
 
 
 class _NoOpSpinner:
