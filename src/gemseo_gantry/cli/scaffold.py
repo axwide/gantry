@@ -40,8 +40,8 @@ _ARTIFACT_ALIASES: dict[str, str] = {
     "disciplines": "disciplines",
     "e": "executor",
     "executor": "executor",
-    "l": "loader",
-    "loader": "loader",
+    "p": "postprocess",
+    "postprocess": "postprocess",
 }
 
 
@@ -53,7 +53,7 @@ def _resolve_only(values: list[str]) -> frozenset[str]:
             if part not in _ARTIFACT_ALIASES:
                 raise ValueError(
                     f"Unknown artifact '{part}'. "
-                    "Valid values: d/disciplines, e/executor, l/loader."
+                    "Valid values: d/disciplines, e/executor, p/postprocess."
                 )
             resolved.add(_ARTIFACT_ALIASES[part])
     return frozenset(resolved)
@@ -96,14 +96,6 @@ def scaffold(
             show_default="<toml-dir>/disciplines",
         ),
     ] = None,
-    executor_into: Annotated[
-        Path | None,
-        typer.Option(
-            "--executor-into",
-            help="Directory for scenario executor file",
-            show_default="<toml-dir>",
-        ),
-    ] = None,
     lib_dir: Annotated[
         Path | None,
         typer.Option(
@@ -126,7 +118,7 @@ def scaffold(
             "--only",
             help=(
                 "Generate only the specified artifacts. "
-                "Accepts d/disciplines, e/executor, l/loader. "
+                "Accepts d/disciplines, e/executor, p/postprocess. "
                 "Repeat or comma-separate: --only d,e or --only d --only e."
             ),
             show_default="all",
@@ -151,7 +143,10 @@ def scaffold(
         ),
     ] = False,
 ) -> None:
-    """Generate discipline stubs and scenario executor from a problem definition TOML."""
+    """Generate discipline stubs, executors and post-processing scripts from a TOML.
+
+    The executor and post-processing scripts go next to the TOML.
+    """
     if json_mode and quiet:
         raise typer.BadParameter("--json and --quiet are mutually exclusive")
 
@@ -230,7 +225,6 @@ def scaffold(
 
     toml_dir = toml_path.parent
     resolved_disciplines_into = disciplines_into or (toml_dir / "disciplines")
-    resolved_executor_into = executor_into or toml_dir
     # CWD-relative (same location) so error messages show the path as other output does.
     resolved_lib_dir = Path(rel_to_cwd(lib_dir or (toml_dir / "lib")))
     resolved_import_root = import_root or Path.cwd()
@@ -257,7 +251,7 @@ def scaffold(
                 val_result.problem,
                 disciplines_into=resolved_disciplines_into,
                 lib_dir=resolved_lib_dir,
-                executor_into=resolved_executor_into,
+                scripts_dir=toml_dir,
                 import_root=resolved_import_root,
                 artifacts=artifacts,
                 runnable=runnable,

@@ -24,7 +24,7 @@ def test_scaffold_json_success(tmp_wd):
     assert "discipline_scaffold" in kinds
     assert "executor" in kinds
     assert "postprocessor" in kinds
-    # executor and loader for the same scenario are distinct paths, not duplicates
+    # executor and post-processing script for the same scenario are distinct paths, not duplicates
     paths = [a["path"] for a in data["artifacts"]]
     assert len(paths) == len(set(paths))
     assert all(a["status"] in ("written", "skipped") for a in data["artifacts"])

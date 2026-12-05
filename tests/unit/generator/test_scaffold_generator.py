@@ -255,35 +255,35 @@ def test_generate_scenario_executor_root_level_disciplines(
             assert f"from .{disc.module}" not in content
 
 
-# -- generate_scenario_loader --------------------------------------------------
+# -- generate_postprocess_script -----------------------------------------------
 
 
 @pytest.fixture(scope="module")
-def loader_setup(problem_def, tmp_path_factory):
-    """Generate scenario loader once for snapshot tests."""
-    from gemseo_gantry.generator.scaffold_generator import generate_scenario_loader
+def postprocess_setup(problem_def, tmp_path_factory):
+    """Generate the post-processing scripts once for snapshot tests."""
+    from gemseo_gantry.generator.scaffold_generator import generate_postprocess_script
 
-    out = tmp_path_factory.mktemp("loader_out")
-    generate_scenario_loader(problem_def, out)
+    out = tmp_path_factory.mktemp("postprocess_out")
+    generate_postprocess_script(problem_def, out)
     return out
 
 
-def test_generate_scenario_loader_snapshot(problem_def, loader_setup, snapshot):
-    """Rendered loader content matches snapshot."""
+def test_generate_postprocess_script_snapshot(problem_def, postprocess_setup, snapshot):
+    """Rendered post-processing script matches snapshot."""
     for scenario in problem_def.scenarios:
-        content = (loader_setup / f"load_{scenario.module}.py").read_text(
+        content = (postprocess_setup / f"postprocess_{scenario.module}.py").read_text(
             encoding="utf-8"
         )
         assert content == snapshot
 
 
-def test_generate_scenario_loader_write_once(problem_def, tmp_path):
+def test_generate_postprocess_script_write_once(problem_def, tmp_path):
     """Second call with same target_dir skips the file; content is unchanged."""
-    from gemseo_gantry.generator.scaffold_generator import generate_scenario_loader
+    from gemseo_gantry.generator.scaffold_generator import generate_postprocess_script
 
-    arts1 = generate_scenario_loader(problem_def, tmp_path)
+    arts1 = generate_postprocess_script(problem_def, tmp_path)
     written1 = {
-        a.path.stem.removeprefix("load_")
+        a.path.stem.removeprefix("postprocess_")
         for a in arts1
         if a.status is ArtifactStatus.WRITTEN
     }
@@ -292,13 +292,13 @@ def test_generate_scenario_loader_write_once(problem_def, tmp_path):
     assert skipped1 == []
 
     first_contents = {
-        s.name: (tmp_path / f"load_{s.module}.py").read_bytes()
+        s.name: (tmp_path / f"postprocess_{s.module}.py").read_bytes()
         for s in problem_def.scenarios
     }
 
-    arts2 = generate_scenario_loader(problem_def, tmp_path)
+    arts2 = generate_postprocess_script(problem_def, tmp_path)
     skipped2 = {
-        a.path.stem.removeprefix("load_")
+        a.path.stem.removeprefix("postprocess_")
         for a in arts2
         if a.status is ArtifactStatus.SKIPPED
     }
@@ -306,7 +306,9 @@ def test_generate_scenario_loader_write_once(problem_def, tmp_path):
     assert skipped2 == {s.module for s in problem_def.scenarios}
     assert written2 == []
     for s in problem_def.scenarios:
-        assert (tmp_path / f"load_{s.module}.py").read_bytes() == first_contents[s.name]
+        assert (tmp_path / f"postprocess_{s.module}.py").read_bytes() == first_contents[
+            s.name
+        ]
 
 
 def test_generate_lib_flat_layout_skips_outer_init(problem_def, tmp_path):
@@ -346,20 +348,20 @@ def test_generate_lib_does_not_overwrite_existing_outer_init(problem_def, tmp_pa
     )
 
 
-def test_generate_scenario_loader_never_overwrites(problem_def, tmp_path):
-    """An edited loader is left alone and reported as SKIPPED."""
-    from gemseo_gantry.generator.scaffold_generator import generate_scenario_loader
+def test_generate_postprocess_script_never_overwrites(problem_def, tmp_path):
+    """An edited post-processing script is left alone and reported as SKIPPED."""
+    from gemseo_gantry.generator.scaffold_generator import generate_postprocess_script
 
-    generate_scenario_loader(problem_def, tmp_path)
+    generate_postprocess_script(problem_def, tmp_path)
 
     first_scenario = problem_def.scenarios[0]
-    loader_file = tmp_path / f"load_{first_scenario.module}.py"
-    loader_file.write_text("# edited", encoding="utf-8")
+    postprocess_file = tmp_path / f"postprocess_{first_scenario.module}.py"
+    postprocess_file.write_text("# edited", encoding="utf-8")
 
-    arts = generate_scenario_loader(problem_def, tmp_path)
+    arts = generate_postprocess_script(problem_def, tmp_path)
     statuses = {a.path: a.status for a in arts}
-    assert statuses[loader_file] is ArtifactStatus.SKIPPED
-    assert loader_file.read_text(encoding="utf-8") == "# edited"
+    assert statuses[postprocess_file] is ArtifactStatus.SKIPPED
+    assert postprocess_file.read_text(encoding="utf-8") == "# edited"
 
 
 # -- scaffold (public wrapper) -------------------------------------------------
@@ -460,7 +462,7 @@ def test_scaffold_returns_flat_artifact_list(problem_def, tmp_path):
         problem_def,
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "lib",
-        executor_into=tmp_path / "scenarios",
+        scripts_dir=tmp_path / "scenarios",
         import_root=tmp_path,
     )
     kinds = {a.kind for a in arts}
@@ -473,7 +475,7 @@ def test_scaffold_returns_flat_artifact_list(problem_def, tmp_path):
         problem_def,
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "lib",
-        executor_into=tmp_path / "scenarios",
+        scripts_dir=tmp_path / "scenarios",
         import_root=tmp_path,
     )
     disc = [a for a in arts2 if a.kind is ArtifactKind.DISCIPLINE_SCAFFOLD]
@@ -488,13 +490,13 @@ def test_scaffold_filename_builders():
     from gemseo_gantry.naming import (
         discipline_filename,
         executor_filename,
-        loader_filename,
+        postprocess_filename,
         results_filename,
     )
 
     assert discipline_filename("beam_mass") == "beam_mass.py"
     assert executor_filename("my_scenario") == "execute_my_scenario.py"
-    assert loader_filename("my_scenario") == "load_my_scenario.py"
+    assert postprocess_filename("my_scenario") == "postprocess_my_scenario.py"
     assert results_filename("my_scenario") == "my_scenario.h5"
 
 
@@ -509,7 +511,7 @@ def test_scaffold_missing_lib_dir_raises_before_writing(problem_def, tmp_path):
             problem_def,
             disciplines_into=tmp_path / "disciplines",
             lib_dir=tmp_path / "lib",
-            executor_into=tmp_path,
+            scripts_dir=tmp_path,
             import_root=tmp_path,
         )
 
@@ -535,16 +537,16 @@ def test_scaffold_stale_lib_lists_missing_modules(problem_def, tmp_path):
     assert not (tmp_path / "disciplines").exists()
 
 
-def test_scaffold_loader_only_does_not_need_lib(problem_def, tmp_path):
+def test_scaffold_postprocess_only_does_not_need_lib(problem_def, tmp_path):
     from gemseo_gantry.generator import generate_scaffold
 
     arts = generate_scaffold(
         problem_def,
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "lib",
-        executor_into=tmp_path,
+        scripts_dir=tmp_path,
         import_root=tmp_path,
-        artifacts=frozenset({"loader"}),
+        artifacts=frozenset({"postprocess"}),
     )
 
     assert {a.kind for a in arts} == {ArtifactKind.POSTPROCESSOR}
@@ -633,7 +635,7 @@ def test_scaffold_rejects_discipline_on_executor_path(tmp_path):
             problem,
             disciplines_into=tmp_path,
             lib_dir=tmp_path / "lib",
-            executor_into=tmp_path,
+            scripts_dir=tmp_path,
             import_root=tmp_path,
         )
     assert not (tmp_path / "execute_root.py").exists()
@@ -678,7 +680,7 @@ def test_scaffold_rejects_top_level_stub_hiding_a_module(tmp_path, discipline, h
             problem,
             disciplines_into=tmp_path,
             lib_dir=tmp_path / "lib",
-            executor_into=tmp_path,
+            scripts_dir=tmp_path,
             import_root=tmp_path,
         )
     assert not (tmp_path / "execute_root.py").exists()
@@ -695,7 +697,7 @@ def test_scaffold_allows_module_names_inside_a_package(tmp_path):
         problem,
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "lib",
-        executor_into=tmp_path,
+        scripts_dir=tmp_path,
         import_root=tmp_path,
     )
     assert (tmp_path / "disciplines" / "pathlib.py").exists()

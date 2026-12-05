@@ -37,7 +37,7 @@ def test_scaffold_default_writes_disciplines_and_executor(tmp_path):
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
     assert (tmp_path / "execute_vleo.py").exists()
-    assert (tmp_path / "load_vleo.py").exists()
+    assert (tmp_path / "postprocess_vleo.py").exists()
 
 
 def test_scaffold_only_disciplines(tmp_path):
@@ -51,7 +51,7 @@ def test_scaffold_only_disciplines(tmp_path):
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
     assert not (tmp_path / "execute_vleo.py").exists()
-    assert not (tmp_path / "load_vleo.py").exists()
+    assert not (tmp_path / "postprocess_vleo.py").exists()
 
 
 def test_scaffold_only_disciplines_long_form(tmp_path):
@@ -85,21 +85,21 @@ def test_scaffold_only_executor(tmp_path):
     assert result.exit_code == 0
     assert not (tmp_path / "disciplines").exists()
     assert (tmp_path / "execute_vleo.py").exists()
-    assert not (tmp_path / "load_vleo.py").exists()
+    assert not (tmp_path / "postprocess_vleo.py").exists()
 
 
-def test_scaffold_only_loader(tmp_path):
+def test_scaffold_only_postprocess(tmp_path):
     toml_path = _setup(tmp_path)
 
     result = runner.invoke(
         get_app(),
-        ["scaffold", str(toml_path), "--import-root", str(tmp_path), "--only", "l"],
+        ["scaffold", str(toml_path), "--import-root", str(tmp_path), "--only", "p"],
     )
 
     assert result.exit_code == 0
     assert not (tmp_path / "disciplines").exists()
     assert not (tmp_path / "execute_vleo.py").exists()
-    assert (tmp_path / "load_vleo.py").exists()
+    assert (tmp_path / "postprocess_vleo.py").exists()
 
 
 def test_scaffold_only_comma_separated(tmp_path):
@@ -113,7 +113,7 @@ def test_scaffold_only_comma_separated(tmp_path):
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
     assert (tmp_path / "execute_vleo.py").exists()
-    assert not (tmp_path / "load_vleo.py").exists()
+    assert not (tmp_path / "postprocess_vleo.py").exists()
 
 
 def test_scaffold_only_repeated_flags(tmp_path):
@@ -129,14 +129,14 @@ def test_scaffold_only_repeated_flags(tmp_path):
             "--only",
             "e",
             "--only",
-            "l",
+            "p",
         ],
     )
 
     assert result.exit_code == 0
     assert not (tmp_path / "disciplines").exists()
     assert (tmp_path / "execute_vleo.py").exists()
-    assert (tmp_path / "load_vleo.py").exists()
+    assert (tmp_path / "postprocess_vleo.py").exists()
 
 
 def test_scaffold_only_invalid_value(tmp_path):
@@ -189,10 +189,9 @@ def test_scaffold_keeps_edits_and_has_no_force_option(tmp_path):
     assert drag_stub.read_text(encoding="utf-8") == "# modified"
 
 
-def test_scaffold_custom_directories(tmp_path):
+def test_scaffold_custom_disciplines_dir(tmp_path):
     toml_path = _setup(tmp_path)
     disc_dir = tmp_path / "my_stubs"
-    exec_dir = tmp_path / "my_runners"
 
     result = runner.invoke(
         get_app(),
@@ -201,8 +200,6 @@ def test_scaffold_custom_directories(tmp_path):
             str(toml_path),
             "--disciplines-into",
             str(disc_dir),
-            "--executor-into",
-            str(exec_dir),
             "--import-root",
             str(tmp_path),
         ],
@@ -210,7 +207,9 @@ def test_scaffold_custom_directories(tmp_path):
 
     assert result.exit_code == 0
     assert disc_dir.is_dir()
-    assert exec_dir.is_dir()
+    # The scripts always go next to the TOML.
+    assert (tmp_path / "execute_vleo.py").exists()
+    assert (tmp_path / "postprocess_vleo.py").exists()
 
 
 def test_scaffold_runnable_writes_placeholder_stubs(tmp_path):

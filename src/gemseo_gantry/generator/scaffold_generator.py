@@ -25,7 +25,7 @@ from gemseo_gantry.naming import (
     discipline_io_filename,
     executor_filename,
     lib_modules,
-    loader_filename,
+    postprocess_filename,
     results_filename,
     scenario_filename,
 )
@@ -68,7 +68,7 @@ _FORMULATION_SETTINGS: dict[FormulationType, str] = {
 }
 
 
-ALL_ARTIFACTS: frozenset[str] = frozenset({"disciplines", "executor", "loader"})
+ALL_ARTIFACTS: frozenset[str] = frozenset({"disciplines", "executor", "postprocess"})
 
 
 class ScaffoldPathConflictError(ValueError):
@@ -86,7 +86,8 @@ def required_lib_modules(
 
     Returns:
         Module filenames relative to the lib directory, deduplicated, in order of
-        first use. The loader imports nothing from lib, so it contributes none.
+        first use. The post-processing script imports nothing from lib, so it
+        contributes none.
     """
     names: list[str] = []
     if "disciplines" in artifacts:
@@ -122,14 +123,14 @@ def _check_paths_distinct(
     problem: ProblemDefinition,
     artifacts: frozenset[str],
     disciplines_into: Path,
-    executor_into: Path,
+    scripts_dir: Path,
     lib_dir: Path,
     import_root: Path,
 ) -> None:
     """Raise unless every scaffold file gets a path and a module name of its own.
 
-    Output directories can coincide (``--disciplines-into`` and
-    ``--executor-into``, or either and the lib directory), so a discipline
+    Output directories can coincide (``--disciplines-into`` and the TOML's
+    directory, or either and the lib directory), so a discipline
     ``ExecuteRoot`` could take the path of scenario ``Root``'s executor. Since an
     existing file is skipped rather than overwritten, the clash would go unseen.
 
@@ -146,12 +147,15 @@ def _check_paths_distinct(
         ]
     if "executor" in artifacts:
         planned += [
-            (executor_into / executor_filename(s.module), f"executor of {s.name!r}")
+            (scripts_dir / executor_filename(s.module), f"executor of {s.name!r}")
             for s in problem.root_scenarios
         ]
-    if "loader" in artifacts:
+    if "postprocess" in artifacts:
         planned += [
-            (executor_into / loader_filename(s.module), f"loader of {s.name!r}")
+            (
+                scripts_dir / postprocess_filename(s.module),
+                f"post-processing script of {s.name!r}",
+            )
             for s in problem.root_scenarios
         ]
     modules = lib_modules(
@@ -173,7 +177,7 @@ def _check_paths_distinct(
                 f"{path}. Rename one, or scaffold them into different directories."
             )
         owners[resolved] = owner
-    _check_no_shadowing(planned, lib_dir, {import_root, executor_into})
+    _check_no_shadowing(planned, lib_dir, {import_root, scripts_dir})
 
 
 def _check_no_shadowing(
@@ -397,19 +401,19 @@ def generate_scenario_executor(
     return out
 
 
-def generate_scenario_loader(
+def generate_postprocess_script(
     problem: ProblemDefinition,
     target_dir: Path,
 ) -> list[GeneratedArtifact]:
-    """Write-once scenario data-loader script into target_dir.
+    """Write-once scenario post-processing script into target_dir.
 
-    For each scenario in `problem`, writes ``load_<scenario_name>.py`` into
+    For each root scenario in `problem`, writes ``postprocess_<scenario>.py`` into
     ``target_dir``. Skips files that already exist. ``target_dir`` is
     created if absent.
 
     Args:
         problem: The parsed problem definition.
-        target_dir: Directory to write loader file(s) into. Created if absent.
+        target_dir: Directory to write the script(s) into. Created if absent.
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
@@ -419,12 +423,12 @@ def generate_scenario_loader(
     target_dir.mkdir(parents=True, exist_ok=True)
 
     env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"))
-    template = env.get_template("load_scenario.jinja")
+    template = env.get_template("postprocess_scenario.jinja")
 
     out: list[GeneratedArtifact] = []
 
     for scenario in problem.root_scenarios:
-        file_path = target_dir / loader_filename(scenario.module)
+        file_path = target_dir / postprocess_filename(scenario.module)
         if file_path.exists():
             out.append(
                 GeneratedArtifact(
@@ -449,29 +453,30 @@ def generate_scaffold(
     *,
     disciplines_into: Path,
     lib_dir: Path,
-    executor_into: Path | None = None,
+    scripts_dir: Path | None = None,
     import_root: Path | None = None,
     artifacts: frozenset[str] = ALL_ARTIFACTS,
     runnable: bool = False,
 ) -> list[GeneratedArtifact]:
-    """Generate discipline stubs and scenario executor/loader files.
+    """Generate discipline stubs, scenario executors and post-processing scripts.
 
     Args:
         problem: Parsed problem definition.
         disciplines_into: Directory for discipline stub files. Created if absent.
         lib_dir: Path to the generated lib/ directory (output of :func:`generate_lib`).
-        executor_into: Directory for executor and loader files. Defaults to
-            ``disciplines_into.parent`` when ``None``.
+        scripts_dir: Directory for the executor and post-processing scripts.
+            Defaults to ``disciplines_into.parent`` when ``None``.
         import_root: sys.path root for absolute import-path computation. Defaults to
             ``Path.cwd()`` when ``None``.
         artifacts: Which artifacts to generate. Defaults to all three:
-            ``frozenset({"disciplines", "executor", "loader"})``.
+            ``frozenset({"disciplines", "executor", "postprocess"})``.
         runnable: When True, discipline stubs return placeholder outputs instead of
             raising ``NotImplementedError``. Default False.
 
     Returns:
         Flat list of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` in order:
-        disciplines, executor (including ``PACKAGE_INIT`` when newly created), loader.
+        disciplines, executor (including ``PACKAGE_INIT`` when newly created),
+        post-processing script.
 
     Raises:
         FileNotFoundError: If ``lib_dir`` lacks a module the requested seeds
@@ -482,15 +487,15 @@ def generate_scaffold(
     """
     lib_dir = Path(lib_dir)
     _check_lib_built(problem, lib_dir, artifacts)
-    resolved_executor_into = (
-        executor_into if executor_into is not None else disciplines_into.parent
+    resolved_scripts_dir = (
+        scripts_dir if scripts_dir is not None else disciplines_into.parent
     )
     resolved_import_root = import_root if import_root is not None else Path.cwd()
     _check_paths_distinct(
         problem,
         artifacts,
         Path(disciplines_into),
-        Path(resolved_executor_into),
+        Path(resolved_scripts_dir),
         lib_dir,
         Path(resolved_import_root),
     )
@@ -508,15 +513,15 @@ def generate_scaffold(
     if "executor" in artifacts:
         out += generate_scenario_executor(
             problem,
-            resolved_executor_into,
+            resolved_scripts_dir,
             lib_dir,
             disciplines_into,
             resolved_import_root,
         )
-    if "loader" in artifacts:
-        out += generate_scenario_loader(
+    if "postprocess" in artifacts:
+        out += generate_postprocess_script(
             problem,
-            resolved_executor_into,
+            resolved_scripts_dir,
         )
 
     return out

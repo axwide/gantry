@@ -17,7 +17,7 @@ Every command that reads a problem definition takes an optional path to the TOML
 | [`init`](#init) | write-once | Create a starter problem definition and its JSON Schema. |
 | [`validate`](#validate) | read-only | Parse and cross-validate the problem. |
 | [`build`](#build) | **destructive** | Validate, then (re)build the disposable `lib/` package. |
-| [`scaffold`](#scaffold) | **write-once** | Write user-owned discipline, executor, and loader seeds. |
+| [`scaffold`](#scaffold) | **write-once** | Write user-owned discipline, executor, and post-processing seeds. |
 | [`schema`](#schema) | write-once | Write the JSON Schema for problem-definition TOML files. |
 | [`diagram`](#diagram) | read-only | Draw N2 or XDSM diagrams of the coupling topology. |
 
@@ -54,18 +54,17 @@ Validates, then rebuilds the generated package. Only the generated package direc
 ### `scaffold`
 
 ```bash
-gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR] [--import-root DIR] [--only ARTIFACTS] [--runnable]
+gantry scaffold [TOML] [--disciplines-into DIR] [--lib-dir DIR] [--import-root DIR] [--only ARTIFACTS] [--runnable]
 ```
 
-Writes seed files that you own, then never touches them again. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again.
+Writes seed files that you own, then never touches them again. The executor and post-processing scripts go next to the TOML; move them afterwards if you want them elsewhere. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again.
 
 | Option | Description |
 |---|---|
 | `--disciplines-into` | Directory for discipline stubs (default: `<toml-dir>/disciplines`). |
-| `--executor-into` | Directory for the scenario executor (default: the TOML's directory). |
 | `--lib-dir` | The `lib` directory produced by `gantry build` (default: `<toml-dir>/lib`). Set this when you built with `--out` or `--lib-name`. Scaffold fails without writing anything if this directory lacks a module the seeds import, e.g. because `build` hasn't been run or is out of date. |
 | `--import-root` | The `sys.path` root used to compute the absolute import paths baked into the seeds (default: the current directory). |
-| `--only` | Generate only some artifacts: `d`/`disciplines`, `e`/`executor`, `l`/`loader`. Repeat or comma-separate, e.g. `--only d,e`. |
+| `--only` | Generate only some artifacts: `d`/`disciplines`, `e`/`executor`, `p`/`postprocess`. Repeat or comma-separate, e.g. `--only d,e`. |
 | `--runnable` | Generate discipline stubs that return placeholder outputs, so the executor runs end to end before any physics is written. |
 
 ### `schema`
