@@ -72,9 +72,9 @@ When it's done, `scaffold` prints the `uv run` command for each executor and loa
 
 | Layout | Command |
 |---|---|
-| Executor in a plain folder (no `__init__.py`), e.g. `mdo/` | `uv run mdo/execute_<scenario>.py`, by its path, so from any folder once you adjust the path |
-| Executor in a package of a project uv installs (a `[build-system]` or `tool.uv.package = true` in `pyproject.toml`), e.g. `src/pkg/` | `uv run -m pkg.execute_<scenario>`, from anywhere |
-| Executor in a package of a project uv doesn't install | `uv run -m mdo.execute_<scenario>`, from the import root (`scaffold` adds a `cd` in a subshell when you ran it elsewhere) |
+| Executor directly in the import root, e.g. `mdo/` holding `lib/` and no `__init__.py` | `uv run mdo/execute_<scenario>.py`, by its path, so from any folder once you adjust the path |
+| Executor deeper under the import root, in a project uv installs (a `[build-system]` or `tool.uv.package = true` in `pyproject.toml`), e.g. `src/pkg/` | `uv run -m pkg.execute_<scenario>`, from anywhere |
+| Executor deeper under the import root, in a project uv doesn't install, e.g. `mdo/` holding an `__init__.py` | `uv run -m mdo.execute_<scenario>`, from the import root (`scaffold` adds a `cd` in a subshell when you ran it elsewhere) |
 
 ### `schema`
 
