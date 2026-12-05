@@ -882,3 +882,28 @@ def test_run_all_reports_equal_bounds_as_a_warning():
     errors, warnings = run_all(parsed)
     assert not any("equals upper_bound" in e for e in errors)
     assert any("equals upper_bound" in w for w in warnings)
+
+
+# -- assert_supported: nesting depth --------------------------------------------
+
+
+def test_nesting_two_levels_deep_is_not_supported():
+    import pytest
+
+    def scenario(*disciplines):
+        return TomlScenario(
+            design_variables=[],
+            disciplines=list(disciplines),
+            objective=TomlObjective(variable="y"),
+        )
+
+    parsed = _make(
+        disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
+        scenarios={
+            "leaf": scenario("d"),
+            "mid": scenario("leaf"),
+            "root": scenario("mid"),
+        },
+    )
+    with pytest.raises(NotImplementedError, match="one level of nesting"):
+        assert_supported(parsed)

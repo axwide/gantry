@@ -298,8 +298,9 @@ def check_root_exists(parsed: TomlProblemDefinition) -> list[str]:
 def assert_supported(parsed: TomlProblemDefinition) -> None:
     """Raise NotImplementedError for recognized-but-unsupported features.
 
-    This runs in the semantic step, before generation. IDF and multi-root are
-    valid, recognized inputs that are not yet implemented.
+    This runs in the semantic step, before generation. IDF, multi-root and
+    nesting more than one level deep are valid, recognized inputs that are not
+    yet implemented.
     """
     for name, scenario in parsed.scenarios.items():
         if resolve_formulation(parsed, scenario) == FormulationType.IDF:
@@ -314,6 +315,17 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
             f"Multiple root scenarios are not yet supported: found {roots}; "
             f"define a single top-level scenario"
         )
+
+    # GEMSEO 7's bilevel formulations take scenarios one level deep: a scenario
+    # nested in a sub-scenario crashes it while it builds the coupling structure.
+    for root in roots:
+        for ref in parsed.scenarios[root].disciplines:
+            sub = resolve(parsed.scenarios, ref)
+            if sub is not None and _scenario_has_sub(parsed, parsed.scenarios[sub]):
+                raise NotImplementedError(
+                    f"Scenario {sub!r} is nested in {root!r} and nests scenarios "
+                    f"itself; only one level of nesting is supported"
+                )
 
     # A discipline may currently be instantiated only once across the whole
     # problem: the same discipline appearing in more than one scenario (or
