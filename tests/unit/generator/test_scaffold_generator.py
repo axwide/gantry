@@ -383,15 +383,6 @@ def test_scaffold_never_overwrites_edited_disciplines(problem_def, tmp_path):
     assert edited.read_text(encoding="utf-8") == "# edited"
 
 
-def test_write_new_leaves_existing_file_alone(tmp_path):
-    from gemseo_gantry.generator.scaffold_generator import _write_new
-
-    path = tmp_path / "mine.py"
-    assert _write_new(path, "first")
-    assert not _write_new(path, "second")
-    assert path.read_text(encoding="utf-8") == "first"
-
-
 def test_scaffold_returns_flat_artifact_list(problem_def, tmp_path):
     from gemseo_gantry.generator import generate_scaffold
     from gemseo_gantry.generator.lib_generator import generate_lib

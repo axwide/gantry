@@ -130,6 +130,13 @@ def scaffold(
             show_default="<toml-dir>/lib",
         ),
     ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Report what would be written or skipped, and write nothing",
+        ),
+    ] = False,
     quiet: Annotated[
         bool,
         typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
@@ -173,6 +180,7 @@ def scaffold(
                 disciplines_into=resolved_disciplines_into,
                 lib_dir=resolved_lib_dir,
                 scripts_dir=toml_dir,
+                dry_run=dry_run,
             )
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001
