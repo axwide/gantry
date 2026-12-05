@@ -63,7 +63,6 @@ def build_problem_definition(validated: TomlProblemDefinition) -> ProblemDefinit
             disciplines=[
                 sanitize_identifier(pascalify(disc)) for disc in ts.disciplines
             ],
-            formulation_type=ts.scenario_type,
             formulation=ts.formulation,
             objective=Objective(
                 variable=sanitize_identifier(

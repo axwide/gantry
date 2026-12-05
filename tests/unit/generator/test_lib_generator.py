@@ -58,67 +58,6 @@ def bases_dir(problem_def, tmp_path_factory):
     return out
 
 
-# -- lib_import_root unit tests -------------------------------------------------
-
-
-def test_lib_import_root_happy_path(tmp_path):
-    from gemseo_gantry.generator.lib_generator import lib_import_root
-
-    import_root = tmp_path / "src"
-    lib_dest = import_root / "myproject" / "generated" / "lib"
-    lib_dest.mkdir(parents=True)
-    assert lib_import_root(lib_dest, import_root) == "myproject.generated.lib"
-
-
-def test_lib_import_root_single_segment(tmp_path):
-    from gemseo_gantry.generator.lib_generator import lib_import_root
-
-    import_root = tmp_path / "src"
-    lib_dest = import_root / "lib"
-    lib_dest.mkdir(parents=True)
-    assert lib_import_root(lib_dest, import_root) == "lib"
-
-
-def test_lib_import_root_import_root_not_a_dir(tmp_path):
-    from gemseo_gantry.generator.lib_generator import lib_import_root
-
-    import_root = tmp_path / "nonexistent"
-    lib_dest = tmp_path / "nonexistent" / "lib"
-    with pytest.raises(ValueError, match="import_root"):
-        lib_import_root(lib_dest, import_root)
-
-
-def test_lib_import_root_lib_dest_outside_import_root(tmp_path):
-    from gemseo_gantry.generator.lib_generator import lib_import_root
-
-    import_root = tmp_path / "src"
-    import_root.mkdir()
-    lib_dest = tmp_path / "other" / "lib"
-    lib_dest.mkdir(parents=True)
-    with pytest.raises(ValueError, match="lib_dest"):
-        lib_import_root(lib_dest, import_root)
-
-
-def test_lib_import_root_non_identifier_segment(tmp_path):
-    from gemseo_gantry.generator.lib_generator import lib_import_root
-
-    import_root = tmp_path / "src"
-    lib_dest = import_root / "my-proj" / "lib"
-    lib_dest.mkdir(parents=True)
-    with pytest.raises(ValueError, match="identifier"):
-        lib_import_root(lib_dest, import_root)
-
-
-def test_lib_import_root_keyword_segment(tmp_path):
-    from gemseo_gantry.generator.lib_generator import lib_import_root
-
-    import_root = tmp_path / "src"
-    lib_dest = import_root / "for" / "lib"
-    lib_dest.mkdir(parents=True)
-    with pytest.raises(ValueError, match="identifier"):
-        lib_import_root(lib_dest, import_root)
-
-
 def test_generate_discipline_grammars_complete(problem_def, grammars_dir):
     generated = {
         f.stem.removesuffix("_grammar") for f in grammars_dir.glob("*_grammar.py")
@@ -198,9 +137,6 @@ def test_generate_lib_returns_artifacts(problem_def, tmp_path):
     assert by_path[lib_dir / "__init__.py"] is ArtifactKind.PACKAGE_INIT
     assert by_path[lib_dir / "variables.py"] is ArtifactKind.VARIABLES
     assert by_path[lib_dir / "design_space.csv"] is ArtifactKind.DESIGN_SPACE
-    # outer init is written but NOT reported
-    assert (tmp_path / "__init__.py").exists()
-    assert (tmp_path / "__init__.py") not in by_path
 
 
 def test_build_lib_with_problem_def_returns_lib_path(problem_def, tmp_path):
@@ -220,12 +156,12 @@ def test_build_lib_custom_package_name(problem_def, tmp_path):
     assert (tmp_path / "mylib").is_dir()
 
 
-def test_build_lib_flat_skips_outer_init(problem_def, tmp_path):
+def test_build_lib_leaves_the_output_dir_alone(problem_def, tmp_path):
     from gemseo_gantry.generator.lib_generator import generate_lib
 
-    generate_lib(problem_def, tmp_path, is_import_root=True)
+    generate_lib(problem_def, tmp_path)
 
-    assert not (tmp_path / "__init__.py").exists()
+    assert [p.name for p in tmp_path.iterdir()] == ["lib"]
 
 
 # -- integer variable type propagation ------------------------------------------

@@ -29,6 +29,7 @@ from ._result import (
     Artifact,
     CliResult,
     Diagnostic,
+    NextStep,
 )
 
 console = Console()
@@ -38,20 +39,68 @@ def _scaffold_failure_diagnostic(exc: Exception) -> Diagnostic:
     """Map a scaffold-generation failure to its CLI diagnostic.
 
     A missing or stale lib (``FileNotFoundError``) is a usage error with a fix hint,
-    and so are output paths that clash. Anything else is internal.
+    and so are output paths that clash or can't be imported. Anything else is
+    internal.
     """
+    from gemseo_gantry.generator.import_paths import ImportPathError
     from gemseo_gantry.generator.scaffold_generator import ScaffoldPathConflictError
 
-    if isinstance(exc, ScaffoldPathConflictError):
+    if isinstance(exc, ScaffoldPathConflictError | ImportPathError):
         return Diagnostic("usage", str(exc))
     if isinstance(exc, FileNotFoundError):
         return Diagnostic(
             "usage",
             f"{exc} Run `gantry build` to (re)build it, or pass --lib-dir to point at "
-            "where it wrote the package (e.g. --lib-dir src/lib after "
-            "`gantry build --out src`).",
+            "where it wrote the package (e.g. --lib-dir src/pkg/lib after "
+            "`gantry build --out src/pkg`).",
         )
     return Diagnostic("internal", str(exc))
+
+
+def _next_steps(
+    output: list[Any], lib_dir: Path
+) -> tuple[list[NextStep], list[Diagnostic]]:
+    """Build the commands that run the generated executors and loaders.
+
+    Args:
+        output: The artifacts ``generate_scaffold`` returned, written or skipped.
+        lib_dir: The lib directory the scaffold imports.
+
+    Returns:
+        The next steps, executors first, and a warning for each executor whose
+        imports can't resolve however it's run.
+    """
+    from gemseo_gantry.artifacts import ArtifactKind
+    from gemseo_gantry.generator.import_paths import (
+        ImportPathError,
+        find_import_root,
+        run_command,
+        script_command,
+    )
+
+    cwd = Path.cwd()
+    import_root = find_import_root(lib_dir)
+    steps: list[NextStep] = []
+    warnings: list[Diagnostic] = []
+    for artifact in output:
+        if artifact.kind is not ArtifactKind.EXECUTOR:
+            continue
+        try:
+            command = run_command(artifact.path, import_root, cwd)
+        except ImportPathError as exc:
+            warnings.append(Diagnostic("usage", str(exc)))
+            continue
+        steps.append(NextStep(description=f"Run {artifact.path.name}", command=command))
+    # Loaders import nothing of the user's, so they always run by path.
+    steps += [
+        NextStep(
+            description=f"Load results with {a.path.name}",
+            command=script_command(a.path, import_root, cwd),
+        )
+        for a in output
+        if a.kind is ArtifactKind.POSTPROCESSOR
+    ]
+    return steps, warnings
 
 
 def scaffold(
@@ -85,14 +134,6 @@ def scaffold(
             "--lib-dir",
             help="Path to the lib directory produced by 'gantry build'",
             show_default="<toml-dir>/lib",
-        ),
-    ] = None,
-    import_root: Annotated[
-        Path | None,
-        typer.Option(
-            "--import-root",
-            help="sys.path root for import path computation",
-            show_default="cwd",
         ),
     ] = None,
     quiet: Annotated[
@@ -151,7 +192,6 @@ def scaffold(
     resolved_executor_into = executor_into or toml_dir
     # CWD-relative (same location) so error messages show the path as other output does.
     resolved_lib_dir = Path(rel_to_cwd(lib_dir or (toml_dir / "lib")))
-    resolved_import_root = import_root or Path.cwd()
 
     try:
         with make_spinner(console, "Scaffolding…", quiet=quiet, json_mode=json_mode):
@@ -160,7 +200,6 @@ def scaffold(
                 disciplines_into=resolved_disciplines_into,
                 lib_dir=resolved_lib_dir,
                 executor_into=resolved_executor_into,
-                import_root=resolved_import_root,
             )
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001
@@ -181,11 +220,13 @@ def scaffold(
         Artifact(path=rel_to_cwd(a.path), kind=a.kind, status=a.status) for a in output
     ]
     if not quiet:
+        next_steps, hint_warnings = _next_steps(output, resolved_lib_dir)
         envelope = CliResult(
             invocation=invocation_from_ctx(ctx, toml=toml_path.name),
             success=True,
             artifacts=json_artifacts,
-            warnings=val_result.warnings,
+            warnings=[*val_result.warnings, *hint_warnings],
+            next_steps=next_steps,
         )
         if json_mode:
             emit_json(envelope)

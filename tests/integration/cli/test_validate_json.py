@@ -29,6 +29,7 @@ def test_validate_json_success(tmp_path):
         "artifacts": [],
         "warnings": [],
         "errors": [],
+        "next_steps": [],
     }
 
 

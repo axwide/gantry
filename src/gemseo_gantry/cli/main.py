@@ -1,5 +1,8 @@
 """The ``gantry`` Typer app and its subcommands."""
 
+from importlib.metadata import version
+from typing import Annotated
+
 import typer
 
 from .build import build
@@ -14,6 +17,36 @@ app = typer.Typer(
     help="Generate GEMSEO glue code for MDAO problems from a TOML problem definition.",
     context_settings={"help_option_names": ["-h", "--help"]},
 )
+
+
+def _print_version(value: bool) -> None:
+    """Print the installed gantry version and exit, when ``--version`` is given.
+
+    Args:
+        value: Whether ``--version`` was passed.
+
+    Raises:
+        typer.Exit: Always, once the version is printed.
+    """
+    if value:
+        typer.echo(f"gantry {version('gemseo-gantry')}")
+        raise typer.Exit
+
+
+@app.callback()
+def main(
+    _version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=_print_version,
+            is_eager=True,
+            help="Show the installed gantry version and exit.",
+        ),
+    ] = False,
+) -> None:
+    """Handle the options that apply to ``gantry`` itself rather than a subcommand."""
+
 
 app.command("init")(init)
 app.command("build")(build)
