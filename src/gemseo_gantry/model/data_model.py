@@ -81,7 +81,14 @@ class Variable(BaseModel):
         return _expand(self.upper_bound, self.dimension)
 
     def default_values(self) -> list[float] | None:
-        """Return the default value per element, or None if unset."""
+        """Return the default value per element, or None if unset.
+
+        Like GEMSEO's design space, a one-element list is repeated across the
+        dimension, just as a scalar is. Bounds don't get this: GEMSEO rejects
+        a one-element bound list for a larger variable.
+        """
+        if isinstance(self.default_value, list) and len(self.default_value) == 1:
+            return self.default_value * self.dimension
         return _expand(self.default_value, self.dimension)
 
 

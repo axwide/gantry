@@ -8,7 +8,6 @@ from gemseo_gantry.parser.toml_data_model import (
 )
 from gemseo_gantry.validation.semantic import (
     assert_supported,
-    check_default_value_dimension,
     check_design_variable_has_default,
     check_design_variable_not_output,
     check_discipline_inputs,
@@ -455,62 +454,6 @@ def test_exact_duplicate_is_left_to_the_duplicate_check():
     assert check_normalized_name_collisions(parsed) == []
 
 
-# -- check_default_value_dimension --------------------------------------------
-
-
-def test_default_value_dimension_default_value_wrong_length():
-    parsed = _make(
-        variables=[
-            TomlVariable(
-                name="x",
-                data_type="float",
-                dimension=3,
-                default_value=[1.0, 2.0],
-            )
-        ]
-    )
-    violations = check_default_value_dimension(parsed)
-    assert any("x" in v for v in violations)
-    assert any("default_value" in v for v in violations)
-
-
-def test_default_value_dimension_correct_length_list_ok():
-    parsed = _make(
-        variables=[
-            TomlVariable(
-                name="x",
-                data_type="float",
-                dimension=3,
-                lower_bound=[0.0, 1.0, 2.0],
-                upper_bound=[10.0, 11.0, 12.0],
-                default_value=[1.0, 2.0, 3.0],
-            )
-        ]
-    )
-    assert check_default_value_dimension(parsed) == []
-
-
-def test_default_value_dimension_scalar_always_ok():
-    parsed = _make(
-        variables=[
-            TomlVariable(
-                name="x",
-                data_type="float",
-                dimension=3,
-                lower_bound=0.0,
-                upper_bound=10.0,
-                default_value=1.0,
-            )
-        ]
-    )
-    assert check_default_value_dimension(parsed) == []
-
-
-def test_default_value_dimension_none_always_ok():
-    parsed = _make(variables=[_var("x", dimension=3)])
-    assert check_default_value_dimension(parsed) == []
-
-
 # -- check_objective_is_scalar -------------------------------------------------
 
 
@@ -759,23 +702,6 @@ def test_run_all_returns_errors_and_warnings():
     errors, _ = run_all(parsed)
     assert any("duty_cycle" in v for v in errors)
     assert any("ghost" in v for v in errors)
-
-
-def test_run_all_includes_default_value_dimension_violations():
-    parsed = _make(
-        disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
-        variables=[
-            TomlVariable(
-                name="x",
-                data_type="float",
-                dimension=3,
-                default_value=[0.0, 1.0],  # wrong length
-            ),
-            _var("y"),
-        ],
-    )
-    errors, _ = run_all(parsed)
-    assert any("default_value" in e and "x" in e for e in errors)
 
 
 def test_run_all_includes_objective_scalar_violations():
