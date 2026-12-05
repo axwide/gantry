@@ -255,17 +255,20 @@
   def execute_sellar():
       # TODO(gantry): placeholder settings
       sellar_formulation = MDF_Settings()
+      sellar_disciplines = SellarDisciplines(
+          Sellar1=Sellar1(),
+          Sellar2=Sellar2(),
+          SellarSystem=SellarSystem(),
+      )
+      # Finite differences, until you give a discipline its own Jacobian.
+      sellar_disciplines.Sellar1.set_jacobian_approximation()
+      sellar_disciplines.Sellar2.set_jacobian_approximation()
+      sellar_disciplines.SellarSystem.set_jacobian_approximation()
       sellar = construct_sellar(
-          disciplines=SellarDisciplines(
-              Sellar1=Sellar1(),
-              Sellar2=Sellar2(),
-              SellarSystem=SellarSystem(),
-          ),
+          disciplines=sellar_disciplines,
           formulation_settings_model=sellar_formulation,
       )
   
-      # No analytic Jacobians: approximate the gradients by finite differences.
-      sellar.set_differentiation_method(sellar.DifferentiationMethod.FINITE_DIFFERENCES)
       # TODO(gantry): placeholder settings
       sellar_algorithm = SLSQP_Settings(max_iter=3)
       # Or a design of experiments instead of an optimization:
