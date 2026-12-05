@@ -10,22 +10,21 @@ from __future__ import annotations
 import difflib
 from collections.abc import Iterable
 
-from pydantic import BaseModel
 from slugify import slugify
 
 from ..model.data_model import BILEVEL_FORMULATIONS, FormulationType
 from ..naming import (
-    IO_RESERVED_NAMES,
     constructor_name,
     executor_variables,
     lib_modules,
 )
 from ..parser.toml_data_model import TomlProblemDefinition
 from ..parser.utils import pascalify, sanitize_identifier, snakify
-
-# Pydantic's default ``protected_namespaces``: a field starting with one of these
-# warns, or fails when it equals a BaseModel method.
-_PYDANTIC_PROTECTED_PREFIXES = ("model_validate", "model_dump")
+from ..reserved_names import (
+    PYDANTIC_PROTECTED_PREFIXES,
+    pydantic_reserved_names,
+    template_reserved_names,
+)
 
 
 def _normalize(name: str) -> str:
@@ -75,7 +74,6 @@ def check_generatable_names(parsed: TomlProblemDefinition) -> list[str]:
         for key in keys
         if not pascalify(key)
     ]
-    pydantic_names = {name for name in dir(BaseModel) if not name.startswith("_")}
     for variable in parsed.variables:
         slug = slugify(variable.name, separator="_")
         if not slug:
@@ -89,12 +87,14 @@ def check_generatable_names(parsed: TomlProblemDefinition) -> list[str]:
                 "field can't start with the underscore gantry would add; start "
                 "the name with a letter"
             )
-        elif slug in IO_RESERVED_NAMES:
+        elif slug in template_reserved_names():
             violations.append(
                 f"Variable {variable.name!r} becomes {slug!r}, which the generated "
-                "IO classes already use; rename the variable"
+                "grammar or IO classes already use; rename the variable"
             )
-        elif slug in pydantic_names or slug.startswith(_PYDANTIC_PROTECTED_PREFIXES):
+        elif slug in pydantic_reserved_names() or slug.startswith(
+            PYDANTIC_PROTECTED_PREFIXES
+        ):
             violations.append(
                 f"Variable {variable.name!r} becomes {slug!r}, which clashes with "
                 "pydantic's BaseModel attributes in the generated grammar; "

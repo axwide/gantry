@@ -16,7 +16,9 @@ import ast
 import importlib
 import sys
 import tempfile
+import tomllib
 from contextlib import ExitStack
+from functools import cache
 from itertools import count
 from pathlib import Path
 from unittest.mock import patch
@@ -24,6 +26,7 @@ from unittest.mock import patch
 import pytest
 from hypothesis import HealthCheck, event, given, note, settings
 from hypothesis import strategies as st
+from pydantic import BaseModel
 
 from gemseo_gantry.artifacts import ArtifactStatus
 from gemseo_gantry.generator.lib_generator import generate_lib
@@ -32,6 +35,8 @@ from gemseo_gantry.naming import lib_modules
 from gemseo_gantry.parser.toml_data_model import TomlProblemDefinition
 from gemseo_gantry.parser.toml_parser import build_problem_definition
 from gemseo_gantry.validation import semantic
+
+FIXTURES = Path(__file__).parent.parent / "fixtures"
 
 # Pieces that collide once gantry normalizes and suffixes them: lib suffixes,
 # executor prefixes, the variables module, keywords, single letters and digits.
@@ -59,30 +64,10 @@ _NAME_PIECES = [
     "formulation",
     "algorithm",
 ]
-# Names that clash with what the generated code itself defines or imports.
-_VARIABLE_PIECES = [
-    "x",
-    "y",
-    "self",
-    "Self",
-    "super",
-    "cls",
-    "d",
-    "inputs",
-    "outputs",
-    "input_data",
-    "from_dict",
-    "np",
-    "Var",
-    "out1",
-    "model_config",
-    "model dump",
-    "copy",
-    "class",
-    "None",
-    "2",
-    "_",
-]
+# A few plain names, ones that normalize oddly, and every name the generated code
+# itself uses (see `_generated_names`) plus pydantic's BaseModel attributes, so
+# that a template change that adds a clash shows up here without a list to keep.
+_PLAIN_VARIABLE_PIECES = ["x", "y", "out1", "class", "None", "2", "_", "model dump"]
 _SEPARATORS = ["", "_", " ", "-"]
 
 
@@ -98,11 +83,20 @@ def _names(pieces: list[str]) -> st.SearchStrategy[str]:
     )
 
 
+def _variable_names() -> st.SearchStrategy[str]:
+    """A risky name on its own, or pieces joined like discipline names."""
+    return st.deferred(
+        lambda: st.one_of(
+            st.sampled_from(_variable_pieces()), _names(_variable_pieces())
+        )
+    )
+
+
 @st.composite
 def problems(draw: st.DrawFn) -> dict:
     """Draw a small, structurally valid problem with collision-prone names.
 
-    Every discipline reads the design variable and writes one output; the first
+    Every discipline reads both design variables and writes one output; the first
     output is the objective. Optionally the first discipline sits in a
     sub-scenario of the root.
     """
@@ -112,32 +106,39 @@ def problems(draw: st.DrawFn) -> dict:
     root, sub = draw(
         st.lists(_names(_NAME_PIECES), min_size=2, max_size=2, unique=True)
     )
-    design_var, *outputs = draw(
+    # Two design variables, so that each input class has a field after the
+    # first one (a clash can hide in the first field alone).
+    n_variables = len(discipline_names) + 2
+    design_vars = draw(
         st.lists(
-            _names(_VARIABLE_PIECES),
-            min_size=len(discipline_names) + 1,
-            max_size=len(discipline_names) + 1,
+            _variable_names(),
+            min_size=n_variables,
+            max_size=n_variables,
             unique=True,
         )
     )
+    design_vars, outputs = design_vars[:2], design_vars[2:]
     nested = draw(st.booleans()) and len(discipline_names) > 1
 
     variables = [
-        {
-            "name": design_var,
-            "data_type": "float",
-            "dimension": 1,
-            "lower_bound": 0.0,
-            "upper_bound": 1.0,
-            "default_value": 0.5,
-        },
+        *(
+            {
+                "name": design_var,
+                "data_type": "float",
+                "dimension": 1,
+                "lower_bound": 0.0,
+                "upper_bound": 1.0,
+                "default_value": 0.5,
+            }
+            for design_var in design_vars
+        ),
         *({"name": out, "data_type": "float", "dimension": 1} for out in outputs),
     ]
     disciplines = {
-        name: {"inputs": [design_var], "outputs": [out]}
+        name: {"inputs": design_vars, "outputs": [out]}
         for name, out in zip(discipline_names, outputs, strict=True)
     }
-    scenario = {"design_variables": [design_var], "objective": {"variable": outputs[0]}}
+    scenario = {"design_variables": design_vars, "objective": {"variable": outputs[0]}}
     if nested:
         scenarios = {
             root: {**scenario, "disciplines": [sub, *discipline_names[1:]]},
@@ -146,6 +147,59 @@ def problems(draw: st.DrawFn) -> dict:
     else:
         scenarios = {root: {**scenario, "disciplines": discipline_names}}
     return {"disciplines": disciplines, "variables": variables, "scenarios": scenarios}
+
+
+def _generate(problem, project: Path, import_root: Path):
+    """Run ``build`` and ``scaffold`` into ``project``, without formatting."""
+    with ExitStack() as stack:
+        # ruff formatting costs a subprocess per file and doesn't change what's
+        # defined, so skip it to afford many examples.
+        for module in ("lib_generator", "scaffold_generator"):
+            stack.enter_context(
+                patch(
+                    f"gemseo_gantry.generator.{module}._format_code",
+                    lambda code, *_: code,
+                )
+            )
+        lib_artifacts = generate_lib(problem, project)
+        scaffold_artifacts = generate_scaffold(
+            problem,
+            disciplines_into=project / "disciplines",
+            lib_dir=project / "lib",
+            executor_into=project,
+            import_root=import_root,
+            runnable=True,
+        )
+    return lib_artifacts, scaffold_artifacts
+
+
+@cache
+def _generated_names() -> list[str]:
+    """Every name the code generated for the Sobieski fixture binds or reads."""
+    raw = tomllib.loads((FIXTURES / "sobieski.toml").read_text(encoding="utf-8"))
+    problem = build_problem_definition(TomlProblemDefinition.model_validate(raw))
+    names: set[str] = set()
+    with tempfile.TemporaryDirectory() as tmp:
+        _generate(problem, Path(tmp) / "pkg", Path(tmp))
+        for path in Path(tmp).rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Name):
+                    names.add(node.id)
+                elif isinstance(node, ast.arg):
+                    names.add(node.arg)
+                elif isinstance(node, ast.FunctionDef | ast.ClassDef):
+                    names.add(node.name)
+                elif isinstance(node, ast.alias):
+                    names.add((node.asname or node.name).split(".")[0])
+    return sorted(names)
+
+
+@cache
+def _variable_pieces() -> list[str]:
+    pydantic_names = [name for name in dir(BaseModel) if not name.startswith("_")]
+    pieces = _PLAIN_VARIABLE_PIECES + _generated_names() + pydantic_names
+    # Variable names are lowercased, so `Drag` and `drag` are the same piece.
+    return sorted({piece.lower() for piece in pieces})
 
 
 def _accepted(raw: dict):
@@ -191,7 +245,7 @@ _project_ids = count()
 # broken too.
 @pytest.mark.filterwarnings("error")
 @settings(
-    max_examples=150,
+    max_examples=300,
     deadline=None,
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much],
 )
@@ -205,27 +259,10 @@ def test_accepted_problems_generate_consistent_code(raw):
     note(f"variables: {[v.name for v in problem.variables]}")
 
     package = f"gantry_prop_{next(_project_ids)}"
-    with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-        # ruff formatting costs a subprocess per file and doesn't change what's
-        # defined, so skip it to afford many examples.
-        for module in ("lib_generator", "scaffold_generator"):
-            stack.enter_context(
-                patch(
-                    f"gemseo_gantry.generator.{module}._format_code",
-                    lambda code, *_: code,
-                )
-            )
+    with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         project = root / package
-        lib_artifacts = generate_lib(problem, project)
-        scaffold_artifacts = generate_scaffold(
-            problem,
-            disciplines_into=project / "disciplines",
-            lib_dir=project / "lib",
-            executor_into=project,
-            import_root=root,
-            runnable=True,
-        )
+        lib_artifacts, scaffold_artifacts = _generate(problem, project, root)
 
         # Each lib module is written once: a clash would overwrite silently.
         expected = {

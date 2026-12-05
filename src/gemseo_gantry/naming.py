@@ -160,10 +160,3 @@ def lib_modules(
         (scenario_filename(module), f"scenario {name!r}") for name, module in scenarios
     ]
     return [(filename.removesuffix(".py"), origin) for filename, origin in pairs]
-
-
-# Names the generated IO module already uses inside the classes whose fields are
-# the variables: the ``self`` argument and ``super()`` call of
-# ``<Discipline>Outputs.__init__`` and the ``from_dict`` classmethod of
-# ``<Discipline>Inputs``. Must match discipline_io.jinja.
-IO_RESERVED_NAMES = frozenset({"self", "super", "from_dict"})

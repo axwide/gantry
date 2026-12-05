@@ -1249,7 +1249,7 @@ def test_variable_name_used_by_io_classes_rejected():
         _make(variables=[_var("Self"), _var("super"), _var("from dict")])
     )
     assert len(errors) == 3
-    assert all("generated IO classes" in e for e in errors)
+    assert all("IO classes already use" in e for e in errors)
 
 
 def test_variable_name_clashing_with_base_model_rejected():
