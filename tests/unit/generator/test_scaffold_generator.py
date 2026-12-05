@@ -584,3 +584,18 @@ def test_scaffold_allows_module_names_inside_a_package(tmp_path):
         scripts_dir=tmp_path,
     )
     assert (tmp_path / "disciplines" / "pathlib.py").exists()
+
+
+def test_jacobian_stub_skips_integer_variables(tmp_path):
+    from gemseo_gantry.generator.lib_generator import generate_lib
+    from gemseo_gantry.generator.scaffold_generator import generate_disciplines
+    from gemseo_gantry.parser.toml_parser import parse_toml
+
+    problem = parse_toml(Path(__file__).parents[2] / "fixtures" / "mixed_types.toml")
+    generate_lib(problem, tmp_path)
+    generate_disciplines(problem, tmp_path / "disciplines", tmp_path / "lib")
+    stub = (tmp_path / "disciplines" / "discipline_1.py").read_text(encoding="utf-8")
+    jacobian = stub.split("def _compute_jacobian")[1]
+
+    assert "self.jac[Var.Y][Var.X]" in jacobian
+    assert "Var.N]" not in jacobian

@@ -49,7 +49,8 @@
           _ = inputs.y_2
           _ = inputs.z
   
-          # One block per (output, input) pair, shaped (output size, input size).
+          # One block per (output, input) pair of float variables, shaped
+          # (output size, input size). GEMSEO doesn't differentiate integers.
           # d y_1 / d x_1
           self.jac[Var.Y_1][Var.X_1] = np.zeros((1, 1))
           # d y_1 / d y_2
@@ -109,7 +110,8 @@
           _ = inputs.y_1
           _ = inputs.z
   
-          # One block per (output, input) pair, shaped (output size, input size).
+          # One block per (output, input) pair of float variables, shaped
+          # (output size, input size). GEMSEO doesn't differentiate integers.
           # d y_2 / d y_1
           self.jac[Var.Y_2][Var.Y_1] = np.zeros((1, 1))
           # d y_2 / d z
@@ -175,7 +177,8 @@
           _ = inputs.y_2
           _ = inputs.z
   
-          # One block per (output, input) pair, shaped (output size, input size).
+          # One block per (output, input) pair of float variables, shaped
+          # (output size, input size). GEMSEO doesn't differentiate integers.
           # d c_1 / d x_1
           self.jac[Var.C_1][Var.X_1] = np.zeros((1, 1))
           # d c_1 / d y_1

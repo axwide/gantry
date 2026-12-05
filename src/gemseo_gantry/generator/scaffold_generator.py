@@ -16,6 +16,7 @@ from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus, GeneratedArtif
 from gemseo_gantry.generator.import_paths import dotted_name, find_import_root
 from gemseo_gantry.generator.lib_generator import _format_code, first_party_roots
 from gemseo_gantry.model.data_model import (
+    DataType,
     FormulationType,
     ProblemDefinition,
     Variable,
@@ -171,13 +172,21 @@ def _check_no_shadowing(
         )
 
 
-def _sized(name: str, var_map: Mapping[str, Variable]) -> dict[str, str | int]:
-    """Pair a variable name with its dimension for the discipline template.
+def _sized(name: str, var_map: Mapping[str, Variable]) -> dict[str, str | int | bool]:
+    """Describe a variable for the discipline template.
 
-    A name missing from the problem's variable table is a scalar.
+    Gives its name, its dimension, and whether it's continuous: GEMSEO only
+    differentiates float variables, so the Jacobian stub skips the others. A
+    name missing from the problem's variable table is a float scalar.
     """
-    dimension = var_map[name].dimension if name in var_map else 1
-    return {"name": name, "dimension": dimension}
+    variable = var_map.get(name)
+    if variable is None:
+        return {"name": name, "dimension": 1, "continuous": True}
+    return {
+        "name": name,
+        "dimension": variable.dimension,
+        "continuous": variable.data_type is DataType.FLOAT,
+    }
 
 
 def generate_disciplines(
