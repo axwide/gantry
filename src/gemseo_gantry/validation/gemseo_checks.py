@@ -85,6 +85,13 @@ def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpa
             if value is not None
         }
         try:
+            default = var.default_value
+            if isinstance(default, list) and len(default) not in (1, var.dimension):
+                # GEMSEO only reports numpy's broadcasting error here.
+                raise ValueError(
+                    f"default_value has {len(default)} components but dimension "
+                    f"is {var.dimension}"
+                )
             space.add_variable(
                 var.name,
                 size=var.dimension,
