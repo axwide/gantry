@@ -5,6 +5,8 @@ exclusive mode, so scaffolding never overwrites or deletes a file, and a file
 that already exists is reported as skipped.
 """
 
+import sys
+from importlib.machinery import PathFinder
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
@@ -119,8 +121,9 @@ def _check_paths_distinct(
     disciplines_into: Path,
     executor_into: Path,
     lib_dir: Path,
+    import_root: Path,
 ) -> None:
-    """Raise unless every scaffold file gets a path of its own.
+    """Raise unless every scaffold file gets a path and a module name of its own.
 
     Output directories can coincide (``--disciplines-into`` and
     ``--executor-into``, or either and the lib directory), so a discipline
@@ -128,8 +131,9 @@ def _check_paths_distinct(
     existing file is skipped rather than overwritten, the clash would go unseen.
 
     Raises:
-        ScaffoldPathConflictError: If two files share a path, or a file would
-            land on one of lib's own files. Checked before anything is written.
+        ScaffoldPathConflictError: If two files share a path, a file would land on
+            one of lib's own files, or a file would hide another module. Checked
+            before anything is written.
     """
     planned: list[tuple[Path, str]] = []
     if "disciplines" in artifacts:
@@ -166,6 +170,37 @@ def _check_paths_distinct(
                 f"{path}. Rename one, or scaffold them into different directories."
             )
         owners[resolved] = owner
+    _check_no_shadowing(planned, lib_dir, {import_root, executor_into})
+
+
+def _check_no_shadowing(
+    planned: list[tuple[Path, str]], lib_dir: Path, top_level_dirs: set[Path]
+) -> None:
+    """Raise if a scaffold file would hide a module of the same name.
+
+    A file in the import root, or next to the executor (the script's directory
+    is first on ``sys.path``), is a top-level module. Named like the lib package
+    beside it, a standard-library module or an installed package, it would be
+    imported in their place, e.g. a discipline ``Pathlib`` or ``Numpy``.
+    """
+    top_level = {d.resolve() for d in top_level_dirs}
+    other_paths = [p for p in sys.path if p and Path(p).resolve() not in top_level]
+    for path, owner in planned:
+        if path.parent.resolve() not in top_level:
+            continue
+        module = path.stem
+        if lib_dir.parent.resolve() == path.parent.resolve() and module == lib_dir.name:
+            hidden = f"the generated lib package {lib_dir}"
+        elif module in sys.stdlib_module_names:
+            hidden = f"the standard-library module {module}"
+        elif PathFinder.find_spec(module, other_paths) is not None:
+            hidden = f"the installed module {module}"
+        else:
+            continue
+        raise ScaffoldPathConflictError(
+            f"The {owner} would be written to {path}, where it would hide {hidden}. "
+            "Rename it, or scaffold it into a package directory."
+        )
 
 
 def generate_disciplines(
@@ -433,8 +468,9 @@ def generate_scaffold(
     Raises:
         FileNotFoundError: If ``lib_dir`` lacks a module the requested seeds
             import. Checked before anything is written.
-        ScaffoldPathConflictError: If two files would share a path, or a file
-            would land on one of lib's. Checked before anything is written.
+        ScaffoldPathConflictError: If two files would share a path, a file would
+            land on one of lib's, or a file would hide another module. Checked
+            before anything is written.
         ImportPathError: If lib or the disciplines can't be imported from lib's
             import root. Checked before anything is written.
     """
@@ -443,8 +479,8 @@ def generate_scaffold(
     resolved_executor_into = (
         executor_into if executor_into is not None else disciplines_into.parent
     )
+    import_root = find_import_root(lib_dir)
     if artifacts & {"disciplines", "executor"}:
-        import_root = find_import_root(lib_dir)
         dotted_name(lib_dir, import_root)
         if "executor" in artifacts:
             dotted_name(disciplines_into, import_root)
@@ -454,6 +490,7 @@ def generate_scaffold(
         Path(disciplines_into),
         Path(resolved_executor_into),
         lib_dir,
+        import_root,
     )
 
     out: list[GeneratedArtifact] = []

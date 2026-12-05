@@ -581,6 +581,18 @@ def test_scenario_variable_hiding_a_constructor_is_rejected():
     assert "construct_root" in violation
 
 
+def test_scenarios_sharing_an_executor_variable_are_rejected():
+    # The settings variable of "X" is the scenario variable of "XFormulation".
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"])},
+        scenarios={"X": _scenario(["XFormulation"]), "XFormulation": _scenario(["d"])},
+    )
+    (violation,) = check_executor_name_collisions(parsed)
+    assert "'X'" in violation
+    assert "'XFormulation'" in violation
+    assert "x_formulation" in violation
+
+
 def test_distinct_executor_names_pass():
     parsed = _make(
         disciplines={"d": _disc(outputs=["y"])},

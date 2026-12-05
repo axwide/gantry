@@ -626,3 +626,44 @@ def test_scaffold_rejects_discipline_on_lib_file(tmp_path):
             artifacts=frozenset({"disciplines"}),
         )
     assert (tmp_path / "lib" / "variables.py").read_text(encoding="utf-8") == original
+
+
+@pytest.mark.parametrize(
+    ("discipline", "hidden"),
+    [
+        ("Lib", "generated lib package"),
+        ("Pathlib", "standard-library module pathlib"),
+        ("Numpy", "installed module numpy"),
+    ],
+)
+def test_scaffold_rejects_top_level_stub_hiding_a_module(tmp_path, discipline, hidden):
+    from gemseo_gantry.generator import generate_scaffold
+    from gemseo_gantry.generator.lib_generator import generate_lib
+    from gemseo_gantry.generator.scaffold_generator import ScaffoldPathConflictError
+
+    problem = _conflict_problem(discipline, "Root")
+    generate_lib(problem, tmp_path)
+    with pytest.raises(ScaffoldPathConflictError, match=hidden):
+        generate_scaffold(
+            problem,
+            disciplines_into=tmp_path,
+            lib_dir=tmp_path / "lib",
+            executor_into=tmp_path,
+        )
+    assert not (tmp_path / "execute_root.py").exists()
+
+
+def test_scaffold_allows_module_names_inside_a_package(tmp_path):
+    from gemseo_gantry.generator import generate_scaffold
+    from gemseo_gantry.generator.lib_generator import generate_lib
+
+    # disciplines/pathlib.py is imported as disciplines.pathlib, so it hides nothing.
+    problem = _conflict_problem("Pathlib", "Root")
+    generate_lib(problem, tmp_path)
+    generate_scaffold(
+        problem,
+        disciplines_into=tmp_path / "disciplines",
+        lib_dir=tmp_path / "lib",
+        executor_into=tmp_path,
+    )
+    assert (tmp_path / "disciplines" / "pathlib.py").exists()
