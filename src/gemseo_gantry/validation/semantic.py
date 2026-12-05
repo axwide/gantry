@@ -349,21 +349,6 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
             )
 
 
-def check_default_value_dimension(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that a list-valued default matches the dimension.
-
-    GEMSEO rejects bounds of the wrong length, but silently repeats a
-    one-element default to the variable's size, so gantry checks defaults.
-    """
-    return [
-        f"Variable {var.name!r}: default_value has {len(var.default_value)} "
-        f"element(s) but dimension is {var.dimension}"
-        for var in parsed.variables
-        if isinstance(var.default_value, list)
-        and len(var.default_value) != var.dimension
-    ]
-
-
 def _design_variables(parsed: TomlProblemDefinition):
     """Yield (name, Variable) for each variable used as a design variable."""
     design_var_names: set[str] = set()
@@ -534,7 +519,6 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     errors.extend(check_executor_name_collisions(parsed))
     errors.extend(check_nesting_formulation(parsed))
     errors.extend(check_root_exists(parsed))
-    errors.extend(check_default_value_dimension(parsed))
     errors.extend(check_objective_is_scalar(parsed))
     errors.extend(check_orphan_variables(parsed))
     errors.extend(check_discipline_inputs(parsed))

@@ -100,6 +100,16 @@ def test_variable_errors_name_the_variable(edit, expected):
     assert errors[0].startswith(expected)
 
 
+def test_one_element_default_is_broadcast():
+    assert _check(lambda raw: _var(raw, "z").update(default_value=[4.0])) == ([], [])
+
+
+def test_default_of_wrong_length_is_rejected():
+    errors, _ = _check(lambda raw: _var(raw, "z").update(default_value=[4.0, 3.0, 2.0]))
+    assert len(errors) == 1
+    assert errors[0].startswith("Variable 'z': ")
+
+
 def test_gemseo_accepts_equal_bounds():
     errors, _ = _check(
         lambda raw: _var(raw, "x").update(lower_bound=1.0, upper_bound=1.0)
