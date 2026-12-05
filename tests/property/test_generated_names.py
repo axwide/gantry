@@ -17,6 +17,7 @@ import importlib
 import sys
 import tempfile
 import tomllib
+from collections import Counter
 from contextlib import ExitStack
 from functools import cache
 from itertools import count
@@ -24,7 +25,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from hypothesis import HealthCheck, event, given, note, settings
+from hypothesis import HealthCheck, event, example, given, note, settings
 from hypothesis import strategies as st
 from pydantic import BaseModel
 
@@ -92,34 +93,22 @@ def _variable_names() -> st.SearchStrategy[str]:
     )
 
 
-@st.composite
-def problems(draw: st.DrawFn) -> dict:
-    """Draw a small, structurally valid problem with collision-prone names.
+def _problem(
+    discipline_names: list[str],
+    scenario_names: tuple[str, str],
+    design_vars: list[str],
+    outputs: list[str],
+    *,
+    nested: bool = False,
+) -> dict:
+    """Build a problem definition from its names.
 
-    Every discipline reads both design variables and writes one output; the first
-    output is the objective. Optionally the first discipline sits in a
-    sub-scenario of the root.
+    Every discipline reads both design variables and writes one output. When
+    ``nested``, the first discipline sits in a sub-scenario (the second scenario
+    name) of the root (the first one), and each scenario's objective is the
+    output of its first own discipline.
     """
-    discipline_names = draw(
-        st.lists(_names(_NAME_PIECES), min_size=1, max_size=3, unique=True)
-    )
-    root, sub = draw(
-        st.lists(_names(_NAME_PIECES), min_size=2, max_size=2, unique=True)
-    )
-    # Two design variables, so that each input class has a field after the
-    # first one (a clash can hide in the first field alone).
-    n_variables = len(discipline_names) + 2
-    design_vars = draw(
-        st.lists(
-            _variable_names(),
-            min_size=n_variables,
-            max_size=n_variables,
-            unique=True,
-        )
-    )
-    design_vars, outputs = design_vars[:2], design_vars[2:]
-    nested = draw(st.booleans()) and len(discipline_names) > 1
-
+    root, sub = scenario_names
     variables = [
         *(
             {
@@ -138,15 +127,66 @@ def problems(draw: st.DrawFn) -> dict:
         name: {"inputs": design_vars, "outputs": [out]}
         for name, out in zip(discipline_names, outputs, strict=True)
     }
-    scenario = {"design_variables": design_vars, "objective": {"variable": outputs[0]}}
+
+    def scenario(objective: str, members: list[str]) -> dict:
+        return {
+            "design_variables": design_vars,
+            "objective": {"variable": objective},
+            "disciplines": members,
+        }
+
     if nested:
+        # A scenario's objective must come from one of its own disciplines.
         scenarios = {
-            root: {**scenario, "disciplines": [sub, *discipline_names[1:]]},
-            sub: {**scenario, "disciplines": [discipline_names[0]]},
+            root: scenario(outputs[1], [sub, *discipline_names[1:]]),
+            sub: scenario(outputs[0], [discipline_names[0]]),
         }
     else:
-        scenarios = {root: {**scenario, "disciplines": discipline_names}}
+        scenarios = {root: scenario(outputs[0], discipline_names)}
     return {"disciplines": disciplines, "variables": variables, "scenarios": scenarios}
+
+
+def _with_variable(name: str) -> list[dict]:
+    """One-discipline problems with ``name`` as an input and as an output.
+
+    The input comes first, since a field clashes with what follows it (a
+    ``from_dict`` field becomes a default), and outputs are where the IO
+    classes' ``__init__`` parameters live.
+    """
+    return [
+        _problem(["Disc"], ("Root", "Sub"), [name, "x"], ["y"]),
+        _problem(["Disc"], ("Root", "Sub"), ["x", "z"], [name]),
+    ]
+
+
+@st.composite
+def problems(draw: st.DrawFn) -> dict:
+    """Draw a small, structurally valid problem with collision-prone names."""
+    discipline_names = draw(
+        st.lists(_names(_NAME_PIECES), min_size=1, max_size=3, unique=True)
+    )
+    root, sub = draw(
+        st.lists(_names(_NAME_PIECES), min_size=2, max_size=2, unique=True)
+    )
+    # Two design variables, so that each input class has a field after the
+    # first one (a clash can hide in the first field alone).
+    n_variables = len(discipline_names) + 2
+    design_vars = draw(
+        st.lists(
+            _variable_names(),
+            min_size=n_variables,
+            max_size=n_variables,
+            unique=True,
+        )
+    )
+    nested = draw(st.booleans()) and len(discipline_names) > 1
+    return _problem(
+        discipline_names,
+        (root, sub),
+        design_vars[:2],
+        design_vars[2:],
+        nested=nested,
+    )
 
 
 def _generate(problem, project: Path, import_root: Path):
@@ -217,43 +257,110 @@ def _accepted(raw: dict):
     return build_problem_definition(parsed)
 
 
-def _executor_shadowing(source: str) -> set[str]:
-    """Names that the executor's functions assign and also import or define."""
+def _executor_rebindings(source: str) -> list[str]:
+    """Names the executor binds more than once, in one scope or across two.
+
+    A module-level name comes from one import or definition, and a function
+    assigns each local once without hiding a module-level name, so every name
+    in the executor means one thing.
+    """
     tree = ast.parse(source)
-    module_names: set[str] = set()
+    module_names: list[str] = []
     for node in tree.body:
         if isinstance(node, ast.ImportFrom | ast.Import):
-            module_names |= {(a.asname or a.name).split(".")[0] for a in node.names}
+            module_names += [(a.asname or a.name).split(".")[0] for a in node.names]
         elif isinstance(node, ast.FunctionDef):
-            module_names.add(node.name)
-    local_names = {
-        target.id
-        for func in tree.body
-        if isinstance(func, ast.FunctionDef)
-        for node in ast.walk(func)
-        if isinstance(node, ast.Assign)
-        for target in node.targets
-        if isinstance(target, ast.Name)
-    }
-    return local_names & module_names
+            module_names.append(node.name)
+    rebound = [name for name, n in Counter(module_names).items() if n > 1]
+    for func in tree.body:
+        if not isinstance(func, ast.FunctionDef):
+            continue
+        local_names = Counter(
+            target.id
+            for node in ast.walk(func)
+            if isinstance(node, ast.Assign)
+            for target in node.targets
+            if isinstance(target, ast.Name)
+        )
+        rebound += [
+            name for name, n in local_names.items() if n > 1 or name in module_names
+        ]
+    return rebound
 
 
 _project_ids = count()
 
 
+# Every clash gantry is known to reject, so that each validation rule is tried
+# however the search goes. Hypothesis runs these before its own examples.
+_KNOWN_CLASHES = [
+    # Variables that clash with the generated grammar and IO classes or with
+    # pydantic (a BaseModel attribute, a method, its protected prefix alone),
+    # that start with a digit, or that become nothing.
+    *(
+        raw
+        for name in (
+            "self",
+            "super",
+            "from_dict",
+            "model_config",
+            "copy",
+            "model_dump",
+            "model dump extra",
+            "2",
+            "_",
+        )
+        for raw in _with_variable(name)
+    ),
+    # Discipline and scenario names that become nothing.
+    _problem(["-"], ("Root", "Sub"), ["x", "z"], ["y"]),
+    _problem(["Disc"], ("_", "Sub"), ["x", "z"], ["y"]),
+    # A scenario named like a discipline.
+    _problem(["Drag", "Lift"], ("Root", "Lift"), ["x", "z"], ["y1", "y2"], nested=True),
+    # Two variables with one field name.
+    _problem(["Disc"], ("Root", "Sub"), ["x a", "x-a"], ["y"]),
+    # A scenario module that is also a discipline's base module.
+    _problem(
+        ["Drag", "Lift"], ("Root", "DragBase"), ["x", "z"], ["y1", "y2"], nested=True
+    ),
+    # Executor names: a variable that hides a constructor, and one shared name.
+    _problem(
+        ["Drag", "Lift"],
+        ("Root", "ConstructRoot"),
+        ["x", "z"],
+        ["y1", "y2"],
+        nested=True,
+    ),
+    _problem(
+        ["Drag", "Lift"], ("X", "XFormulation"), ["x", "z"], ["y1", "y2"], nested=True
+    ),
+]
+
+
+def _with_known_clashes(test):
+    for raw in reversed(_KNOWN_CLASHES):
+        test = example(raw)(test)
+    return test
+
+
 # Generated code that warns on import (pydantic's field-name warnings) counts as
 # broken too.
 @pytest.mark.filterwarnings("error")
+# A fixed seed, so a CI run never fails on a draw that an earlier run didn't
+# make. Raise max_examples rather than reseed when the search needs to go wider.
 @settings(
+    derandomize=True,
     max_examples=300,
     deadline=None,
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much],
 )
+@_with_known_clashes
 @given(problems())
 def test_accepted_problems_generate_consistent_code(raw):
     problem = _accepted(raw)
     if problem is None:
         return
+    event("nested" if len(problem.scenarios) > 1 else "flat")
     note(f"disciplines: {[(d.name, d.module) for d in problem.disciplines]}")
     note(f"scenarios: {[(s.name, s.module) for s in problem.scenarios]}")
     note(f"variables: {[v.name for v in problem.variables]}")
@@ -287,7 +394,7 @@ def test_accepted_problems_generate_consistent_code(raw):
         for path in project.rglob("*.py"):
             compile(path.read_text(encoding="utf-8"), str(path), "exec")
         for path in project.glob("execute_*.py"):
-            assert _executor_shadowing(path.read_text(encoding="utf-8")) == set()
+            assert _executor_rebindings(path.read_text(encoding="utf-8")) == []
 
         sys.path.insert(0, str(root))
         try:
