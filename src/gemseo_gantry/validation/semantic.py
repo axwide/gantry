@@ -13,9 +13,18 @@ from collections.abc import Iterable
 from slugify import slugify
 
 from ..model.data_model import BILEVEL_FORMULATIONS, FormulationType
-from ..naming import constructor_name, executor_variables, lib_modules
+from ..naming import (
+    constructor_name,
+    executor_variables,
+    lib_modules,
+)
 from ..parser.toml_data_model import TomlProblemDefinition
 from ..parser.utils import pascalify, sanitize_identifier, snakify
+from ..reserved_names import (
+    PYDANTIC_PROTECTED_PREFIXES,
+    pydantic_reserved_names,
+    template_reserved_names,
+)
 
 
 def _normalize(name: str) -> str:
@@ -45,6 +54,53 @@ def check_has_variables(parsed: TomlProblemDefinition) -> list[str]:
     if not parsed.variables:
         return ["The [[variables]] section is required and must be non-empty."]
     return []
+
+
+def check_generatable_names(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that every name can become the identifiers gantry generates from it.
+
+    A name with no letters or digits normalizes to nothing. A variable becomes a
+    field of a pydantic grammar and of the generated IO classes, so it can't start
+    with an underscore (as a leading digit makes it), use a name those classes
+    already define, or reuse a ``BaseModel`` attribute or protected prefix.
+    """
+    violations = [
+        f"{label} name {key!r} has no letters or digits, so it can't become a "
+        "Python name"
+        for label, keys in (
+            ("Discipline", parsed.disciplines),
+            ("Scenario", parsed.scenarios),
+        )
+        for key in keys
+        if not pascalify(key)
+    ]
+    for variable in parsed.variables:
+        slug = slugify(variable.name, separator="_")
+        if not slug:
+            violations.append(
+                f"Variable name {variable.name!r} has no letters or digits, so it "
+                "can't become a Python name"
+            )
+        elif slug[0].isdigit():
+            violations.append(
+                f"Variable {variable.name!r} starts with a digit, and its grammar "
+                "field can't start with the underscore gantry would add; start "
+                "the name with a letter"
+            )
+        elif slug in template_reserved_names():
+            violations.append(
+                f"Variable {variable.name!r} becomes {slug!r}, which the generated "
+                "grammar or IO classes already use; rename the variable"
+            )
+        elif slug in pydantic_reserved_names() or slug.startswith(
+            PYDANTIC_PROTECTED_PREFIXES
+        ):
+            violations.append(
+                f"Variable {variable.name!r} becomes {slug!r}, which clashes with "
+                "pydantic's BaseModel attributes in the generated grammar; "
+                "rename the variable"
+            )
+    return violations
 
 
 def check_duplicate_variable_names(parsed: TomlProblemDefinition) -> list[str]:
@@ -640,8 +696,12 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     Raises:
         NotImplementedError: If the problem uses a feature gantry doesn't support yet.
     """
+    # The other checks normalize names, which fails on names that can't become
+    # identifiers, so report those alone.
+    errors = check_generatable_names(parsed)
+    if errors:
+        return errors, []
     assert_supported(parsed)
-    errors: list[str] = []
     warnings: list[str] = []
     errors.extend(check_has_disciplines(parsed))
     errors.extend(check_has_variables(parsed))
