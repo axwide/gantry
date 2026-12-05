@@ -1,0 +1,207 @@
+"""Check a parsed problem by building it in GEMSEO, without running anything.
+
+GEMSEO validates a lot while a design space or a scenario is built: bounds,
+sizes and default values, that the objective, constraints and observables are
+outputs, and that no function name is used twice. Rather than repeat those
+rules, gantry builds the problem from placeholder disciplines whose inputs and
+outputs come from the TOML, and reports what GEMSEO raises, prefixed with the
+TOML entry it came from.
+
+The problem's formulation settings live in the user's code, so scenarios are
+built with GEMSEO's default settings. Whether a bilevel formulation accepts a
+constraint depends on those settings, so those failures are warnings.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import Literal
+
+from gemseo import create_design_space, create_scenario
+from gemseo.enum import VariableType
+from gemseo.scenario import MDOScenario
+from gemseo.space import DesignSpace
+from gemseo.util.discipline import DummyDiscipline
+from pydantic import ValidationError
+
+from ..model.data_model import BILEVEL_FORMULATIONS, Constraint, DataType
+from ..parser.toml_data_model import TomlProblemDefinition, TomlScenario
+from .semantic import resolve, resolve_formulation
+
+# GEMSEO's variable type for each gantry data type.
+_VARIABLE_TYPES: dict[DataType, Literal[VariableType.REAL, VariableType.INTEGER]] = {
+    DataType.FLOAT: VariableType.REAL,
+    DataType.INTEGER: VariableType.INTEGER,
+}
+
+
+@dataclass
+class _Report:
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+def _message(exc: Exception) -> str:
+    """Return the readable part of an error GEMSEO raised."""
+    if isinstance(exc, ValidationError):
+        return "; ".join(
+            e["msg"].removeprefix("Value error, ")
+            for e in exc.errors(include_url=False)
+        )
+    return str(exc)
+
+
+@contextmanager
+def _quiet_gemseo() -> Iterator[None]:
+    """Silence GEMSEO's log while the throwaway problem is built."""
+    logger = logging.getLogger("gemseo")
+    level = logger.level
+    logger.setLevel(logging.ERROR)
+    try:
+        yield
+    finally:
+        logger.setLevel(level)
+
+
+def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpace:
+    """Add every variable to one design space, so GEMSEO checks them all.
+
+    Bounds and defaults are checked for every variable, not only the design
+    variables, so that turning a variable into a design variable later doesn't
+    surface new errors.
+    """
+    space = create_design_space()
+    for var in parsed.variables:
+        settings = {
+            name: value
+            for name, value in (
+                ("lower_bound", var.lower_bound),
+                ("upper_bound", var.upper_bound),
+                ("value", var.default_value),
+            )
+            if value is not None
+        }
+        try:
+            space.add_variable(
+                var.name,
+                size=var.dimension,
+                type_=_VARIABLE_TYPES[var.data_type],
+                **settings,
+            )
+        except (ValueError, TypeError) as exc:
+            report.errors.append(f"Variable {var.name!r}: {_message(exc)}")
+            # A stand-in without the rejected bounds and default, so the
+            # scenarios using the variable still get built and checked.
+            space.add_variable(
+                var.name, size=var.dimension, type_=_VARIABLE_TYPES[var.data_type]
+            )
+    return space
+
+
+class _ScenarioBuilder:
+    """Build each scenario once, sub-scenarios before the scenarios nesting them."""
+
+    def __init__(
+        self, parsed: TomlProblemDefinition, space: DesignSpace, report: _Report
+    ) -> None:
+        self._parsed = parsed
+        self._space = space
+        self._report = report
+        self._disciplines = {
+            key: DummyDiscipline(
+                key, input_names=disc.inputs, output_names=disc.outputs
+            )
+            for key, disc in parsed.disciplines.items()
+        }
+        self._built: dict[str, MDOScenario | None] = {}
+
+    def build(self, key: str) -> MDOScenario | None:
+        """Return the scenario, or None if it or one of its sub-scenarios failed."""
+        if key not in self._built:
+            # Marking it first also stops a nesting cycle from recursing forever.
+            self._built[key] = None
+            self._built[key] = self._build(key, self._parsed.scenarios[key])
+        return self._built[key]
+
+    def _build(self, key: str, scenario: TomlScenario) -> MDOScenario | None:
+        members: list[DummyDiscipline | MDOScenario] = []
+        for ref in scenario.disciplines:
+            if (sub_key := resolve(self._parsed.scenarios, ref)) is not None:
+                sub = self.build(sub_key)
+                if sub is None:
+                    # The sub-scenario's own failure is already reported.
+                    return None
+                members.append(sub)
+            elif (disc_key := resolve(self._parsed.disciplines, ref)) is not None:
+                members.append(self._disciplines[disc_key])
+
+        context = f"Scenario {key!r}"
+        try:
+            design_space = create_design_space()
+            for name in scenario.design_variables:
+                design_space.add_variables_from(self._space, name)
+            built = create_scenario(
+                members,  # pyright: ignore[reportArgumentType]  # the formulation picks the sub-scenarios out of the discipline list at runtime
+                scenario.objective.variable,
+                design_space,
+                name=key,
+                formulation_name=resolve_formulation(self._parsed, scenario).value,
+                maximize_objective=scenario.objective.maximize,
+            )
+        except (ValueError, TypeError, KeyError) as exc:
+            self._report.errors.append(f"{context}: {_message(exc)}")
+            return None
+
+        bilevel = resolve_formulation(self._parsed, scenario) in BILEVEL_FORMULATIONS
+        for toml_constraint in scenario.constraints:
+            constraint = Constraint(**toml_constraint.model_dump())
+            try:
+                built.add_constraint(
+                    constraint.variable,
+                    constraint_type=constraint.constraint_type,  # pyright: ignore[reportArgumentType]  # GEMSEO accepts the string literal at runtime
+                    value=constraint.value,
+                    positive=constraint.positive,
+                )
+            except ValueError as exc:
+                message = (
+                    f"{context}, constraint {constraint.variable!r}: {_message(exc)}"
+                )
+                if bilevel:
+                    self._report.warnings.append(
+                        f"{message} (with GEMSEO's default formulation settings; "
+                        "yours may place the constraint differently)"
+                    )
+                else:
+                    self._report.errors.append(message)
+        for observable in scenario.observables:
+            try:
+                built.add_observable(observable)
+            except ValueError as exc:
+                self._report.errors.append(
+                    f"{context}, observable {observable!r}: {_message(exc)}"
+                )
+        return built
+
+
+def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
+    """Build the problem in GEMSEO and report what GEMSEO rejects.
+
+    Run this only once the semantic checks pass: it relies on every reference
+    between TOML entries resolving.
+
+    Args:
+        parsed: The parsed TOML problem definition.
+
+    Returns:
+        The errors and the warnings, each naming the TOML entry it comes from.
+    """
+    report = _Report()
+    with _quiet_gemseo():
+        space = _variable_space(parsed, report)
+        builder = _ScenarioBuilder(parsed, space, report)
+        for key in parsed.scenarios:
+            builder.build(key)
+    return report.errors, report.warnings
