@@ -54,10 +54,10 @@ Validates, then rebuilds the generated package. Only the generated package direc
 ### `scaffold`
 
 ```bash
-gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR] [--import-root DIR] [--only ARTIFACTS]
+gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR] [--import-root DIR]
 ```
 
-Writes seed files that you own, then never touches them again. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again.
+Writes seed files that you own, then never touches them again. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again. Scaffold always writes every seed that is missing, so a seed you delete because you don't need it comes back on the next run.
 
 | Option | Description |
 |---|---|
@@ -65,7 +65,6 @@ Writes seed files that you own, then never touches them again. A file that alrea
 | `--executor-into` | Directory for the scenario executor (default: the TOML's directory). |
 | `--lib-dir` | The `lib` directory produced by `gantry build` (default: `<toml-dir>/lib`). Set this when you built with `--out` or `--lib-name`. Scaffold fails without writing anything if this directory lacks a module the seeds import, e.g. because `build` hasn't been run or is out of date. |
 | `--import-root` | The `sys.path` root used to compute the absolute import paths baked into the seeds (default: the current directory). |
-| `--only` | Generate only some artifacts: `d`/`disciplines`, `e`/`executor`, `l`/`loader`. Repeat or comma-separate, e.g. `--only d,e`. |
 
 ### `schema`
 

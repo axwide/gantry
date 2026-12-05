@@ -8,8 +8,6 @@ from typing import Annotated, Any
 import lazy_loader as lazy
 import typer
 from rich.console import Console
-from rich.markup import escape
-from rich.panel import Panel
 
 _gantry: Any = lazy.load("gemseo_gantry")
 
@@ -34,29 +32,6 @@ from ._result import (
 )
 
 console = Console()
-
-_ARTIFACT_ALIASES: dict[str, str] = {
-    "d": "disciplines",
-    "disciplines": "disciplines",
-    "e": "executor",
-    "executor": "executor",
-    "l": "loader",
-    "loader": "loader",
-}
-
-
-def _resolve_only(values: list[str]) -> frozenset[str]:
-    resolved: set[str] = set()
-    for val in values:
-        for part in val.split(","):
-            part = part.strip().lower()
-            if part not in _ARTIFACT_ALIASES:
-                raise ValueError(
-                    f"Unknown artifact '{part}'. "
-                    "Valid values: d/disciplines, e/executor, l/loader."
-                )
-            resolved.add(_ARTIFACT_ALIASES[part])
-    return frozenset(resolved)
 
 
 def _scaffold_failure_diagnostic(exc: Exception) -> Diagnostic:
@@ -120,18 +95,6 @@ def scaffold(
             show_default="cwd",
         ),
     ] = None,
-    only: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--only",
-            help=(
-                "Generate only the specified artifacts. "
-                "Accepts d/disciplines, e/executor, l/loader. "
-                "Repeat or comma-separate: --only d,e or --only d --only e."
-            ),
-            show_default="all",
-        ),
-    ] = None,
     quiet: Annotated[
         bool,
         typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
@@ -191,22 +154,6 @@ def scaffold(
     resolved_import_root = import_root or Path.cwd()
 
     try:
-        artifacts = _resolve_only(only) if only else _gantry.ALL_ARTIFACTS
-    except ValueError as exc:
-        diag = Diagnostic("usage", str(exc))
-        if json_mode:
-            emit_json(
-                CliResult(
-                    invocation=invocation_from_ctx(ctx, toml=toml_path.name),
-                    success=False,
-                    errors=[diag],
-                )
-            )
-        else:
-            console.print(Panel(f"[red]Error:[/red] {escape(str(exc))}", style="red"))
-        raise typer.Exit(code=1) from None
-
-    try:
         with make_spinner(console, "Scaffolding…", quiet=quiet, json_mode=json_mode):
             output = _gantry.generate_scaffold(
                 val_result.problem,
@@ -214,7 +161,6 @@ def scaffold(
                 lib_dir=resolved_lib_dir,
                 executor_into=resolved_executor_into,
                 import_root=resolved_import_root,
-                artifacts=artifacts,
             )
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001

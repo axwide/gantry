@@ -374,25 +374,6 @@ def test_scaffold_all_artifacts(problem_def, tmp_path):
     assert len(disc_written) > 0
 
 
-def test_scaffold_only_disciplines(problem_def, tmp_path):
-    from gemseo_gantry.generator.lib_generator import generate_lib
-    from gemseo_gantry.generator.scaffold_generator import generate_scaffold
-
-    generate_lib(problem_def, tmp_path / "out")
-    arts = generate_scaffold(
-        problem_def,
-        disciplines_into=tmp_path / "disciplines",
-        lib_dir=tmp_path / "out" / "lib",
-        import_root=tmp_path,
-        artifacts=frozenset({"disciplines"}),
-    )
-
-    kinds = {a.kind for a in arts}
-    assert ArtifactKind.DISCIPLINE_SCAFFOLD in kinds
-    assert ArtifactKind.EXECUTOR not in kinds
-    assert ArtifactKind.POSTPROCESSOR not in kinds
-
-
 def test_scaffold_never_overwrites_edited_disciplines(problem_def, tmp_path):
     from gemseo_gantry.generator.lib_generator import generate_lib
     from gemseo_gantry.generator.scaffold_generator import generate_scaffold
@@ -400,13 +381,11 @@ def test_scaffold_never_overwrites_edited_disciplines(problem_def, tmp_path):
     generate_lib(problem_def, tmp_path / "out")
     disciplines_into = tmp_path / "disciplines"
     lib_dir = tmp_path / "out" / "lib"
-    artifacts = frozenset({"disciplines"})
     generate_scaffold(
         problem_def,
         disciplines_into=disciplines_into,
         lib_dir=lib_dir,
         import_root=tmp_path,
-        artifacts=artifacts,
     )
     edited = disciplines_into / f"{DISCIPLINE_MODULES[0]}.py"
     edited.write_text("# edited", encoding="utf-8")
@@ -416,7 +395,6 @@ def test_scaffold_never_overwrites_edited_disciplines(problem_def, tmp_path):
         disciplines_into=disciplines_into,
         lib_dir=lib_dir,
         import_root=tmp_path,
-        artifacts=artifacts,
     )
 
     disc_arts = [a for a in arts2 if a.kind is ArtifactKind.DISCIPLINE_SCAFFOLD]
@@ -518,51 +496,14 @@ def test_scaffold_stale_lib_lists_missing_modules(problem_def, tmp_path):
     assert not (tmp_path / "disciplines").exists()
 
 
-def test_scaffold_loader_only_does_not_need_lib(problem_def, tmp_path):
-    from gemseo_gantry.generator import generate_scaffold
-
-    arts = generate_scaffold(
-        problem_def,
-        disciplines_into=tmp_path / "disciplines",
-        lib_dir=tmp_path / "lib",
-        executor_into=tmp_path,
-        import_root=tmp_path,
-        artifacts=frozenset({"loader"}),
-    )
-
-    assert {a.kind for a in arts} == {ArtifactKind.POSTPROCESSOR}
-
-
-def test_scaffold_disciplines_only_ignores_scenario_modules(problem_def, tmp_path):
-    from gemseo_gantry.generator import generate_scaffold
-    from gemseo_gantry.generator.lib_generator import generate_lib
-
-    generate_lib(problem_def, tmp_path)
-    for scenario in problem_def.scenarios:
-        (tmp_path / "lib" / f"{scenario.module}.py").unlink()
-
-    arts = generate_scaffold(
-        problem_def,
-        disciplines_into=tmp_path / "disciplines",
-        lib_dir=tmp_path / "lib",
-        import_root=tmp_path,
-        artifacts=frozenset({"disciplines"}),
-    )
-
-    assert {a.kind for a in arts} == {ArtifactKind.DISCIPLINE_SCAFFOLD}
-
-
 def test_required_lib_modules_are_all_generated_by_build(problem_def, tmp_path):
     """Guards against drift between what build writes and what scaffold expects."""
     from gemseo_gantry.generator.lib_generator import generate_lib
-    from gemseo_gantry.generator.scaffold_generator import (
-        ALL_ARTIFACTS,
-        required_lib_modules,
-    )
+    from gemseo_gantry.generator.scaffold_generator import required_lib_modules
 
     built = {a.path.name for a in generate_lib(problem_def, tmp_path)}
 
-    required = required_lib_modules(problem_def, ALL_ARTIFACTS)
+    required = required_lib_modules(problem_def)
     assert required
     assert set(required) <= built
 
@@ -636,7 +577,6 @@ def test_scaffold_rejects_discipline_on_lib_file(tmp_path):
             disciplines_into=tmp_path / "lib",
             lib_dir=tmp_path / "lib",
             import_root=tmp_path,
-            artifacts=frozenset({"disciplines"}),
         )
     assert (tmp_path / "lib" / "variables.py").read_text(encoding="utf-8") == original
 
