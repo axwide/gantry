@@ -22,7 +22,10 @@ _jinja2: Any = lazy.load("jinja2")
 # The placeholder variable. Any identifier works as long as the templates don't
 # use it themselves.
 _FIELD = "gantry_placeholder_field"
-_FIELD_TYPE = "NDArrayPydantic"
+# The integer annotation, since it reads more names (``np``) than the float one.
+# Another field's annotation reads them in the same class body, so a field with
+# a default bound to one of them breaks every field after it.
+_FIELD_TYPE = "NDArrayPydantic[np.int64]"
 
 # Templates whose classes take the variables as fields, with what they need to
 # render one field on each side through every branch.
