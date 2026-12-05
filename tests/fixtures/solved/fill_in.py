@@ -9,7 +9,9 @@ spots through the scaffold's ``TODO(gantry)`` tags, not the text around them:
 - In each ``disciplines/<module>.py``, the block between
   ``# TODO(gantry): begin compute`` and ``# TODO(gantry): end compute`` becomes
   a call to ``COMPUTE["<Class>"]`` from the fixture's ``physics.py``, keyed by
-  the discipline class the stub defines.
+  the discipline class the stub defines. The ``jacobian`` block is left as
+  generated: the executor approximates every discipline's Jacobian, so GEMSEO
+  never calls it.
 - In the executor, each assignment under a ``# TODO(gantry)`` line whose
   target is named in the fixture's ``fill_in.toml`` ``[executor]`` table gets
   that table's value instead.
@@ -37,14 +39,19 @@ _BLOCK = re.compile(
 
 
 def fill_in_stub(stub: Path) -> None:
-    """Replace the stub's ``compute`` block with a call into ``physics.py``."""
+    """Replace the stub's ``compute`` block with a call into ``physics.py``.
+
+    The ``jacobian`` block must be there too, but stays as generated.
+    """
     text = stub.read_text()
     (name,) = (
         node.name for node in ast.parse(text).body if isinstance(node, ast.ClassDef)
     )
     blocks = {m["key"]: m for m in _BLOCK.finditer(text)}
-    if set(blocks) != {"compute"}:
-        sys.exit(f"{stub}: expected one 'compute' block, found {sorted(blocks)}")
+    if set(blocks) != {"compute", "jacobian"}:
+        sys.exit(
+            f"{stub}: expected 'compute' and 'jacobian' blocks, found {sorted(blocks)}"
+        )
     match = blocks["compute"]
     indent = match["indent"]
     body = (

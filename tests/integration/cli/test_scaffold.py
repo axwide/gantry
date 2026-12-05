@@ -224,8 +224,12 @@ def test_scaffold_runnable_writes_placeholder_stubs(tmp_path):
     assert result.exit_code == 0
     drag_stub = tmp_path / "disciplines" / "drag.py"
     assert drag_stub.exists()
-    content = drag_stub.read_text(encoding="utf-8")
-    assert "NotImplementedError" not in content
+    run_part, jacobian_part = drag_stub.read_text(encoding="utf-8").split(
+        "def _compute_jacobian"
+    )
+    assert "NotImplementedError" not in run_part
+    # The Jacobian stub raises either way; --runnable only covers _run.
+    assert "raise NotImplementedError" in jacobian_part
 
 
 def test_scaffold_runnable_without_disciplines_is_rejected(tmp_path):
