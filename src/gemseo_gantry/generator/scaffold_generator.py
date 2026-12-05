@@ -102,10 +102,6 @@ def _check_lib_built(
 ) -> None:
     """Raise ``FileNotFoundError`` unless ``lib_dir`` has every required module."""
     required = required_lib_modules(problem, artifacts)
-    if required:
-        # lib's own __init__.py is what marks it as a package; without it the
-        # import root would be lib itself.
-        required = ["__init__.py", *required]
     missing = sorted(name for name in required if not (lib_dir / name).is_file())
     if not missing:
         return
