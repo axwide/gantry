@@ -40,7 +40,7 @@ class {{ discipline_name }}({{ discipline_name }}Base):
     def _compute_jacobian(
         self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
     ) -> None:
-        inputs = {{ discipline_name }}Inputs.from_dict(self.io.data)
+        inputs = {{ discipline_name }}Inputs.from_dict(self.io.input_data)
         _ = self._init_jacobian(input_names, output_names)
 
         # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
