@@ -383,6 +383,20 @@ def test_default_values_broadcasts_scalar():
     assert v.default_values() == [1.5, 1.5]
 
 
+def test_default_values_broadcasts_one_element_list():
+    from gemseo_gantry.model.data_model import Variable
+
+    v = Variable(name="x", data_type="float", dimension=3, default_value=[1.5])
+    assert v.default_values() == [1.5, 1.5, 1.5]
+
+
+def test_one_element_bound_list_is_not_broadcast():
+    from gemseo_gantry.model.data_model import Variable
+
+    v = Variable(name="x", data_type="float", dimension=2, lower_bound=[1.5])
+    assert v.lower_bounds() == [1.5]
+
+
 def test_default_values_none_stays_none():
     from gemseo_gantry.model.data_model import Variable
 

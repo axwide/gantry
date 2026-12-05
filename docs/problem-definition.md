@@ -35,6 +35,8 @@ default_value = 1.0
 
 Discipline and scenario names become Python identifiers. Words are split at spaces, punctuation and case changes, so `beam_mass`, `beam mass` and `BeamMass` all generate a `BeamMass` class in a `beam_mass.py` module. Acronyms count as one word: `MDAThing` gives `MdaThing` and `mda_thing.py`.
 
+Variable names become fields of the generated pydantic grammars and IO classes, lowercased, with spaces and punctuation turned into underscores. So a variable name must start with a letter, can't be `self`, `super` or `from_dict` (the IO classes use those), and can't reuse a pydantic `BaseModel` attribute such as `copy`, `model_config` or anything starting with `model_dump` or `model_validate`. `gantry validate` reports any name that breaks these rules.
+
 ## Disciplines
 
 | Key | Required | Description |
@@ -76,7 +78,7 @@ Every variable referenced by a discipline or scenario must be declared.
 | `dimension` | yes | Number of components. |
 | `unit` | no | Physical unit (a warning is reported if missing). |
 | `description` | no | Human-readable description, carried into generated docstrings. |
-| `lower_bound`, `upper_bound` | no | Bounds for design variables. Omitted bounds mean -inf / +inf. |
+| `lower_bound`, `upper_bound` | no | Bounds, used when the variable is a design variable. Any variable may set them, so switching a variable to or from a design variable needs no other edit. Equal bounds give a warning, since they pin the variable to a constant. Omitted bounds mean -inf / +inf. |
 | `default_value` | for design variables | Starting point. Required for design variables; optional for everything else. |
 
 Bounds and defaults take a scalar, which is broadcast across the variable's `dimension`, or a list giving per-component values.

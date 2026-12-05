@@ -4,8 +4,7 @@ from io import StringIO
 
 from rich.console import Console
 
-from gemseo_gantry.cli._common import ResolveError
-from gemseo_gantry.cli._render import emit_human, render_resolve_error
+from gemseo_gantry.cli._render import emit_human
 
 
 def _console() -> tuple[Console, StringIO]:
@@ -13,26 +12,20 @@ def _console() -> tuple[Console, StringIO]:
     return Console(file=buf, force_terminal=False), buf
 
 
-def test_render_resolve_error_rich_mode() -> None:
-    """Human path writes a Rich panel to console."""
-    console, buf = _console()
-    exc = ResolveError("no .toml file found")
-
-    render_resolve_error(exc, console)
-
-    output = buf.getvalue()
-    assert "no .toml file found" in output
-
-
 def test_emit_human_diagram_rich_failure() -> None:
-    from gemseo_gantry.cli._result import CliResult, Diagnostic, Invocation
+    from gemseo_gantry.cli._result import (
+        CliResult,
+        Diagnostic,
+        DiagnosticCode,
+        Invocation,
+    )
 
     console, buf = _console()
     emit_human(
         CliResult(
             invocation=Invocation(command=["diagram", "n2"]),
             success=False,
-            errors=[Diagnostic("usage", "something went wrong")],
+            errors=[Diagnostic(DiagnosticCode.INTERNAL, "something went wrong")],
         ),
         console,
     )
@@ -90,14 +83,21 @@ def test_emit_human_validate_valid_reads_source() -> None:
 
 def test_emit_human_validate_file_not_found() -> None:
     from gemseo_gantry.cli._render import emit_human
-    from gemseo_gantry.cli._result import CliResult, Diagnostic, Invocation
+    from gemseo_gantry.cli._result import (
+        CliResult,
+        Diagnostic,
+        DiagnosticCode,
+        Invocation,
+    )
 
     console, buf = _console()
     emit_human(
         CliResult(
             invocation=Invocation(command=["validate"], params={"toml": "ghost.toml"}),
             success=False,
-            errors=[Diagnostic("file_not_found", "File not found: ghost.toml")],
+            errors=[
+                Diagnostic(DiagnosticCode.TOML_NOT_FOUND, "File not found: ghost.toml")
+            ],
         ),
         console,
     )

@@ -24,7 +24,7 @@ def test_scaffold_json_success(tmp_wd):
     assert "discipline_scaffold" in kinds
     assert "executor" in kinds
     assert "postprocessor" in kinds
-    # executor and loader for the same scenario are distinct paths, not duplicates
+    # executor and post-processing script for the same scenario are distinct paths, not duplicates
     paths = [a["path"] for a in data["artifacts"]]
     assert len(paths) == len(set(paths))
     assert all(a["status"] in ("written", "skipped") for a in data["artifacts"])
@@ -47,5 +47,34 @@ def test_scaffold_json_without_build_is_usage_error(tmp_wd):
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)
     assert data["success"] is False
-    assert [e["type"] for e in data["errors"]] == ["usage"]
+    assert [e["code"] for e in data["errors"]] == ["lib_not_found"]
     assert "--lib-dir" in data["errors"][0]["message"]
+
+
+def _without_dry_run(data: dict) -> dict:
+    data["invocation"]["params"].pop("dry-run")
+    return data
+
+
+def test_scaffold_dry_run_reports_the_real_artifacts_and_writes_nothing(tmp_wd):
+    _setup(tmp_wd)
+    runner.invoke(app, ["build", "problem.toml"])
+    before = sorted(tmp_wd.rglob("*"))
+    dry = runner.invoke(app, ["scaffold", "problem.toml", "-j", "--dry-run"])
+    assert dry.exit_code == 0
+    assert sorted(tmp_wd.rglob("*")) == before
+    real = runner.invoke(app, ["scaffold", "problem.toml", "-j"])
+    assert _without_dry_run(assert_valid_envelope(dry.stdout)) == _without_dry_run(
+        assert_valid_envelope(real.stdout)
+    )
+
+
+def test_scaffold_dry_run_without_build_fails_like_a_real_run(tmp_wd):
+    _setup(tmp_wd)
+    dry = runner.invoke(app, ["scaffold", "problem.toml", "-j", "--dry-run"])
+    real = runner.invoke(app, ["scaffold", "problem.toml", "-j"])
+    assert dry.exit_code == real.exit_code == 1
+    assert (
+        assert_valid_envelope(dry.stdout)["errors"]
+        == (assert_valid_envelope(real.stdout)["errors"])
+    )

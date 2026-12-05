@@ -1,3 +1,4 @@
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -22,7 +23,7 @@ PYRIGHT_SUPPRESS_RULES: dict[str, str] = {
     "reportUnusedParameter": "none",
 }
 
-TOML_PATH = Path(__file__).parent / "fixtures" / "vleo.toml"
+TOML_PATH = Path(__file__).parent / "fixtures" / "sellar.toml"
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 
@@ -78,3 +79,24 @@ def temp_generated_dir():
                 if key == "generated" or key.startswith("generated."):
                     sys.modules.pop(key, None)
             sys.path.remove(str(temp_path))
+
+
+_RAISE_NOT_IMPLEMENTED = re.compile(r"^[ \t]*raise NotImplementedError\n", re.MULTILINE)
+
+
+def run_placeholder_stubs(disciplines_dir: Path) -> None:
+    """Delete the ``raise NotImplementedError`` from each scaffolded stub's ``_run``.
+
+    The stubs already build zero-filled outputs before raising, so this is the one
+    edit that lets a fresh scaffold run end to end. The ``_compute_jacobian`` stub
+    keeps its raise: GEMSEO doesn't call it while gradients are approximated. Tests
+    that only check that generated code runs on GEMSEO use it; tests that check the
+    numbers fill in real physics with ``tests/fixtures/solved/fill_in.py`` instead.
+    """
+    stubs = [p for p in disciplines_dir.glob("*.py") if p.name != "__init__.py"]
+    assert stubs, f"no scaffolded stubs in {disciplines_dir}"
+    for stub in stubs:
+        run, jacobian = stub.read_text(encoding="utf-8").split("def _compute_jacobian")
+        run, count = _RAISE_NOT_IMPLEMENTED.subn("", run)
+        assert count == 1, f"{stub}: expected one raise NotImplementedError in _run"
+        stub.write_text(f"{run}def _compute_jacobian{jacobian}", encoding="utf-8")

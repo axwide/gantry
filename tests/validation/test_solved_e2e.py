@@ -42,7 +42,7 @@ def test_solved_project_reaches_reference_optimum(solved, tmp_path):
     toml_path = tmp_path / f"{solved.name}.toml"
     shutil.copy(FIXTURES / toml_path.name, toml_path)
 
-    for command in (["build"], ["scaffold", "--import-root", str(tmp_path)]):
+    for command in (["build"], ["scaffold"]):
         result = _cli_runner.invoke(app, [*command, str(toml_path)])
         assert result.exit_code == 0, f"{command[0]} failed:\n{result.output}"
 
@@ -51,13 +51,16 @@ def test_solved_project_reaches_reference_optimum(solved, tmp_path):
     assert fill_in.returncode == 0, f"fill_in.py failed:\n{fill_in.stderr}"
 
     (executor,) = tmp_path.glob("execute_*.py")
-    (loader,) = tmp_path.glob("load_*.py")
-    for script in (executor, loader):
+    (postprocess,) = tmp_path.glob("postprocess_*.py")
+    for script in (executor, postprocess):
         proc = _run(script, cwd=tmp_path)
         assert proc.returncode == 0, (
             f"{script.name} failed (exit {proc.returncode}):\n"
             f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
         )
+    # The post-processing script writes its plots under output/<scenario>/.
+    scenario_module = postprocess.stem.removeprefix("postprocess_")
+    assert list((tmp_path / "output" / scenario_module).glob("*.png"))
 
     from gemseo.optimization import OptimizationProblem
 

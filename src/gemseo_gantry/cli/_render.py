@@ -7,13 +7,13 @@ from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 
-from ._common import ResolveError
 from ._result import (
     ArtifactKind,
     ArtifactStatus,
     CliResult,
     Command,
     Diagnostic,
+    DiagnosticCode,
 )
 
 
@@ -59,16 +59,16 @@ def _file_lines(paths: Iterable[object]) -> str:
 def _human_validate(result: CliResult, console: Console) -> None:
     render_warnings(result.warnings, console)
     panel_titles = {
-        "syntax": "Syntax error",
-        "structural": "Structural error",
-        "semantic": "Semantic error",
+        DiagnosticCode.TOML_SYNTAX: "Syntax error",
+        DiagnosticCode.TOML_STRUCTURE: "Structural error",
+        DiagnosticCode.TOML_SEMANTIC: "Semantic error",
     }
     file = str(result.invocation.params.get("toml") or "")
     if result.success:
         console.print(f"[green]✓[/green] {file} is valid")
         return
     for error in result.errors:
-        if error.type == "file_not_found":
+        if error.code is DiagnosticCode.TOML_NOT_FOUND:
             console.print(f"[red]✗[/red] File not found: {escape(file)}")
         else:
             error_text = "\n".join(
@@ -77,12 +77,23 @@ def _human_validate(result: CliResult, console: Console) -> None:
             console.print(
                 Panel(
                     error_text,
-                    title=panel_titles.get(error.type, "Validation error"),
+                    title=panel_titles.get(error.code, "Validation error"),
                     border_style="red",
                 )
             )
-    if result.errors and result.errors[0].type not in ("file_not_found", "usage"):
+    if result.errors and result.errors[0].code in panel_titles:
         console.print(f"[red]✗[/red] {file} is invalid")
+
+
+def _is_dry_run(result: CliResult) -> bool:
+    """Whether the command ran with ``--dry-run``."""
+    return bool(result.invocation.params.get("dry-run"))
+
+
+def _title(result: CliResult) -> str:
+    """Panel title naming the command, and saying so when nothing was written."""
+    title = f"gantry {' '.join(result.invocation.command)}"
+    return f"{title} (dry run)" if _is_dry_run(result) else title
 
 
 def _human_build(result: CliResult, console: Console) -> None:
@@ -94,12 +105,17 @@ def _human_build(result: CliResult, console: Console) -> None:
     file_list = _file_lines(Path(a.path).name for a in lib_artifacts)
     source = result.invocation.params.get("toml")
     source_line = f"\n[green]From:[/green] {source}" if source else ""
+    created, files = (
+        ("Would create", "Files that would be created")
+        if _is_dry_run(result)
+        else ("Created", "Files created")
+    )
     console.print(
         Panel(
-            f"[green]Created {lib_path.name}/ in[/green] {lib_path.parent}"
+            f"[green]{created} {lib_path.name}/ in[/green] {lib_path.parent}"
             f"{source_line}\n\n"
-            f"[green]Files created:[/green]\n{file_list}",
-            title="gantry build",
+            f"[green]{files}:[/green]\n{file_list}",
+            title=_title(result),
             style="green",
         )
     )
@@ -111,19 +127,32 @@ def _human_scaffold(result: CliResult, console: Console) -> None:
         return
     written = [a.path for a in result.artifacts if a.status is ArtifactStatus.WRITTEN]
     skipped = [a.path for a in result.artifacts if a.status is ArtifactStatus.SKIPPED]
+    would = "that would be " if _is_dry_run(result) else ""
     lines: list[str] = []
     if written:
-        lines.append(f"[green]Files written:[/green]\n{_file_lines(written)}")
+        lines.append(f"[green]Files {would}written:[/green]\n{_file_lines(written)}")
     if skipped:
         lines.append(
-            f"[yellow]Files skipped:[/yellow]\n[yellow]{_file_lines(skipped)}[/yellow]"
+            f"[yellow]Files {would}skipped:[/yellow]\n"
+            f"[yellow]{_file_lines(skipped)}[/yellow]"
         )
+    if result.next_steps:
+        steps = "\n".join(
+            f"  {escape(step.description)}:\n    [bold]{escape(step.command)}[/bold]"
+            for step in result.next_steps
+        )
+        lines.append(f"\n[cyan]Next:[/cyan]\n{steps}")
     console.print(
         Panel(
             "\n".join(lines) if lines else "Nothing to do.",
-            title="gantry scaffold",
+            title=_title(result),
             style="green",
         )
+    )
+    # Validation warnings were shown before scaffolding started.
+    render_warnings(
+        [w for w in result.warnings if w.code is not DiagnosticCode.VALIDATION_WARNING],
+        console,
     )
 
 
@@ -172,11 +201,6 @@ def _human_schema(result: CliResult, console: Console) -> None:
             style="green",
         )
     )
-
-
-def render_resolve_error(exc: ResolveError, console: Console) -> None:
-    """Render a resolve_toml failure for human output."""
-    console.print(Panel(f"[red]Error:[/red] {escape(str(exc))}", style="red"))
 
 
 def render_warnings(warnings: list[Diagnostic], console: Console) -> None:

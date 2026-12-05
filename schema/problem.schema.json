@@ -171,6 +171,7 @@
           "$ref": "#/$defs/DataType"
         },
         "dimension": {
+          "minimum": 1,
           "title": "Dimension",
           "type": "integer"
         },
@@ -257,6 +258,7 @@
       "additionalProperties": {
         "$ref": "#/$defs/TomlDiscipline"
       },
+      "minProperties": 1,
       "title": "Disciplines",
       "type": "object"
     },
@@ -264,6 +266,7 @@
       "items": {
         "$ref": "#/$defs/TomlVariable"
       },
+      "minItems": 1,
       "title": "Variables",
       "type": "array"
     },
@@ -276,7 +279,8 @@
     }
   },
   "required": [
-    "disciplines"
+    "disciplines",
+    "variables"
   ],
   "title": "TomlProblemDefinition",
   "type": "object",

@@ -1,8 +1,13 @@
 from pathlib import Path
 
+from gemseo import execute_post
 from gemseo.optimization import OptimizationProblem
+from gemseo.post import OptHistoryView_Settings
 
-problem = OptimizationProblem.from_hdf(Path(__file__).parent / "{{ results_filename }}")
+HERE = Path(__file__).parent
+OUTPUT_DIR = HERE / "output" / "{{ scenario_module }}"
+
+problem = OptimizationProblem.from_hdf(HERE / "{{ results_filename }}")
 dataset = problem.to_dataset()
 
 meta = dataset.misc["optimization_metadata"]
@@ -13,3 +18,9 @@ print("Constraints:        ", meta.output_name_to_constraint_names)
 print("Solution:           ", problem.solution)
 print()
 print(dataset)
+
+# TODO(gantry): placeholder post-processing
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+post = execute_post(
+    problem, settings_model=OptHistoryView_Settings(directory_path=OUTPUT_DIR)
+)

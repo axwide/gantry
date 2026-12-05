@@ -1,37 +1,35 @@
 # serializer version: 1
-# name: test_generate_disciplines[drag]
+# name: test_generate_disciplines[sellar_1]
   '''
   from collections.abc import Iterable
   
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.drag_base import DragBase
-  from generated.lib.drag_io import (
-      DragInputs,
-      DragOutputs,
+  from generated.lib.sellar_1_base import Sellar1Base
+  from generated.lib.sellar_1_io import (
+      Sellar1Inputs,
+      Sellar1Outputs,
   )
   from generated.lib.variables import Var
   
   
-  class Drag(DragBase):
+  class Sellar1(Sellar1Base):
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = DragInputs.from_dict(input_data)
+          inputs = Sellar1Inputs.from_dict(input_data)
   
           # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_bus
-          _ = inputs.a_panel
-          _ = inputs.cd
-          _ = inputs.f_thruster
-          _ = inputs.h
+          _ = inputs.x_1
+          _ = inputs.y_2
+          _ = inputs.z
   
           # Replace with actual computation
           out1 = np.zeros(1)
   
           # Gather outputs into the 'outputs' object
-          outputs = DragOutputs(
-              duty_cycle=out1,
+          outputs = Sellar1Outputs(
+              y_1=out1,
           )
           raise NotImplementedError
           # TODO(gantry): end compute
@@ -40,72 +38,59 @@
       def _compute_jacobian(
           self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
       ) -> None:
-          inputs = DragInputs.from_dict(self.io.data)
+          inputs = Sellar1Inputs.from_dict(self.io.data)
           _ = self._init_jacobian(input_names, output_names)
   
           # TODO(gantry): begin jacobian. Optional. Write analytic derivatives here,
           # then delete this discipline's set_jacobian_approximation() line in the
           # executor. Until then, the executor approximates them and never calls this.
           # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_bus
-          _ = inputs.a_panel
-          _ = inputs.cd
-          _ = inputs.f_thruster
-          _ = inputs.h
+          _ = inputs.x_1
+          _ = inputs.y_2
+          _ = inputs.z
   
           # One block per (output, input) pair, shaped (output size, input size).
-          # d duty_cycle / d a_bus
-          self.jac[Var.DUTY_CYCLE][Var.A_BUS] = np.zeros((1, 1))
-          # d duty_cycle / d a_panel
-          self.jac[Var.DUTY_CYCLE][Var.A_PANEL] = np.zeros((1, 1))
-          # d duty_cycle / d cd
-          self.jac[Var.DUTY_CYCLE][Var.CD] = np.zeros((1, 1))
-          # d duty_cycle / d f_thruster
-          self.jac[Var.DUTY_CYCLE][Var.F_THRUSTER] = np.zeros((1, 1))
-          # d duty_cycle / d h
-          self.jac[Var.DUTY_CYCLE][Var.H] = np.zeros((1, 1))
+          # d y_1 / d x_1
+          self.jac[Var.Y_1][Var.X_1] = np.zeros((1, 1))
+          # d y_1 / d y_2
+          self.jac[Var.Y_1][Var.Y_2] = np.zeros((1, 1))
+          # d y_1 / d z
+          self.jac[Var.Y_1][Var.Z] = np.zeros((1, 2))
           raise NotImplementedError
           # TODO(gantry): end jacobian
   
   '''
 # ---
-# name: test_generate_disciplines[link]
+# name: test_generate_disciplines[sellar_2]
   '''
   from collections.abc import Iterable
   
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.link_base import LinkBase
-  from generated.lib.link_io import (
-      LinkInputs,
-      LinkOutputs,
+  from generated.lib.sellar_2_base import Sellar2Base
+  from generated.lib.sellar_2_io import (
+      Sellar2Inputs,
+      Sellar2Outputs,
   )
   from generated.lib.variables import Var
   
   
-  class Link(LinkBase):
+  class Sellar2(Sellar2Base):
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = LinkInputs.from_dict(input_data)
+          inputs = Sellar2Inputs.from_dict(input_data)
   
           # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.d_min
-          _ = inputs.eb_n0_req
-          _ = inputs.f_carrier
-          _ = inputs.g_rx
-          _ = inputs.g_tx
-          _ = inputs.h
-          _ = inputs.p_tx
-          _ = inputs.t_pass
-          _ = inputs.t_sys
+          _ = inputs.y_1
+          _ = inputs.z
   
           # Replace with actual computation
           out1 = np.zeros(1)
   
           # Gather outputs into the 'outputs' object
-          outputs = LinkOutputs(
-              link_margin=out1,
+          outputs = Sellar2Outputs(
+              y_2=out1,
           )
           raise NotImplementedError
           # TODO(gantry): end compute
@@ -114,78 +99,62 @@
       def _compute_jacobian(
           self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
       ) -> None:
-          inputs = LinkInputs.from_dict(self.io.data)
+          inputs = Sellar2Inputs.from_dict(self.io.data)
           _ = self._init_jacobian(input_names, output_names)
   
           # TODO(gantry): begin jacobian. Optional. Write analytic derivatives here,
           # then delete this discipline's set_jacobian_approximation() line in the
           # executor. Until then, the executor approximates them and never calls this.
           # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.d_min
-          _ = inputs.eb_n0_req
-          _ = inputs.f_carrier
-          _ = inputs.g_rx
-          _ = inputs.g_tx
-          _ = inputs.h
-          _ = inputs.p_tx
-          _ = inputs.t_pass
-          _ = inputs.t_sys
+          _ = inputs.y_1
+          _ = inputs.z
   
           # One block per (output, input) pair, shaped (output size, input size).
-          # d link_margin / d d_min
-          self.jac[Var.LINK_MARGIN][Var.D_MIN] = np.zeros((1, 1))
-          # d link_margin / d eb_n0_req
-          self.jac[Var.LINK_MARGIN][Var.EB_N0_REQ] = np.zeros((1, 1))
-          # d link_margin / d f_carrier
-          self.jac[Var.LINK_MARGIN][Var.F_CARRIER] = np.zeros((1, 1))
-          # d link_margin / d g_rx
-          self.jac[Var.LINK_MARGIN][Var.G_RX] = np.zeros((1, 1))
-          # d link_margin / d g_tx
-          self.jac[Var.LINK_MARGIN][Var.G_TX] = np.zeros((1, 1))
-          # d link_margin / d h
-          self.jac[Var.LINK_MARGIN][Var.H] = np.zeros((1, 1))
-          # d link_margin / d p_tx
-          self.jac[Var.LINK_MARGIN][Var.P_TX] = np.zeros((1, 1))
-          # d link_margin / d t_pass
-          self.jac[Var.LINK_MARGIN][Var.T_PASS] = np.zeros((1, 1))
-          # d link_margin / d t_sys
-          self.jac[Var.LINK_MARGIN][Var.T_SYS] = np.zeros((1, 1))
+          # d y_2 / d y_1
+          self.jac[Var.Y_2][Var.Y_1] = np.zeros((1, 1))
+          # d y_2 / d z
+          self.jac[Var.Y_2][Var.Z] = np.zeros((1, 2))
           raise NotImplementedError
           # TODO(gantry): end jacobian
   
   '''
 # ---
-# name: test_generate_disciplines[mass]
+# name: test_generate_disciplines[sellar_system]
   '''
   from collections.abc import Iterable
   
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.mass_base import MassBase
-  from generated.lib.mass_io import (
-      MassInputs,
-      MassOutputs,
+  from generated.lib.sellar_system_base import SellarSystemBase
+  from generated.lib.sellar_system_io import (
+      SellarSystemInputs,
+      SellarSystemOutputs,
   )
   from generated.lib.variables import Var
   
   
-  class Mass(MassBase):
+  class SellarSystem(SellarSystemBase):
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = MassInputs.from_dict(input_data)
+          inputs = SellarSystemInputs.from_dict(input_data)
   
           # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.m_bus
-          _ = inputs.specific_mass_panel
+          _ = inputs.x_1
+          _ = inputs.y_1
+          _ = inputs.y_2
+          _ = inputs.z
   
           # Replace with actual computation
           out1 = np.zeros(1)
+          out2 = np.zeros(1)
+          out3 = np.zeros(1)
   
           # Gather outputs into the 'outputs' object
-          outputs = MassOutputs(
-              m_total=out1,
+          outputs = SellarSystemOutputs(
+              c_1=out1,
+              c_2=out2,
+              obj=out3,
           )
           raise NotImplementedError
           # TODO(gantry): end compute
@@ -194,469 +163,60 @@
       def _compute_jacobian(
           self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
       ) -> None:
-          inputs = MassInputs.from_dict(self.io.data)
+          inputs = SellarSystemInputs.from_dict(self.io.data)
           _ = self._init_jacobian(input_names, output_names)
   
           # TODO(gantry): begin jacobian. Optional. Write analytic derivatives here,
           # then delete this discipline's set_jacobian_approximation() line in the
           # executor. Until then, the executor approximates them and never calls this.
           # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.m_bus
-          _ = inputs.specific_mass_panel
+          _ = inputs.x_1
+          _ = inputs.y_1
+          _ = inputs.y_2
+          _ = inputs.z
   
           # One block per (output, input) pair, shaped (output size, input size).
-          # d m_total / d a_panel
-          self.jac[Var.M_TOTAL][Var.A_PANEL] = np.zeros((1, 1))
-          # d m_total / d m_bus
-          self.jac[Var.M_TOTAL][Var.M_BUS] = np.zeros((1, 1))
-          # d m_total / d specific_mass_panel
-          self.jac[Var.M_TOTAL][Var.SPECIFIC_MASS_PANEL] = np.zeros((1, 1))
+          # d c_1 / d x_1
+          self.jac[Var.C_1][Var.X_1] = np.zeros((1, 1))
+          # d c_1 / d y_1
+          self.jac[Var.C_1][Var.Y_1] = np.zeros((1, 1))
+          # d c_1 / d y_2
+          self.jac[Var.C_1][Var.Y_2] = np.zeros((1, 1))
+          # d c_1 / d z
+          self.jac[Var.C_1][Var.Z] = np.zeros((1, 2))
+          # d c_2 / d x_1
+          self.jac[Var.C_2][Var.X_1] = np.zeros((1, 1))
+          # d c_2 / d y_1
+          self.jac[Var.C_2][Var.Y_1] = np.zeros((1, 1))
+          # d c_2 / d y_2
+          self.jac[Var.C_2][Var.Y_2] = np.zeros((1, 1))
+          # d c_2 / d z
+          self.jac[Var.C_2][Var.Z] = np.zeros((1, 2))
+          # d obj / d x_1
+          self.jac[Var.OBJ][Var.X_1] = np.zeros((1, 1))
+          # d obj / d y_1
+          self.jac[Var.OBJ][Var.Y_1] = np.zeros((1, 1))
+          # d obj / d y_2
+          self.jac[Var.OBJ][Var.Y_2] = np.zeros((1, 1))
+          # d obj / d z
+          self.jac[Var.OBJ][Var.Z] = np.zeros((1, 2))
           raise NotImplementedError
           # TODO(gantry): end jacobian
   
   '''
 # ---
-# name: test_generate_disciplines[power]
-  '''
-  from collections.abc import Iterable
-  
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.lib.power_base import PowerBase
-  from generated.lib.power_io import (
-      PowerInputs,
-      PowerOutputs,
-  )
-  from generated.lib.variables import Var
-  
-  
-  class Power(PowerBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = PowerInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.duty_cycle
-          _ = inputs.eta_panel
-          _ = inputs.f_sun
-          _ = inputs.i_solar
-          _ = inputs.p_payload
-          _ = inputs.p_thruster
-          _ = inputs.p_tx
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = PowerOutputs(
-              power_margin=out1,
-          )
-          raise NotImplementedError
-          # TODO(gantry): end compute
-          return outputs
-  
-      def _compute_jacobian(
-          self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
-      ) -> None:
-          inputs = PowerInputs.from_dict(self.io.data)
-          _ = self._init_jacobian(input_names, output_names)
-  
-          # TODO(gantry): begin jacobian. Optional. Write analytic derivatives here,
-          # then delete this discipline's set_jacobian_approximation() line in the
-          # executor. Until then, the executor approximates them and never calls this.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.duty_cycle
-          _ = inputs.eta_panel
-          _ = inputs.f_sun
-          _ = inputs.i_solar
-          _ = inputs.p_payload
-          _ = inputs.p_thruster
-          _ = inputs.p_tx
-  
-          # One block per (output, input) pair, shaped (output size, input size).
-          # d power_margin / d a_panel
-          self.jac[Var.POWER_MARGIN][Var.A_PANEL] = np.zeros((1, 1))
-          # d power_margin / d duty_cycle
-          self.jac[Var.POWER_MARGIN][Var.DUTY_CYCLE] = np.zeros((1, 1))
-          # d power_margin / d eta_panel
-          self.jac[Var.POWER_MARGIN][Var.ETA_PANEL] = np.zeros((1, 1))
-          # d power_margin / d f_sun
-          self.jac[Var.POWER_MARGIN][Var.F_SUN] = np.zeros((1, 1))
-          # d power_margin / d i_solar
-          self.jac[Var.POWER_MARGIN][Var.I_SOLAR] = np.zeros((1, 1))
-          # d power_margin / d p_payload
-          self.jac[Var.POWER_MARGIN][Var.P_PAYLOAD] = np.zeros((1, 1))
-          # d power_margin / d p_thruster
-          self.jac[Var.POWER_MARGIN][Var.P_THRUSTER] = np.zeros((1, 1))
-          # d power_margin / d p_tx
-          self.jac[Var.POWER_MARGIN][Var.P_TX] = np.zeros((1, 1))
-          raise NotImplementedError
-          # TODO(gantry): end jacobian
-  
-  '''
-# ---
-# name: test_generate_disciplines_runnable[drag]
-  '''
-  from collections.abc import Iterable
-  
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.lib.drag_base import DragBase
-  from generated.lib.drag_io import (
-      DragInputs,
-      DragOutputs,
-  )
-  from generated.lib.variables import Var
-  
-  
-  class Drag(DragBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = DragInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_bus
-          _ = inputs.a_panel
-          _ = inputs.cd
-          _ = inputs.f_thruster
-          _ = inputs.h
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = DragOutputs(
-              duty_cycle=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-      def _compute_jacobian(
-          self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
-      ) -> None:
-          inputs = DragInputs.from_dict(self.io.data)
-          _ = self._init_jacobian(input_names, output_names)
-  
-          # TODO(gantry): begin jacobian. Optional. Write analytic derivatives here,
-          # then delete this discipline's set_jacobian_approximation() line in the
-          # executor. Until then, the executor approximates them and never calls this.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_bus
-          _ = inputs.a_panel
-          _ = inputs.cd
-          _ = inputs.f_thruster
-          _ = inputs.h
-  
-          # One block per (output, input) pair, shaped (output size, input size).
-          # d duty_cycle / d a_bus
-          self.jac[Var.DUTY_CYCLE][Var.A_BUS] = np.zeros((1, 1))
-          # d duty_cycle / d a_panel
-          self.jac[Var.DUTY_CYCLE][Var.A_PANEL] = np.zeros((1, 1))
-          # d duty_cycle / d cd
-          self.jac[Var.DUTY_CYCLE][Var.CD] = np.zeros((1, 1))
-          # d duty_cycle / d f_thruster
-          self.jac[Var.DUTY_CYCLE][Var.F_THRUSTER] = np.zeros((1, 1))
-          # d duty_cycle / d h
-          self.jac[Var.DUTY_CYCLE][Var.H] = np.zeros((1, 1))
-          raise NotImplementedError
-          # TODO(gantry): end jacobian
-  
-  '''
-# ---
-# name: test_generate_disciplines_runnable[link]
-  '''
-  from collections.abc import Iterable
-  
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.lib.link_base import LinkBase
-  from generated.lib.link_io import (
-      LinkInputs,
-      LinkOutputs,
-  )
-  from generated.lib.variables import Var
-  
-  
-  class Link(LinkBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = LinkInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.d_min
-          _ = inputs.eb_n0_req
-          _ = inputs.f_carrier
-          _ = inputs.g_rx
-          _ = inputs.g_tx
-          _ = inputs.h
-          _ = inputs.p_tx
-          _ = inputs.t_pass
-          _ = inputs.t_sys
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = LinkOutputs(
-              link_margin=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-      def _compute_jacobian(
-          self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
-      ) -> None:
-          inputs = LinkInputs.from_dict(self.io.data)
-          _ = self._init_jacobian(input_names, output_names)
-  
-          # TODO(gantry): begin jacobian. Optional. Write analytic derivatives here,
-          # then delete this discipline's set_jacobian_approximation() line in the
-          # executor. Until then, the executor approximates them and never calls this.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.d_min
-          _ = inputs.eb_n0_req
-          _ = inputs.f_carrier
-          _ = inputs.g_rx
-          _ = inputs.g_tx
-          _ = inputs.h
-          _ = inputs.p_tx
-          _ = inputs.t_pass
-          _ = inputs.t_sys
-  
-          # One block per (output, input) pair, shaped (output size, input size).
-          # d link_margin / d d_min
-          self.jac[Var.LINK_MARGIN][Var.D_MIN] = np.zeros((1, 1))
-          # d link_margin / d eb_n0_req
-          self.jac[Var.LINK_MARGIN][Var.EB_N0_REQ] = np.zeros((1, 1))
-          # d link_margin / d f_carrier
-          self.jac[Var.LINK_MARGIN][Var.F_CARRIER] = np.zeros((1, 1))
-          # d link_margin / d g_rx
-          self.jac[Var.LINK_MARGIN][Var.G_RX] = np.zeros((1, 1))
-          # d link_margin / d g_tx
-          self.jac[Var.LINK_MARGIN][Var.G_TX] = np.zeros((1, 1))
-          # d link_margin / d h
-          self.jac[Var.LINK_MARGIN][Var.H] = np.zeros((1, 1))
-          # d link_margin / d p_tx
-          self.jac[Var.LINK_MARGIN][Var.P_TX] = np.zeros((1, 1))
-          # d link_margin / d t_pass
-          self.jac[Var.LINK_MARGIN][Var.T_PASS] = np.zeros((1, 1))
-          # d link_margin / d t_sys
-          self.jac[Var.LINK_MARGIN][Var.T_SYS] = np.zeros((1, 1))
-          raise NotImplementedError
-          # TODO(gantry): end jacobian
-  
-  '''
-# ---
-# name: test_generate_disciplines_runnable[mass]
-  '''
-  from collections.abc import Iterable
-  
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.lib.mass_base import MassBase
-  from generated.lib.mass_io import (
-      MassInputs,
-      MassOutputs,
-  )
-  from generated.lib.variables import Var
-  
-  
-  class Mass(MassBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = MassInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.m_bus
-          _ = inputs.specific_mass_panel
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = MassOutputs(
-              m_total=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-      def _compute_jacobian(
-          self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
-      ) -> None:
-          inputs = MassInputs.from_dict(self.io.data)
-          _ = self._init_jacobian(input_names, output_names)
-  
-          # TODO(gantry): begin jacobian. Optional. Write analytic derivatives here,
-          # then delete this discipline's set_jacobian_approximation() line in the
-          # executor. Until then, the executor approximates them and never calls this.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.m_bus
-          _ = inputs.specific_mass_panel
-  
-          # One block per (output, input) pair, shaped (output size, input size).
-          # d m_total / d a_panel
-          self.jac[Var.M_TOTAL][Var.A_PANEL] = np.zeros((1, 1))
-          # d m_total / d m_bus
-          self.jac[Var.M_TOTAL][Var.M_BUS] = np.zeros((1, 1))
-          # d m_total / d specific_mass_panel
-          self.jac[Var.M_TOTAL][Var.SPECIFIC_MASS_PANEL] = np.zeros((1, 1))
-          raise NotImplementedError
-          # TODO(gantry): end jacobian
-  
-  '''
-# ---
-# name: test_generate_disciplines_runnable[power]
-  '''
-  from collections.abc import Iterable
-  
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.lib.power_base import PowerBase
-  from generated.lib.power_io import (
-      PowerInputs,
-      PowerOutputs,
-  )
-  from generated.lib.variables import Var
-  
-  
-  class Power(PowerBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = PowerInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.duty_cycle
-          _ = inputs.eta_panel
-          _ = inputs.f_sun
-          _ = inputs.i_solar
-          _ = inputs.p_payload
-          _ = inputs.p_thruster
-          _ = inputs.p_tx
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = PowerOutputs(
-              power_margin=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-      def _compute_jacobian(
-          self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
-      ) -> None:
-          inputs = PowerInputs.from_dict(self.io.data)
-          _ = self._init_jacobian(input_names, output_names)
-  
-          # TODO(gantry): begin jacobian. Optional. Write analytic derivatives here,
-          # then delete this discipline's set_jacobian_approximation() line in the
-          # executor. Until then, the executor approximates them and never calls this.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.duty_cycle
-          _ = inputs.eta_panel
-          _ = inputs.f_sun
-          _ = inputs.i_solar
-          _ = inputs.p_payload
-          _ = inputs.p_thruster
-          _ = inputs.p_tx
-  
-          # One block per (output, input) pair, shaped (output size, input size).
-          # d power_margin / d a_panel
-          self.jac[Var.POWER_MARGIN][Var.A_PANEL] = np.zeros((1, 1))
-          # d power_margin / d duty_cycle
-          self.jac[Var.POWER_MARGIN][Var.DUTY_CYCLE] = np.zeros((1, 1))
-          # d power_margin / d eta_panel
-          self.jac[Var.POWER_MARGIN][Var.ETA_PANEL] = np.zeros((1, 1))
-          # d power_margin / d f_sun
-          self.jac[Var.POWER_MARGIN][Var.F_SUN] = np.zeros((1, 1))
-          # d power_margin / d i_solar
-          self.jac[Var.POWER_MARGIN][Var.I_SOLAR] = np.zeros((1, 1))
-          # d power_margin / d p_payload
-          self.jac[Var.POWER_MARGIN][Var.P_PAYLOAD] = np.zeros((1, 1))
-          # d power_margin / d p_thruster
-          self.jac[Var.POWER_MARGIN][Var.P_THRUSTER] = np.zeros((1, 1))
-          # d power_margin / d p_tx
-          self.jac[Var.POWER_MARGIN][Var.P_TX] = np.zeros((1, 1))
-          raise NotImplementedError
-          # TODO(gantry): end jacobian
-  
-  '''
-# ---
-# name: test_generate_scenario_executor_snapshot
+# name: test_generate_postprocess_script_snapshot
   '''
   from pathlib import Path
   
-  from gemseo.formulation import MDF_Settings
-  from gemseo.optimization import SLSQP_Settings
-  
-  from disciplines.drag import Drag
-  from disciplines.link import Link
-  from disciplines.mass import Mass
-  from disciplines.power import Power
-  from generated.lib.vleo import (
-      VleoDisciplines,
-      construct_vleo,
-  )
-  
-  
-  def execute_vleo():
-      # TODO(gantry): placeholder settings
-      vleo_formulation = MDF_Settings()
-      vleo_disciplines = VleoDisciplines(
-          Drag=Drag(),
-          Link=Link(),
-          Mass=Mass(),
-          Power=Power(),
-      )
-      # Finite differences, until you give a discipline its own Jacobian.
-      vleo_disciplines.Drag.set_jacobian_approximation()
-      vleo_disciplines.Link.set_jacobian_approximation()
-      vleo_disciplines.Mass.set_jacobian_approximation()
-      vleo_disciplines.Power.set_jacobian_approximation()
-      vleo = construct_vleo(
-          disciplines=vleo_disciplines,
-          formulation_settings_model=vleo_formulation,
-      )
-  
-      # TODO(gantry): placeholder settings
-      vleo_algorithm = SLSQP_Settings(max_iter=3)
-      # Or a design of experiments instead of an optimization:
-      # from gemseo.doe import LHS_Settings
-      # vleo_algorithm = LHS_Settings(n_samples=3)
-      _ = vleo.execute(vleo_algorithm)
-      return vleo
-  
-  
-  def main() -> None:
-      scenario = execute_vleo()
-      scenario.to_hdf(Path(__file__).parent / "vleo.h5")
-  
-  
-  if __name__ == "__main__":
-      main()
-  
-  '''
-# ---
-# name: test_generate_scenario_loader_snapshot
-  '''
-  from pathlib import Path
-  
+  from gemseo import execute_post
   from gemseo.optimization import OptimizationProblem
+  from gemseo.post import OptHistoryView_Settings
   
-  problem = OptimizationProblem.from_hdf(Path(__file__).parent / "vleo.h5")
+  HERE = Path(__file__).parent
+  OUTPUT_DIR = HERE / "output" / "sellar"
+  
+  problem = OptimizationProblem.from_hdf(HERE / "sellar.h5")
   dataset = problem.to_dataset()
   
   meta = dataset.misc["optimization_metadata"]
@@ -667,6 +227,64 @@
   print("Solution:           ", problem.solution)
   print()
   print(dataset)
+  
+  # TODO(gantry): placeholder post-processing
+  OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+  post = execute_post(
+      problem, settings_model=OptHistoryView_Settings(directory_path=OUTPUT_DIR)
+  )
+  
+  '''
+# ---
+# name: test_generate_scenario_executor_snapshot
+  '''
+  from pathlib import Path
+  
+  from gemseo.formulation import MDF_Settings
+  from gemseo.optimization import SLSQP_Settings
+  
+  from disciplines.sellar_1 import Sellar1
+  from disciplines.sellar_2 import Sellar2
+  from disciplines.sellar_system import SellarSystem
+  from generated.lib.sellar import (
+      SellarDisciplines,
+      construct_sellar,
+  )
+  
+  
+  def execute_sellar():
+      # TODO(gantry): placeholder settings
+      sellar_formulation = MDF_Settings()
+      sellar_disciplines = SellarDisciplines(
+          Sellar1=Sellar1(),
+          Sellar2=Sellar2(),
+          SellarSystem=SellarSystem(),
+      )
+      # Finite differences, until you give a discipline its own Jacobian.
+      sellar_disciplines.Sellar1.set_jacobian_approximation()
+      sellar_disciplines.Sellar2.set_jacobian_approximation()
+      sellar_disciplines.SellarSystem.set_jacobian_approximation()
+      sellar = construct_sellar(
+          disciplines=sellar_disciplines,
+          formulation_settings_model=sellar_formulation,
+      )
+  
+      # TODO(gantry): placeholder settings
+      sellar_algorithm = SLSQP_Settings(max_iter=3)
+      # Or a design of experiments instead of an optimization:
+      # from gemseo.doe import LHS_Settings
+      # sellar_algorithm = LHS_Settings(n_samples=3)
+      _ = sellar.execute(sellar_algorithm)
+      return sellar
+  
+  
+  def main() -> None:
+      scenario = execute_sellar()
+      scenario.to_hdf(Path(__file__).parent / "sellar.h5")
+  
+  
+  if __name__ == "__main__":
+      main()
   
   '''
 # ---

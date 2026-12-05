@@ -46,4 +46,32 @@ def test_build_json_bad_lib_name(tmp_wd):
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "invalid_lib_name"
+
+
+def _without_dry_run(data: dict) -> dict:
+    data["invocation"]["params"].pop("dry-run")
+    return data
+
+
+def test_build_dry_run_reports_the_real_artifacts_and_writes_nothing(tmp_wd):
+    _write_template(tmp_wd)
+    dry = runner.invoke(app, ["build", "problem.toml", "-j", "--dry-run"])
+    assert dry.exit_code == 0
+    assert [p.name for p in tmp_wd.iterdir()] == ["problem.toml"]
+    real = runner.invoke(app, ["build", "problem.toml", "-j"])
+    assert _without_dry_run(assert_valid_envelope(dry.stdout)) == _without_dry_run(
+        assert_valid_envelope(real.stdout)
+    )
+
+
+def test_build_dry_run_fails_like_a_real_run(tmp_wd):
+    _write_template(tmp_wd)
+    (tmp_wd / "lib").write_text("", encoding="utf-8")
+    dry = runner.invoke(app, ["build", "problem.toml", "-j", "--dry-run"])
+    real = runner.invoke(app, ["build", "problem.toml", "-j"])
+    assert dry.exit_code == real.exit_code == 1
+    assert (
+        assert_valid_envelope(dry.stdout)["errors"]
+        == (assert_valid_envelope(real.stdout)["errors"])
+    )

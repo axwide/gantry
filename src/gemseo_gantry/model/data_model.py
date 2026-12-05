@@ -81,7 +81,14 @@ class Variable(BaseModel):
         return _expand(self.upper_bound, self.dimension)
 
     def default_values(self) -> list[float] | None:
-        """Return the default value per element, or None if unset."""
+        """Return the default value per element, or None if unset.
+
+        Like GEMSEO's design space, a one-element list is repeated across the
+        dimension, just as a scalar is. Bounds don't get this: GEMSEO rejects
+        a one-element bound list for a larger variable.
+        """
+        if isinstance(self.default_value, list) and len(self.default_value) == 1:
+            return self.default_value * self.dimension
         return _expand(self.default_value, self.dimension)
 
 
@@ -218,6 +225,22 @@ class ProblemDefinition(BaseModel):
         """Names in this scenario's disciplines that are real disciplines."""
         names = self._scenario_names
         return [d for d in scenario.disciplines if d not in names]
+
+    def sub_scenario_outputs_of(self, scenario: Scenario) -> set[str]:
+        """Outputs computed by the disciplines of this scenario's sub-scenarios.
+
+        A bilevel formulation can only hand a constraint down to a sub-scenario
+        that computes it. Nesting is one level deep, so only the sub-scenarios'
+        own disciplines count.
+        """
+        by_name = {d.name: d for d in self.disciplines}
+        scenarios = {s.name: s for s in self.scenarios}
+        return {
+            output
+            for sub_name in self.sub_scenario_names_of(scenario)
+            for disc_name in self.plain_discipline_names_of(scenarios[sub_name])
+            for output in by_name[disc_name].outputs
+        }
 
     @property
     def sub_scenario_names(self) -> set[str]:
