@@ -7,6 +7,7 @@ from gemseo_gantry.parser.toml_data_model import (
     TomlVariable,
 )
 from gemseo_gantry.validation.semantic import (
+    assert_supported,
     check_bound_dimensions,
     check_constraint_outputs,
     check_default_value_in_bounds,
@@ -28,6 +29,7 @@ from gemseo_gantry.validation.semantic import (
     check_objective_is_scalar,
     check_observable_outputs,
     check_orphan_variables,
+    check_root_exists,
     check_scenario_disciplines,
     check_variable_bounds,
     check_variable_refs,
@@ -318,6 +320,22 @@ def test_scenario_reference_by_class_name_is_accepted():
         scenarios={"s": _scenario(["BeamMass"])},
     )
     assert check_scenario_disciplines(parsed) == []
+
+
+def test_sub_scenario_reference_spelled_differently_still_nests():
+    # The parser resolves "sub scenario" to the key "sub_scenario", so the nesting
+    # checks must too, or "sub_scenario" would look like a second root.
+    parsed = _make(
+        disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
+        variables=[_var("x"), _var("y")],
+        scenarios={
+            "root": _scenario(["sub scenario"]),
+            "sub_scenario": _scenario(["d"]),
+        },
+    )
+    assert check_scenario_disciplines(parsed) == []
+    assert_supported(parsed)  # no "multiple root scenarios" error
+    assert check_root_exists(parsed) == []
 
 
 def test_scenario_disciplines_ok():
