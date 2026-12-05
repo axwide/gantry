@@ -37,6 +37,7 @@ def test_cli_result_minimal_dump():
         "artifacts": [],
         "warnings": [],
         "errors": [],
+        "next_steps": [],
     }
 
 

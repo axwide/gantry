@@ -1,0 +1,160 @@
+"""Work out how generated code imports the user's files, and how to run it.
+
+Gantry doesn't ask where the project root is. It reads the layout the user
+already has: starting from the generated lib package, it walks up through the
+folders that have an ``__init__.py``. The first folder without one is the
+*import root*, the ``sys.path`` entry that makes lib importable. pytest and mypy
+use the same rule to name modules. Every absolute import in the scaffold is
+measured from that folder, so the generated code doesn't depend on the directory
+gantry was run from.
+"""
+
+from __future__ import annotations
+
+import keyword
+import os
+import tomllib
+from pathlib import Path
+
+
+class ImportPathError(ValueError):
+    """Raised when a scaffold directory can't be imported from the import root."""
+
+
+def find_import_root(package_dir: Path) -> Path:
+    """Return the import root of a package directory.
+
+    Args:
+        package_dir: A directory inside the user's code, typically the
+            generated lib package.
+
+    Returns:
+        The first directory, going up from ``package_dir`` (itself included),
+        that has no ``__init__.py``. Absolute paths throughout.
+    """
+    directory = Path(package_dir).resolve()
+    while (directory / "__init__.py").is_file() and directory.parent != directory:
+        directory = directory.parent
+    return directory
+
+
+def dotted_name(path: Path, import_root: Path) -> str:
+    """Return the dotted module name of ``path``, measured from ``import_root``.
+
+    Args:
+        path: A directory or ``.py`` file under ``import_root``.
+        import_root: The import root, as returned by :func:`find_import_root`.
+
+    Returns:
+        The dotted name, e.g. ``"pkg.lib"`` for ``<root>/pkg/lib``, or ``""`` when
+        ``path`` is the import root itself.
+
+    Raises:
+        ImportPathError: If ``path`` isn't under ``import_root``, or a folder
+            between them isn't a valid Python identifier.
+    """
+    resolved = Path(path).resolve()
+    root = Path(import_root).resolve()
+    try:
+        relative = resolved.relative_to(root)
+    except ValueError:
+        shown_root = os.path.relpath(root)
+        raise ImportPathError(
+            f"{path} is outside {shown_root}, so the generated code can't import "
+            f"it. {shown_root} is the import root: the first folder above lib "
+            "without an __init__.py. Put the scaffold somewhere under it, or add "
+            "__init__.py files to make a higher folder part of the package."
+        ) from None
+    if resolved.suffix == ".py":
+        relative = relative.with_suffix("")
+    parts = relative.parts
+    bad = [p for p in parts if not p.isidentifier() or keyword.iskeyword(p)]
+    if bad:
+        from slugify import slugify
+
+        suggestions = [slugify(p, separator="_") for p in bad]
+        raise ImportPathError(
+            f"Folder name(s) {bad!r} between the import root "
+            f"{os.path.relpath(root)} and {path} aren't valid Python identifiers, "
+            "so they can't be imported. Rename "
+            f"them using only letters, digits and underscores (e.g. {suggestions!r})."
+        )
+    return ".".join(parts)
+
+
+def is_packaged_project(start: Path) -> bool:
+    """Tell whether uv installs the project that contains ``start``.
+
+    uv installs a project into its environment when ``tool.uv.package`` is true,
+    or, when that's unset, when ``pyproject.toml`` declares a ``[build-system]``.
+    An installed project's packages import from any directory.
+
+    Args:
+        start: A directory in the project. The nearest ``pyproject.toml`` at or
+            above it is read.
+
+    Returns:
+        Whether uv installs the project. ``False`` when there's no
+        ``pyproject.toml`` or it can't be parsed.
+    """
+    for directory in (Path(start).resolve(), *Path(start).resolve().parents):
+        pyproject = directory / "pyproject.toml"
+        if pyproject.is_file():
+            try:
+                data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+            except (OSError, tomllib.TOMLDecodeError):
+                return False
+            package = data.get("tool", {}).get("uv", {}).get("package")
+            if isinstance(package, bool):
+                return package
+            return "build-system" in data
+    return False
+
+
+def run_command(script: Path, import_root: Path, cwd: Path) -> str:
+    """Return the ``uv run`` command that runs a generated script.
+
+    A script directly in the import root runs by its path, since Python puts the
+    script's folder on ``sys.path``. One deeper in the package runs as a module,
+    from the import root, unless uv installs the project, in which case it
+    imports from anywhere.
+
+    Args:
+        script: The generated ``.py`` file.
+        import_root: The import root of the generated code.
+        cwd: The directory the command will be typed in.
+
+    Returns:
+        A shell command, with paths relative to ``cwd`` where possible.
+
+    Raises:
+        ImportPathError: If the script is outside the import root and the
+            project isn't installed, so its imports of lib can't resolve.
+    """
+    script = Path(script).resolve()
+    root = Path(import_root).resolve()
+    cwd = Path(cwd).resolve()
+    if not script.is_relative_to(root):
+        if not is_packaged_project(script.parent):
+            raise ImportPathError(
+                f"{_relative(script, cwd)} is outside the import root "
+                f"{_relative(root, cwd)} and uv doesn't install this project, so "
+                "its imports of lib won't resolve. Move it under the import root, "
+                "or make the project a package (add a [build-system] to "
+                "pyproject.toml)."
+            )
+        return f"uv run {_relative(script, cwd)}"
+    if script.parent == root:
+        return f"uv run {_relative(script, cwd)}"
+    module = dotted_name(script, root)
+    if root == cwd or is_packaged_project(root):
+        return f"uv run -m {module}"
+    return f"cd {Path(os.path.relpath(root, cwd)).as_posix()} && uv run -m {module}"
+
+
+def _relative(path: Path, cwd: Path) -> str:
+    """Return ``path`` relative to ``cwd`` when it's below it, else absolute."""
+    try:
+        return path.relative_to(cwd).as_posix()
+    except ValueError:
+        return path.as_posix()

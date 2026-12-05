@@ -65,6 +65,8 @@ uv add "gemseo>=7.0.0rc0,<8"
 uv run execute_<scenario>.py
 ```
 
+That's the command for the default layout. `gantry scaffold` prints the right one for yours, e.g. `uv run -m pkg.execute_<scenario>` when the executor sits in an installed package.
+
 You manage that environment yourself, and it's separate from the one `gantry` is installed in. The generated code needs GEMSEO 7 (for now the 7.0.0rc0 release candidate), not the exact version `gantry` happens to use.
 
 ## How it works
