@@ -43,9 +43,9 @@ class {{ discipline_name }}({{ discipline_name }}Base):
         inputs = {{ discipline_name }}Inputs.from_dict(self.io.data)
         _ = self._init_jacobian(input_names, output_names)
 
-        # TODO(gantry): begin jacobian. Optional. Write analytic derivatives here,
-        # then delete this discipline's set_jacobian_approximation() line in the
-        # executor. Until then, the executor approximates them and never calls this.
+        # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
+        # GEMSEO only calls this when the Jacobian isn't approximated by finite
+        # differences.
         # Access input variables via the 'inputs' object, e.g.:
 {%- for input in inputs %}
         _ = inputs.{{ input.name }}

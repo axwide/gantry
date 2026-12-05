@@ -10,8 +10,8 @@ spots through the scaffold's ``TODO(gantry)`` tags, not the text around them:
   ``# TODO(gantry): begin compute`` and ``# TODO(gantry): end compute`` becomes
   a call to ``COMPUTE["<Class>"]`` from the fixture's ``physics.py``, keyed by
   the discipline class the stub defines. The ``jacobian`` block is left as
-  generated: the executor approximates every discipline's Jacobian, so GEMSEO
-  never calls it.
+  generated: the executor approximates the gradients by finite
+  differences, so GEMSEO never calls it.
 - In the executor, each assignment under a ``# TODO(gantry)`` line whose
   target is named in the fixture's ``fill_in.toml`` ``[executor]`` table gets
   that table's value instead.

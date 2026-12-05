@@ -21,19 +21,12 @@ def execute_{{ root_var }}():
 {%- for sc in scenarios %}
     # TODO(gantry): placeholder settings
     {{ sc.var }}_formulation = {{ sc.settings_cls }}()
-    {{ sc.var }}_disciplines = {{ sc.name }}Disciplines(
-{%- for d in sc.plain_disciplines %}
-        {{ d }}={{ d }}(),
-{%- endfor %}
-    )
-{%- if sc.plain_disciplines %}
-    # Finite differences, until you give a discipline its own Jacobian.
-{%- endif %}
-{%- for d in sc.plain_disciplines %}
-    {{ sc.var }}_disciplines.{{ d }}.set_jacobian_approximation()
-{%- endfor %}
     {{ sc.var }} = {{ sc.constructor }}(
-        disciplines={{ sc.var }}_disciplines,
+        disciplines={{ sc.name }}Disciplines(
+{%- for d in sc.plain_disciplines %}
+            {{ d }}={{ d }}(),
+{%- endfor %}
+        ),
 {%- if sc.sub_scenarios %}
         sub_scenarios={{ sc.name }}SubScenarios(
 {%- for sub in sc.sub_scenarios %}
@@ -44,6 +37,8 @@ def execute_{{ root_var }}():
         formulation_settings_model={{ sc.var }}_formulation,
     )
 {%- if not sc.is_root %}
+    # No analytic Jacobians: approximate the gradients by finite differences.
+    {{ sc.var }}.set_differentiation_method({{ sc.var }}.DifferentiationMethod.FINITE_DIFFERENCES)
     # TODO(gantry): placeholder settings
     {{ sc.var }}_algorithm = SLSQP_Settings(max_iter=3)
     {{ sc.var }}.set_algorithm({{ sc.var }}_algorithm)
@@ -53,6 +48,8 @@ def execute_{{ root_var }}():
     # TODO(gantry): placeholder settings
     {{ root_var }}_algorithm = COBYQA_Settings(max_iter=3)
 {%- else %}
+    # No analytic Jacobians: approximate the gradients by finite differences.
+    {{ root_var }}.set_differentiation_method({{ root_var }}.DifferentiationMethod.FINITE_DIFFERENCES)
     # TODO(gantry): placeholder settings
     {{ root_var }}_algorithm = SLSQP_Settings(max_iter=3)
 {%- endif %}

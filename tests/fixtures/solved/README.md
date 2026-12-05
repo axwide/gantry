@@ -9,7 +9,7 @@ edits the scaffolded files the way a user fills them in:
 - `physics.py`: the physics, one function per discipline in `COMPUTE`.
   `fill_in.py` replaces each stub's `TODO(gantry): begin compute` ... `end
   compute` block with a call into it, and leaves the `jacobian` block alone,
-  since the executor approximates every discipline's Jacobian.
+  since the executor approximates the gradients by finite differences.
 - `fill_in.toml`: real values for the executor's `TODO(gantry)` placeholder
   settings, keyed by variable name.
 - `reference.toml`: the reference optimum (objective, design values and
