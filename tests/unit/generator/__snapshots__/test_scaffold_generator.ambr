@@ -321,18 +321,22 @@
   def execute_vleo():
       # TODO(gantry): placeholder settings
       vleo_formulation = MDF_Settings()
+      vleo_disciplines = VleoDisciplines(
+          Drag=Drag(),
+          Link=Link(),
+          Mass=Mass(),
+          Power=Power(),
+      )
+      # Finite differences, until you give a discipline its own Jacobian.
+      vleo_disciplines.Drag.set_jacobian_approximation()
+      vleo_disciplines.Link.set_jacobian_approximation()
+      vleo_disciplines.Mass.set_jacobian_approximation()
+      vleo_disciplines.Power.set_jacobian_approximation()
       vleo = construct_vleo(
-          disciplines=VleoDisciplines(
-              Drag=Drag(),
-              Link=Link(),
-              Mass=Mass(),
-              Power=Power(),
-          ),
+          disciplines=vleo_disciplines,
           formulation_settings_model=vleo_formulation,
       )
   
-      # No analytic Jacobians: approximate the gradients by finite differences.
-      vleo.set_differentiation_method(vleo.DifferentiationMethod.FINITE_DIFFERENCES)
       # TODO(gantry): placeholder settings
       vleo_algorithm = SLSQP_Settings(max_iter=3)
       # Or a design of experiments instead of an optimization:
