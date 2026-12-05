@@ -17,7 +17,7 @@ import pytest
 
 from gemseo_gantry.artifacts import ArtifactStatus
 from gemseo_gantry.model.data_model import DataType
-from tests.conftest import PYRIGHT_SUPPRESS_RULES
+from tests.conftest import PYRIGHT_SUPPRESS_RULES, run_placeholder_stubs
 
 PROJECT_ROOT = Path(__file__).parent.parent
 FIXTURES_DIR = PROJECT_ROOT / "fixtures"
@@ -380,8 +380,7 @@ def test_generated_lib_basedpyright_clean(tmp_path):
     )
 
 
-@pytest.mark.parametrize("runnable", [False, True])
-def test_generated_project_ruff_clean(tmp_path, runnable):
+def test_generated_project_ruff_clean(tmp_path):
     """Generated lib/ and scaffolds pass ruff's default rules with no config.
 
     ``--isolated`` ignores this repo's ruff settings, so the check matches what a
@@ -407,7 +406,6 @@ def test_generated_project_ruff_clean(tmp_path, runnable):
             problem,
             disciplines_into=project_dir / "disciplines",
             lib_dir=project_dir / "lib",
-            runnable=runnable,
         )
         project_dirs.append(project_dir)
 
@@ -667,7 +665,7 @@ def test_scaffold_never_overwrites_edited_file(
     assert edited_file.read_text(encoding="utf-8") == "# edited"
 
 
-# -- Scaffold runnable/non-runnable behaviour ----------------------------------
+# -- Scaffold stub behaviour ---------------------------------------------------
 
 
 def test_discipline_scaffold_raises_not_implemented(
@@ -684,7 +682,7 @@ def test_discipline_scaffold_raises_not_implemented(
     lib_dir = temp_generated_dir / "lib"
     generate_lib(all_problem_defs, temp_generated_dir)
     target_dir = temp_generated_dir.parent / "scaffold_default"
-    generate_disciplines(all_problem_defs, target_dir, lib_dir, runnable=False)
+    generate_disciplines(all_problem_defs, target_dir, lib_dir)
 
     for discipline in all_problem_defs.disciplines:
         scaffold_file = target_dir / f"{discipline.module}.py"
@@ -698,40 +696,6 @@ def test_discipline_scaffold_raises_not_implemented(
         input_data = {var_name: np.array([0.0]) for var_name in discipline.inputs}
         with pytest.raises(NotImplementedError):
             instance._run(input_data)
-
-
-def test_discipline_scaffold_runnable_does_not_raise(
-    all_problem_defs, temp_generated_dir
-):
-    """Runnable scaffold _run does not raise NotImplementedError."""
-    import importlib.util
-
-    import numpy as np
-
-    from gemseo_gantry.generator.lib_generator import generate_lib
-    from gemseo_gantry.generator.scaffold_generator import generate_disciplines
-
-    lib_dir = temp_generated_dir / "lib"
-    generate_lib(all_problem_defs, temp_generated_dir)
-    target_dir = temp_generated_dir.parent / "scaffold_runnable"
-    generate_disciplines(all_problem_defs, target_dir, lib_dir, runnable=True)
-
-    for discipline in all_problem_defs.disciplines:
-        scaffold_file = target_dir / f"{discipline.module}.py"
-        spec = importlib.util.spec_from_file_location(discipline.name, scaffold_file)
-        assert spec is not None
-        assert spec.loader is not None
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        cls = getattr(mod, discipline.name)
-        instance = cls()
-        input_data = {var_name: np.array([0.0]) for var_name in discipline.inputs}
-        try:
-            instance._run(input_data)
-        except NotImplementedError:
-            pytest.fail(
-                f"{discipline.name} runnable scaffold raised NotImplementedError"
-            )
 
 
 # -- End-to-end scenario execution ---------------------------------------------
@@ -776,7 +740,7 @@ def test_generated_executor_runs_scenario_end_to_end(
     # Build package structure under tmp_path/study/ so absolute imports resolve.
     # import_root = study/  (added to sys.path), since generated/ is a package
     # study/generated/lib/   <- lib
-    # study/disciplines/     <- runnable stubs
+    # study/disciplines/     <- stubs, run on their placeholder outputs
     # study/scenarios/       <- executor
     import_root = tmp_path / "study"
     import_root.mkdir()
@@ -789,7 +753,8 @@ def test_generated_executor_runs_scenario_end_to_end(
     disciplines_dir = import_root / "disciplines"
     disciplines_dir.mkdir()
     (disciplines_dir / "__init__.py").write_text("", encoding="utf-8")
-    generate_disciplines(all_problem_defs, disciplines_dir, lib_dir, runnable=True)
+    generate_disciplines(all_problem_defs, disciplines_dir, lib_dir)
+    run_placeholder_stubs(disciplines_dir)
 
     scenarios_dir = import_root / "scenarios"
     generate_scenario_executor(

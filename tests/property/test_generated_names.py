@@ -213,7 +213,6 @@ def _generate(problem, project: Path):
             disciplines_into=project / "disciplines",
             lib_dir=project / "lib",
             executor_into=project,
-            runnable=True,
         )
     return lib_artifacts, scaffold_artifacts
 
