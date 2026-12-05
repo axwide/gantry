@@ -31,6 +31,7 @@ class DiagnosticCode(StrEnum):
     TOML_SYNTAX = "toml_syntax"
     TOML_STRUCTURE = "toml_structure"
     TOML_SEMANTIC = "toml_semantic"
+    UNSUPPORTED = "unsupported"
     VALIDATION_WARNING = "validation_warning"
     # Command options and output targets
     INVALID_LIB_NAME = "invalid_lib_name"
