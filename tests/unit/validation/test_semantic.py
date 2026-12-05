@@ -9,13 +9,13 @@ from gemseo_gantry.parser.toml_data_model import (
 from gemseo_gantry.validation.semantic import (
     assert_supported,
     check_default_value_dimension,
-    check_design_variable_equal_bounds,
     check_design_variable_has_default,
     check_design_variable_not_output,
     check_discipline_inputs,
     check_discipline_outputs,
     check_double_outputs,
     check_duplicate_variable_names,
+    check_equal_bounds,
     check_executor_name_collisions,
     check_missing_units,
     check_module_name_collisions,
@@ -837,64 +837,47 @@ def test_run_all_missing_unit_goes_to_warnings_not_errors():
     assert any("unit" in w for w in warnings)
 
 
-# -- check_design_variable_equal_bounds ----------------------------------------
+# -- check_equal_bounds ---------------------------------------------------------
 
 
-def _scenario_designing(*design_variables):
-    return {
-        "s": TomlScenario(
-            design_variables=list(design_variables),
-            disciplines=["d"],
-            objective=TomlObjective(variable="y"),
-        )
-    }
-
-
-def test_design_variable_with_equal_bounds_warns():
-    parsed = _make(
-        variables=[_var("x", lower_bound=1.0, upper_bound=1.0)],
-        scenarios=_scenario_designing("x"),
-    )
-    warnings = check_design_variable_equal_bounds(parsed)
+def test_equal_bounds_warn():
+    parsed = _make(variables=[_var("x", lower_bound=1.0, upper_bound=1.0)])
+    warnings = check_equal_bounds(parsed)
     assert len(warnings) == 1
     assert "'x'" in warnings[0]
     assert "constant" in warnings[0]
 
 
-def test_design_variable_with_one_pinned_component_warns():
+def test_one_pinned_component_warns():
     parsed = _make(
         variables=[
             _var("z", dimension=2, lower_bound=[0.0, 1.0], upper_bound=[5.0, 1.0])
-        ],
-        scenarios=_scenario_designing("z"),
+        ]
     )
-    assert len(check_design_variable_equal_bounds(parsed)) == 1
+    assert len(check_equal_bounds(parsed)) == 1
 
 
-def test_design_variable_with_distinct_or_missing_bounds_is_fine():
+def test_scalar_bound_against_list_bound():
+    parsed = _make(
+        variables=[_var("z", dimension=2, lower_bound=1.0, upper_bound=[1.0, 2.0])]
+    )
+    assert len(check_equal_bounds(parsed)) == 1
+
+
+def test_distinct_or_missing_bounds_are_fine():
     parsed = _make(
         variables=[
             _var("x", lower_bound=0.0, upper_bound=1.0),
             _var("w", lower_bound=1.0),
-        ],
-        scenarios=_scenario_designing("x", "w"),
+        ]
     )
-    assert check_design_variable_equal_bounds(parsed) == []
-
-
-def test_non_design_variable_with_equal_bounds_is_fine():
-    parsed = _make(
-        variables=[_var("x", lower_bound=1.0, upper_bound=1.0), _var("p")],
-        scenarios=_scenario_designing("p"),
-    )
-    assert check_design_variable_equal_bounds(parsed) == []
+    assert check_equal_bounds(parsed) == []
 
 
 def test_run_all_reports_equal_bounds_as_a_warning():
     parsed = _make(
         disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
         variables=[_var("x", lower_bound=1.0, upper_bound=1.0), _var("y")],
-        scenarios=_scenario_designing("x"),
     )
     errors, warnings = run_all(parsed)
     assert not any("equals upper_bound" in e for e in errors)
