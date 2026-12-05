@@ -38,7 +38,7 @@
       def _compute_jacobian(
           self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
       ) -> None:
-          inputs = Sellar1Inputs.from_dict(self.io.data)
+          inputs = Sellar1Inputs.from_dict(self.io.input_data)
           _ = self._init_jacobian(input_names, output_names)
   
           # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
@@ -99,7 +99,7 @@
       def _compute_jacobian(
           self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
       ) -> None:
-          inputs = Sellar2Inputs.from_dict(self.io.data)
+          inputs = Sellar2Inputs.from_dict(self.io.input_data)
           _ = self._init_jacobian(input_names, output_names)
   
           # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
@@ -163,7 +163,7 @@
       def _compute_jacobian(
           self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
       ) -> None:
-          inputs = SellarSystemInputs.from_dict(self.io.data)
+          inputs = SellarSystemInputs.from_dict(self.io.input_data)
           _ = self._init_jacobian(input_names, output_names)
   
           # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.

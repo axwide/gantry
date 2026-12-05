@@ -12,6 +12,14 @@ def test_write_new_skips_an_existing_file(writer, tmp_path):
     assert existing.read_text(encoding="utf-8") == "mine"
 
 
+@pytest.mark.parametrize("writer", [DiskWriter(), DryRunWriter()], ids=type)
+def test_write_new_skips_a_dangling_symlink(writer, tmp_path):
+    link = tmp_path / "link.py"
+    link.symlink_to(tmp_path / "missing.py")
+    assert writer.write_new(link, "theirs") is ArtifactStatus.SKIPPED
+    assert not (tmp_path / "missing.py").exists()
+
+
 def test_dry_run_reports_a_new_file_without_writing_it(tmp_path):
     target = tmp_path / "new" / "file.py"
     writer = DryRunWriter()
