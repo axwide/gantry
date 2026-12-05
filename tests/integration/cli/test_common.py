@@ -7,7 +7,8 @@ import pytest
 from rich.console import Console
 from rich.status import Status
 
-from gemseo_gantry.cli._common import ResolveError, run_validate
+from gemseo_gantry.cli._common import run_validate
+from gemseo_gantry.cli._result import CliFailure, DiagnosticCode
 
 # -- run_validate --------------------------------------------------------------
 
@@ -121,15 +122,6 @@ def test_run_validate_surfaces_warnings_even_when_invalid(tmp_path: Path) -> Non
     assert all(w.type == "validation" for w in result.warnings)
 
 
-# -- ResolveError --------------------------------------------------------------
-
-
-def test_resolve_error_is_exception() -> None:
-    exc = ResolveError("no toml found")
-    assert isinstance(exc, Exception)
-    assert str(exc) == "no toml found"
-
-
 # -- resolve_toml --------------------------------------------------------------
 
 
@@ -142,10 +134,11 @@ def test_resolve_toml_returns_given_path(tmp_path: Path) -> None:
 
 
 def test_resolve_toml_wrong_suffix_raises(tmp_path: Path) -> None:
-    from gemseo_gantry.cli._common import ResolveError, resolve_toml
+    from gemseo_gantry.cli._common import resolve_toml
 
-    with pytest.raises(ResolveError, match="Expected a .toml file"):
+    with pytest.raises(CliFailure, match="Expected a .toml file") as excinfo:
         resolve_toml(tmp_path / "problem.json")
+    assert [e.code for e in excinfo.value.errors] == [DiagnosticCode.NOT_A_TOML_FILE]
 
 
 def test_resolve_toml_auto_detects_single_toml(tmp_path: Path, monkeypatch) -> None:
@@ -159,20 +152,22 @@ def test_resolve_toml_auto_detects_single_toml(tmp_path: Path, monkeypatch) -> N
 
 def test_resolve_toml_no_toml_raises(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
-    from gemseo_gantry.cli._common import ResolveError, resolve_toml
+    from gemseo_gantry.cli._common import resolve_toml
 
-    with pytest.raises(ResolveError, match="No .toml file found"):
+    with pytest.raises(CliFailure, match="No .toml file found") as excinfo:
         resolve_toml(None)
+    assert [e.code for e in excinfo.value.errors] == [DiagnosticCode.NO_TOML_FOUND]
 
 
 def test_resolve_toml_multiple_tomls_raises(tmp_path: Path, monkeypatch) -> None:
     (tmp_path / "a.toml").touch()
     (tmp_path / "b.toml").touch()
     monkeypatch.chdir(tmp_path)
-    from gemseo_gantry.cli._common import ResolveError, resolve_toml
+    from gemseo_gantry.cli._common import resolve_toml
 
-    with pytest.raises(ResolveError, match="Multiple .toml files found"):
+    with pytest.raises(CliFailure, match="Multiple .toml files found") as excinfo:
         resolve_toml(None)
+    assert [e.code for e in excinfo.value.errors] == [DiagnosticCode.AMBIGUOUS_TOML]
 
 
 # -- make_spinner --------------------------------------------------------------

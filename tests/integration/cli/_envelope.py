@@ -8,7 +8,9 @@ import jsonschema
 
 from gemseo_gantry.cli._result import CliResult
 
-_SCHEMA = CliResult.model_json_schema()
+# Serialization mode, since we validate output: it includes computed fields
+# such as Diagnostic.type.
+_SCHEMA = CliResult.model_json_schema(mode="serialization")
 
 
 def assert_valid_envelope(output: str) -> dict:

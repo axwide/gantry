@@ -50,5 +50,5 @@ def test_scaffold_json_without_build_is_usage_error(tmp_path, monkeypatch):
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)
     assert data["success"] is False
-    assert [e["type"] for e in data["errors"]] == ["usage"]
+    assert [e["code"] for e in data["errors"]] == ["lib_not_found"]
     assert "--lib-dir" in data["errors"][0]["message"]

@@ -6,9 +6,35 @@ Every command that reads a problem definition takes an optional path to the TOML
 
 | Option | Description |
 |---|---|
-| `--quiet`, `-q` | Suppress output. |
+| `--quiet`, `-q` | Suppress output when the command succeeds. Failures are still reported. |
 | `--json`, `-j` | Emit a single-line, machine-readable JSON result envelope on stdout instead of rich output. Mutually exclusive with `--quiet`. |
 | `--force`, `-f` | On write-once commands: overwrite existing files. |
+
+## Errors in JSON output
+
+A failed command exits with status 1, and its envelope has `"success": false` and one entry per problem in `errors`. Each entry has a stable `code` to branch on, a coarse `type`, and a human-readable `message` that may change wording between releases. Warnings use the same shape.
+
+| `code` | `type` | When |
+|---|---|---|
+| `not_a_toml_file` | `usage` | The path given isn't a `.toml` file. |
+| `no_toml_found` | `usage` | No path given and no TOML in the current directory. |
+| `ambiguous_toml` | `usage` | No path given and several TOMLs in the current directory. |
+| `toml_not_found` | `file_not_found` | The TOML path doesn't exist. |
+| `toml_syntax` | `syntax` | The file isn't valid TOML. |
+| `toml_structure` | `structural` | The TOML doesn't match the problem-definition schema. |
+| `toml_semantic` | `semantic` | The problem is inconsistent, for example two disciplines computing the same output. |
+| `validation_warning` | `validation` | A validation warning (in `warnings`, never `errors`). |
+| `invalid_lib_name` | `usage` | `build --lib-name` isn't a valid Python package name. |
+| `target_exists` | `usage` | A write-once command would overwrite a file; pass `--force`. |
+| `unknown_artifact` | `usage` | `scaffold --only` names an unknown artifact. |
+| `runnable_without_disciplines` | `usage` | `scaffold --runnable` without disciplines in `--only`. |
+| `lib_not_found` | `usage` | `scaffold` can't find the built `lib/` package. |
+| `scaffold_path_conflict` | `usage` | `scaffold` output paths clash. |
+| `n2_too_few_disciplines` | `usage` | `diagram n2` on a problem with fewer than two disciplines. |
+| `xdsm_no_scenarios` | `usage` | `diagram xdsm` on a problem with no scenarios. |
+| `internal` | `internal` | Anything unexpected. Please report it. |
+
+Structural and semantic errors currently arrive as one entry each, with every problem in the message.
 
 ## Commands
 

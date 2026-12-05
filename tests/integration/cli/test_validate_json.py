@@ -37,7 +37,7 @@ def test_validate_json_missing_file(tmp_path):
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "file_not_found"
+    assert data["errors"][0]["code"] == "toml_not_found"
 
 
 def test_validate_json_resolve_error(tmp_path, monkeypatch):
@@ -47,4 +47,4 @@ def test_validate_json_resolve_error(tmp_path, monkeypatch):
     data = assert_valid_envelope(result.stdout)
     assert data["invocation"]["command"] == ["validate"]
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "no_toml_found"

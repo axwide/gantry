@@ -2,6 +2,7 @@
 
 import typer
 
+from ._command import GantryCommand
 from .build import build
 from .diagram import diagram_app
 from .init import init
@@ -15,11 +16,11 @@ app = typer.Typer(
     context_settings={"help_option_names": ["-h", "--help"]},
 )
 
-app.command("init")(init)
-app.command("build")(build)
-app.command("scaffold")(scaffold)
-app.command("schema")(schema)
-app.command("validate")(validate)
+app.command("init", cls=GantryCommand)(init)
+app.command("build", cls=GantryCommand)(build)
+app.command("scaffold", cls=GantryCommand)(scaffold)
+app.command("schema", cls=GantryCommand)(schema)
+app.command("validate", cls=GantryCommand)(validate)
 app.add_typer(
     diagram_app,
     name="diagram",

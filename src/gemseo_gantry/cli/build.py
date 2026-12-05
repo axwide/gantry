@@ -13,7 +13,6 @@ _gantry: Any = lazy.load("gemseo_gantry")
 
 from ._artifacts import rel_to_cwd
 from ._common import (
-    ResolveError,
     invocation_from_ctx,
     make_spinner,
     resolve_toml,
@@ -22,15 +21,16 @@ from ._common import (
 from ._render import (
     emit_human,
     emit_json,
-    render_resolve_error,
     render_warnings,
 )
 from ._result import (
     Artifact,
     ArtifactKind,
     ArtifactStatus,
+    CliFailure,
     CliResult,
     Diagnostic,
+    DiagnosticCode,
 )
 
 console = Console()
@@ -76,56 +76,27 @@ def build(
     ] = False,
 ) -> None:
     """Generate the GEMSEO lib package from a problem definition TOML."""
-    if json_mode and quiet:
-        raise typer.BadParameter("--json and --quiet are mutually exclusive")
-
     import keyword
 
     from slugify import slugify
 
     if not lib_name.isidentifier() or keyword.iskeyword(lib_name):
         suggestion = slugify(lib_name, separator="_")
-        diag = Diagnostic(
-            "usage",
-            f"--lib-name {lib_name!r} is not a valid Python package name. "
-            f"Use only letters, digits, and underscores (e.g. {suggestion!r}).",
-        )
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx), success=False, errors=[diag]
-        )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1)
-
-    try:
-        toml_path = resolve_toml(toml)
-    except ResolveError as exc:
-        diag = Diagnostic("usage", str(exc))
-        if json_mode:
-            emit_json(
-                CliResult(
-                    invocation=invocation_from_ctx(ctx), success=False, errors=[diag]
-                )
+        raise CliFailure(
+            Diagnostic(
+                DiagnosticCode.INVALID_LIB_NAME,
+                f"--lib-name {lib_name!r} is not a valid Python package name. "
+                f"Use only letters, digits, and underscores (e.g. {suggestion!r}).",
             )
-        else:
-            render_resolve_error(exc, console)
-        raise typer.Exit(code=1) from None
+        )
+
+    toml_path = resolve_toml(toml)
 
     val_result = run_validate(toml_path)
     if not val_result.valid:
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx, toml=toml_path.name),
-            success=False,
-            warnings=val_result.warnings,
-            errors=val_result.errors,
+        raise CliFailure(
+            *val_result.errors, warnings=val_result.warnings, toml=toml_path.name
         )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1)
     elif not quiet and not json_mode:
         render_warnings(val_result.warnings, console)
         console.print(f"[green]✓[/green] {toml_path.name} is valid")
@@ -142,18 +113,11 @@ def build(
             )
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001
-        diag = Diagnostic("internal", str(exc))
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx, toml=toml_path.name),
-            success=False,
+        raise CliFailure(
+            Diagnostic(DiagnosticCode.INTERNAL, str(exc)),
             warnings=val_result.warnings,
-            errors=[diag],
-        )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1) from None
+            toml=toml_path.name,
+        ) from None
 
     lib_arts_sorted = sorted(lib_artifacts, key=lambda a: a.path.name)
     from ..schema import write_schema

@@ -8,14 +8,11 @@ from typing import Annotated, Any
 import lazy_loader as lazy
 import typer
 from rich.console import Console
-from rich.markup import escape
-from rich.panel import Panel
 
 _gantry: Any = lazy.load("gemseo_gantry")
 
 from ._artifacts import rel_to_cwd
 from ._common import (
-    ResolveError,
     invocation_from_ctx,
     make_spinner,
     resolve_toml,
@@ -24,13 +21,14 @@ from ._common import (
 from ._render import (
     emit_human,
     emit_json,
-    render_resolve_error,
     render_warnings,
 )
 from ._result import (
     Artifact,
+    CliFailure,
     CliResult,
     Diagnostic,
+    DiagnosticCode,
 )
 
 console = Console()
@@ -51,9 +49,12 @@ def _resolve_only(values: list[str]) -> frozenset[str]:
         for part in val.split(","):
             part = part.strip().lower()
             if part not in _ARTIFACT_ALIASES:
-                raise ValueError(
-                    f"Unknown artifact '{part}'. "
-                    "Valid values: d/disciplines, e/executor, l/loader."
+                raise CliFailure(
+                    Diagnostic(
+                        DiagnosticCode.UNKNOWN_ARTIFACT,
+                        f"Unknown artifact '{part}'. "
+                        "Valid values: d/disciplines, e/executor, l/loader.",
+                    )
                 )
             resolved.add(_ARTIFACT_ALIASES[part])
     return frozenset(resolved)
@@ -67,12 +68,12 @@ def _scaffold_failure_diagnostic(exc: Exception) -> Diagnostic:
     """
     if isinstance(exc, FileNotFoundError):
         return Diagnostic(
-            "usage",
+            DiagnosticCode.LIB_NOT_FOUND,
             f"{exc} Run `gantry build` to (re)build it, or pass --lib-dir to point at "
             "where it wrote the package (e.g. --lib-dir src/lib after "
             "`gantry build --out src`).",
         )
-    return Diagnostic("internal", str(exc))
+    return Diagnostic(DiagnosticCode.INTERNAL, str(exc))
 
 
 def scaffold(
@@ -151,75 +152,22 @@ def scaffold(
     ] = False,
 ) -> None:
     """Generate discipline stubs and scenario executor from a problem definition TOML."""
-    if json_mode and quiet:
-        raise typer.BadParameter("--json and --quiet are mutually exclusive")
-
-    if runnable and only is not None:
-        try:
-            resolved_only = _resolve_only(only)
-        except ValueError as exc:
-            diag = Diagnostic("usage", str(exc))
-            if json_mode:
-                emit_json(
-                    CliResult(
-                        invocation=invocation_from_ctx(ctx),
-                        success=False,
-                        errors=[diag],
-                    )
-                )
-            else:
-                console.print(
-                    Panel(f"[red]Error:[/red] {escape(str(exc))}", style="red")
-                )
-            raise typer.Exit(code=1) from None
-        if "disciplines" not in resolved_only:
-            diag = Diagnostic(
-                "usage", "--runnable requires disciplines to be generated."
+    resolved_only = _resolve_only(only) if only else None
+    if runnable and resolved_only is not None and "disciplines" not in resolved_only:
+        raise CliFailure(
+            Diagnostic(
+                DiagnosticCode.RUNNABLE_WITHOUT_DISCIPLINES,
+                "--runnable requires disciplines to be generated.",
             )
-            if json_mode:
-                emit_json(
-                    CliResult(
-                        invocation=invocation_from_ctx(ctx),
-                        success=False,
-                        errors=[diag],
-                    )
-                )
-            else:
-                console.print(
-                    Panel(
-                        "[red]Error:[/red] --runnable requires disciplines to be generated.",
-                        style="red",
-                    )
-                )
-            raise typer.Exit(code=1)
+        )
 
-    try:
-        toml_path = resolve_toml(toml)
-    except ResolveError as exc:
-        diag = Diagnostic("usage", str(exc))
-        if json_mode:
-            emit_json(
-                CliResult(
-                    invocation=invocation_from_ctx(ctx), success=False, errors=[diag]
-                )
-            )
-        else:
-            render_resolve_error(exc, console)
-        raise typer.Exit(code=1) from None
+    toml_path = resolve_toml(toml)
 
     val_result = run_validate(toml_path)
     if not val_result.valid:
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx, toml=toml_path.name),
-            success=False,
-            warnings=val_result.warnings,
-            errors=val_result.errors,
+        raise CliFailure(
+            *val_result.errors, warnings=val_result.warnings, toml=toml_path.name
         )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1)
     elif not quiet and not json_mode:
         render_warnings(val_result.warnings, console)
         console.print(f"[green]✓[/green] {toml_path.name} is valid")
@@ -234,21 +182,7 @@ def scaffold(
     resolved_lib_dir = Path(rel_to_cwd(lib_dir or (toml_dir / "lib")))
     resolved_import_root = import_root or Path.cwd()
 
-    try:
-        artifacts = _resolve_only(only) if only else _gantry.ALL_ARTIFACTS
-    except ValueError as exc:
-        diag = Diagnostic("usage", str(exc))
-        if json_mode:
-            emit_json(
-                CliResult(
-                    invocation=invocation_from_ctx(ctx, toml=toml_path.name),
-                    success=False,
-                    errors=[diag],
-                )
-            )
-        else:
-            console.print(Panel(f"[red]Error:[/red] {escape(str(exc))}", style="red"))
-        raise typer.Exit(code=1) from None
+    artifacts = resolved_only or _gantry.ALL_ARTIFACTS
 
     try:
         with make_spinner(console, "Scaffolding…", quiet=quiet, json_mode=json_mode):
@@ -264,18 +198,11 @@ def scaffold(
             )
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001
-        diag = _scaffold_failure_diagnostic(exc)
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx, toml=toml_path.name),
-            success=False,
+        raise CliFailure(
+            _scaffold_failure_diagnostic(exc),
             warnings=val_result.warnings,
-            errors=[diag],
-        )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1) from None
+            toml=toml_path.name,
+        ) from None
 
     json_artifacts: list[Artifact] = [
         Artifact(path=rel_to_cwd(a.path), kind=a.kind, status=a.status) for a in output

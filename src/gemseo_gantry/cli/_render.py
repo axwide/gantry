@@ -7,7 +7,6 @@ from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 
-from ._common import ResolveError
 from ._result import (
     ArtifactKind,
     ArtifactStatus,
@@ -172,11 +171,6 @@ def _human_schema(result: CliResult, console: Console) -> None:
             style="green",
         )
     )
-
-
-def render_resolve_error(exc: ResolveError, console: Console) -> None:
-    """Render a resolve_toml failure for human output."""
-    console.print(Panel(f"[red]Error:[/red] {escape(str(exc))}", style="red"))
 
 
 def render_warnings(warnings: list[Diagnostic], console: Console) -> None:

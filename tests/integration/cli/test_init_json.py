@@ -27,4 +27,4 @@ def test_init_json_exists_without_force(tmp_path, monkeypatch):
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "target_exists"
