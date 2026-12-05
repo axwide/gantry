@@ -33,7 +33,14 @@ def test_every_command_emits_valid_envelope(argv, tmp_wd):
     result = runner.invoke(app, [*argv, "-j"])
     assert result.exit_code == 0, result.stdout
     data = assert_valid_envelope(result.stdout)
-    assert set(data) == {"invocation", "success", "artifacts", "warnings", "errors"}
+    assert set(data) == {
+        "invocation",
+        "success",
+        "artifacts",
+        "warnings",
+        "errors",
+        "next_steps",
+    }
     assert data["invocation"]["command"][0] == argv[0]
     assert data["success"] is True
 
@@ -43,6 +50,13 @@ def test_resolve_error_envelope_matches_normal_shape(tmp_wd):
     for cmd in (["validate"], ["build"], ["scaffold"], ["diagram", "n2"]):
         result = runner.invoke(app, [*cmd, "-j"])
         data = assert_valid_envelope(result.stdout)
-        assert set(data) == {"invocation", "success", "artifacts", "warnings", "errors"}
+        assert set(data) == {
+            "invocation",
+            "success",
+            "artifacts",
+            "warnings",
+            "errors",
+            "next_steps",
+        }
         assert data["invocation"]["command"] == cmd
         assert data["success"] is False

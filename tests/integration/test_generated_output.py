@@ -347,7 +347,6 @@ def test_generated_lib_basedpyright_clean(tmp_path):
             problem,
             disciplines_into=scaffold_dir,
             lib_dir=project_dir / "lib",
-            import_root=project_dir,
         )
         project_dirs.append(project_dir)
         # The most specific root comes first: basedpyright uses the first match, and
@@ -412,7 +411,6 @@ def test_generated_project_ruff_clean(tmp_path):
             problem,
             disciplines_into=project_dir / "disciplines",
             lib_dir=project_dir / "lib",
-            import_root=project_dir,
         )
         project_dirs.append(project_dir)
 
@@ -602,24 +600,23 @@ def test_discipline_scaffold_subclasses_base(all_problem_defs, temp_generated_di
 
 @pytest.fixture
 def scaffold_lib_setup(all_problem_defs, tmp_path):
-    """Generate lib/ into a temp dir; return (lib_dir, import_root)."""
+    """Generate lib/ into a temp dir and return its path."""
     from gemseo_gantry.generator.lib_generator import generate_lib
 
     gen_dir = tmp_path / "generated"
     generate_lib(all_problem_defs, gen_dir)
-    import_root = tmp_path
-    return gen_dir / "lib", import_root
+    return gen_dir / "lib"
 
 
 def test_scaffold_creates_target_dir(all_problem_defs, scaffold_lib_setup):
     """Non-existent target_dir is created; all disciplines are in result.written."""
     from gemseo_gantry.generator.scaffold_generator import generate_disciplines
 
-    lib_dir, import_root = scaffold_lib_setup
+    lib_dir = scaffold_lib_setup
     target_dir = lib_dir.parent.parent / "new_target"
     assert not target_dir.exists()
 
-    result = generate_disciplines(all_problem_defs, target_dir, lib_dir, import_root)
+    result = generate_disciplines(all_problem_defs, target_dir, lib_dir)
 
     assert target_dir.exists()
     assert {a.path.name for a in result if a.status is ArtifactStatus.WRITTEN} == {
@@ -636,10 +633,10 @@ def test_scaffold_write_once_skips_existing(
     """Second scaffold call skips all files; existing content is unchanged."""
     from gemseo_gantry.generator.scaffold_generator import generate_disciplines
 
-    lib_dir, import_root = scaffold_lib_setup
+    lib_dir = scaffold_lib_setup
     target_dir = tmp_path / "target"
 
-    generate_disciplines(all_problem_defs, target_dir, lib_dir, import_root)
+    generate_disciplines(all_problem_defs, target_dir, lib_dir)
 
     # Capture file contents after first run
     first_contents = {
@@ -647,7 +644,7 @@ def test_scaffold_write_once_skips_existing(
         for d in all_problem_defs.disciplines
     }
 
-    result2 = generate_disciplines(all_problem_defs, target_dir, lib_dir, import_root)
+    result2 = generate_disciplines(all_problem_defs, target_dir, lib_dir)
 
     assert {a.path.name for a in result2 if a.status is ArtifactStatus.SKIPPED} == {
         f"{d.module}.py" for d in all_problem_defs.disciplines
@@ -663,16 +660,16 @@ def test_scaffold_never_overwrites_edited_file(
     """An edited discipline file is kept and reported as SKIPPED."""
     from gemseo_gantry.generator.scaffold_generator import generate_disciplines
 
-    lib_dir, import_root = scaffold_lib_setup
+    lib_dir = scaffold_lib_setup
     target_dir = tmp_path / "target"
 
-    generate_disciplines(all_problem_defs, target_dir, lib_dir, import_root)
+    generate_disciplines(all_problem_defs, target_dir, lib_dir)
 
     first_discipline = all_problem_defs.disciplines[0]
     edited_file = target_dir / f"{first_discipline.module}.py"
     edited_file.write_text("# edited", encoding="utf-8")
 
-    result = generate_disciplines(all_problem_defs, target_dir, lib_dir, import_root)
+    result = generate_disciplines(all_problem_defs, target_dir, lib_dir)
 
     assert all(a.status is ArtifactStatus.SKIPPED for a in result)
     assert edited_file.read_text(encoding="utf-8") == "# edited"
@@ -693,10 +690,9 @@ def test_discipline_scaffold_raises_not_implemented(
     from gemseo_gantry.generator.scaffold_generator import generate_disciplines
 
     lib_dir = temp_generated_dir / "lib"
-    import_root = temp_generated_dir.parent
     generate_lib(all_problem_defs, temp_generated_dir)
     target_dir = temp_generated_dir.parent / "scaffold_default"
-    generate_disciplines(all_problem_defs, target_dir, lib_dir, import_root)
+    generate_disciplines(all_problem_defs, target_dir, lib_dir)
 
     for discipline in all_problem_defs.disciplines:
         scaffold_file = target_dir / f"{discipline.module}.py"
@@ -737,11 +733,11 @@ def test_generated_executor_runs_scenario_end_to_end(
         v.data_type == DataType.INTEGER
         for v in all_problem_defs.variables
         if v.is_design_variable
-    ) and any(s.formulation_type == "MDO" for s in all_problem_defs.scenarios):
+    ):
         request.node.add_marker(
             pytest.mark.xfail(
                 strict=True,
-                reason="default MDO scenario algorithm does not handle integer design variables",
+                reason="placeholder optimizer does not handle integer design variables",
             )
         )
 
@@ -752,7 +748,7 @@ def test_generated_executor_runs_scenario_end_to_end(
     )
 
     # Build package structure under tmp_path/study/ so absolute imports resolve.
-    # import_root = study/  (added to sys.path)
+    # import_root = study/  (added to sys.path), since generated/ is a package
     # study/generated/lib/   <- lib
     # study/disciplines/     <- stubs, run on their placeholder outputs
     # study/scenarios/       <- executor
@@ -761,19 +757,20 @@ def test_generated_executor_runs_scenario_end_to_end(
 
     gen_dir = import_root / "generated"
     generate_lib(all_problem_defs, gen_dir)
+    (gen_dir / "__init__.py").touch()
     lib_dir = gen_dir / "lib"
 
     disciplines_dir = import_root / "disciplines"
     disciplines_dir.mkdir()
     (disciplines_dir / "__init__.py").write_text("", encoding="utf-8")
-    generate_disciplines(all_problem_defs, disciplines_dir, lib_dir, import_root)
+    generate_disciplines(all_problem_defs, disciplines_dir, lib_dir)
     run_placeholder_stubs(disciplines_dir)
 
     scenarios_dir = import_root / "scenarios"
     generate_scenario_executor(
-        all_problem_defs, scenarios_dir, lib_dir, disciplines_dir, import_root
+        all_problem_defs, scenarios_dir, lib_dir, disciplines_dir
     )
-    # generate_scenario_executor creates __init__.py in scenarios_dir automatically
+    # scenarios/ has no __init__.py, so it imports as a namespace package
 
     from gemseo.scenario import MDOScenario
 

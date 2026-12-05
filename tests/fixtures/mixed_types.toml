@@ -32,7 +32,6 @@ description = "Output var y"
 [scenarios.scenario_1]
 design_variables = ["n", "x"]
 disciplines = ["discipline_1"]
-scenario_type = "DOE"
 
 [scenarios.scenario_1.objective]
 variable = "y"

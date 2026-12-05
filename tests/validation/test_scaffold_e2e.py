@@ -45,7 +45,7 @@ def test_scaffold_e2e_workflow(tmp_path):
 
     result = _cli_runner.invoke(
         app,
-        ["scaffold", str(toml_path), "--import-root", str(tmp_path)],
+        ["scaffold", str(toml_path)],
     )
     assert result.exit_code == 0, f"scaffold failed:\n{result.output}"
     assert (tmp_path / "disciplines").is_dir()

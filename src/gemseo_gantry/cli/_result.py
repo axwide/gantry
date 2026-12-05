@@ -58,6 +58,19 @@ class Invocation(BaseModel):
     params: dict[str, object] = {}
 
 
+class NextStep(BaseModel):
+    """A command the user can run next, such as the generated executor.
+
+    Attributes:
+        description: What the command does, e.g. ``"Run execute_sellar.py"``.
+        command: The shell command, with paths relative to the working directory.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    description: str
+    command: str
+
+
 class CliResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     invocation: Invocation
@@ -65,6 +78,7 @@ class CliResult(BaseModel):
     artifacts: list[Artifact] = []
     warnings: list[Diagnostic] = []
     errors: list[Diagnostic] = []
+    next_steps: list[NextStep] = []
 
 
 @dataclass
