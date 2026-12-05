@@ -25,6 +25,7 @@ A failed command exits with status 1, and its envelope has `"success": false` an
 | `toml_syntax` | The file isn't valid TOML. |
 | `toml_structure` | The TOML doesn't match the problem-definition schema. |
 | `toml_semantic` | The problem is inconsistent, for example two disciplines computing the same output. |
+| `unsupported` | The problem is valid but uses a feature gantry doesn't support yet, such as IDF or several root scenarios. |
 | `validation_warning` | A validation warning (in `warnings`, never `errors`). |
 | `invalid_lib_name` | `build --lib-name` isn't a valid Python package name. |
 | `target_exists` | A write-once command would overwrite a file; pass `--force`. |
