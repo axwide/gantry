@@ -409,7 +409,10 @@ def test_scaffold_next_steps_for_plain_folder(tmp_wd):
     data = _scaffold_json(str(toml))
 
     assert data["next_steps"] == [
-        {"description": "Run execute_sellar.py", "command": "uv run mdo/execute_sellar.py"},
+        {
+            "description": "Run execute_sellar.py",
+            "command": "uv run mdo/execute_sellar.py",
+        },
         {
             "description": "Load results with load_sellar.py",
             "command": "uv run mdo/load_sellar.py",
@@ -425,9 +428,9 @@ def test_scaffold_next_steps_for_package(tmp_wd):
     data = _scaffold_json(str(toml))
 
     assert data["next_steps"][0]["command"] == "uv run -m mdo.execute_sellar"
-    assert "from mdo.lib.sellar import" in (tmp_wd / "mdo" / "execute_sellar.py").read_text(
-        encoding="utf-8"
-    )
+    assert "from mdo.lib.sellar import" in (
+        tmp_wd / "mdo" / "execute_sellar.py"
+    ).read_text(encoding="utf-8")
 
 
 def test_scaffold_next_steps_for_packaged_src_layout(tmp_wd):
@@ -451,7 +454,9 @@ def test_scaffold_warns_when_executor_cannot_import_lib(tmp_wd):
 
     data = _scaffold_json(str(toml), "--executor-into", "scripts")
 
-    assert [s["command"] for s in data["next_steps"]] == ["uv run scripts/load_sellar.py"]
+    assert [s["command"] for s in data["next_steps"]] == [
+        "uv run scripts/load_sellar.py"
+    ]
     assert any("won't resolve" in w["message"] for w in data["warnings"])
 
 
