@@ -85,6 +85,17 @@ def _human_validate(result: CliResult, console: Console) -> None:
         console.print(f"[red]✗[/red] {file} is invalid")
 
 
+def _is_dry_run(result: CliResult) -> bool:
+    """Whether the command ran with ``--dry-run``."""
+    return bool(result.invocation.params.get("dry-run"))
+
+
+def _title(result: CliResult) -> str:
+    """Panel title naming the command, and saying so when nothing was written."""
+    title = f"gantry {' '.join(result.invocation.command)}"
+    return f"{title} (dry run)" if _is_dry_run(result) else title
+
+
 def _human_build(result: CliResult, console: Console) -> None:
     if not result.success:
         _render_error_panels(result.errors, console)
@@ -94,12 +105,17 @@ def _human_build(result: CliResult, console: Console) -> None:
     file_list = _file_lines(Path(a.path).name for a in lib_artifacts)
     source = result.invocation.params.get("toml")
     source_line = f"\n[green]From:[/green] {source}" if source else ""
+    created, files = (
+        ("Would create", "Files that would be created")
+        if _is_dry_run(result)
+        else ("Created", "Files created")
+    )
     console.print(
         Panel(
-            f"[green]Created {lib_path.name}/ in[/green] {lib_path.parent}"
+            f"[green]{created} {lib_path.name}/ in[/green] {lib_path.parent}"
             f"{source_line}\n\n"
-            f"[green]Files created:[/green]\n{file_list}",
-            title="gantry build",
+            f"[green]{files}:[/green]\n{file_list}",
+            title=_title(result),
             style="green",
         )
     )
@@ -111,17 +127,19 @@ def _human_scaffold(result: CliResult, console: Console) -> None:
         return
     written = [a.path for a in result.artifacts if a.status is ArtifactStatus.WRITTEN]
     skipped = [a.path for a in result.artifacts if a.status is ArtifactStatus.SKIPPED]
+    would = "that would be " if _is_dry_run(result) else ""
     lines: list[str] = []
     if written:
-        lines.append(f"[green]Files written:[/green]\n{_file_lines(written)}")
+        lines.append(f"[green]Files {would}written:[/green]\n{_file_lines(written)}")
     if skipped:
         lines.append(
-            f"[yellow]Files skipped:[/yellow]\n[yellow]{_file_lines(skipped)}[/yellow]"
+            f"[yellow]Files {would}skipped:[/yellow]\n"
+            f"[yellow]{_file_lines(skipped)}[/yellow]"
         )
     console.print(
         Panel(
             "\n".join(lines) if lines else "Nothing to do.",
-            title="gantry scaffold",
+            title=_title(result),
             style="green",
         )
     )

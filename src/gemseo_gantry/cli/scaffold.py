@@ -138,6 +138,13 @@ def scaffold(
             "--runnable", help="Generate discipline stubs with placeholder outputs"
         ),
     ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Report what would be written or skipped, and write nothing",
+        ),
+    ] = False,
     quiet: Annotated[
         bool,
         typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
@@ -261,6 +268,7 @@ def scaffold(
                 import_root=resolved_import_root,
                 artifacts=artifacts,
                 runnable=runnable,
+                dry_run=dry_run,
             )
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001

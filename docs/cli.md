@@ -40,7 +40,7 @@ Runs structural and semantic validation and reports any errors and warnings. `--
 ### `build`
 
 ```bash
-gantry build [TOML] [--out DIR] [--lib-name NAME] [--flat]
+gantry build [TOML] [--out DIR] [--lib-name NAME] [--flat] [--dry-run]
 ```
 
 Validates, then rebuilds the generated package. Only the generated package directory is ever wiped.
@@ -50,11 +50,12 @@ Validates, then rebuilds the generated package. Only the generated package direc
 | `--out`, `-o` | Directory to generate into (default: the TOML's directory). |
 | `--lib-name` | Name of the generated lib package directory (default: `lib`). |
 | `--flat` | Use when generating directly into a source root (e.g. `src/`). Prevents a spurious `__init__.py` that breaks type-checker import resolution. |
+| `--dry-run` | Report what would be written, with the same `--json` result and the same failures as a real run, and write nothing. A failure only writing can reveal, such as a missing permission, still only shows in a real run. |
 
 ### `scaffold`
 
 ```bash
-gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR] [--import-root DIR] [--only ARTIFACTS] [--runnable]
+gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR] [--import-root DIR] [--only ARTIFACTS] [--runnable] [--dry-run]
 ```
 
 Writes seed files that you own, then never touches them again. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again.
@@ -67,6 +68,7 @@ Writes seed files that you own, then never touches them again. A file that alrea
 | `--import-root` | The `sys.path` root used to compute the absolute import paths baked into the seeds (default: the current directory). |
 | `--only` | Generate only some artifacts: `d`/`disciplines`, `e`/`executor`, `l`/`loader`. Repeat or comma-separate, e.g. `--only d,e`. |
 | `--runnable` | Generate discipline stubs that return placeholder outputs, so the executor runs end to end before any physics is written. |
+| `--dry-run` | Report what would be written or skipped, with the same `--json` result and the same failures as a real run, and write nothing. A failure only writing can reveal, such as a missing permission, still only shows in a real run. |
 
 ### `schema`
 

@@ -7,7 +7,6 @@ the scenario modules.
 
 import json
 import keyword
-import shutil
 import subprocess
 from collections.abc import Iterable
 from pathlib import Path
@@ -24,6 +23,9 @@ from gemseo_gantry.naming import (
     discipline_io_filename,
     scenario_filename,
 )
+from gemseo_gantry.writer import DiskWriter, DryRunWriter, Writer
+
+_DISK = DiskWriter()
 
 
 def lib_import_root(lib_dest: Path, import_root: Path) -> str:
@@ -162,13 +164,14 @@ def _display_description(description: str | None, unit: str | None) -> str:
 
 
 def generate_variables(
-    problem: ProblemDefinition, output_dir: Path
+    problem: ProblemDefinition, output_dir: Path, writer: Writer = _DISK
 ) -> list[GeneratedArtifact]:
     """Generates the variables.py file with an enum of all problem variables.
 
     Args:
         problem: The parsed problem definition.
         output_dir: The directory where the generated code should be saved.
+        writer: Where the files go. Defaults to the disk.
 
     Returns:
         List of generated artifacts.
@@ -187,25 +190,29 @@ def generate_variables(
     content = template.render(variables=variables_list)
     content = _format_code(content)
     out = output_dir / "variables.py"
-    out.write_text(content, encoding="utf-8")
+    writer.write(out, content)
     return [GeneratedArtifact(out, ArtifactKind.VARIABLES)]
 
 
 def generate_design_space(
-    problem: ProblemDefinition, output_dir: Path
+    problem: ProblemDefinition, output_dir: Path, writer: Writer = _DISK
 ) -> list[GeneratedArtifact]:
     """Generates the design_space.csv file with design variables.
 
     Args:
         problem: The parsed problem definition.
         output_dir: The directory where the generated CSV should be saved.
+        writer: Where the file goes. Defaults to the disk.
 
     Returns:
         List of generated artifacts.
     """
     out = output_dir / "design_space.csv"
-    df = pd.DataFrame(problem.design_space)
-    df.to_csv(out, index=False)
+    # "\n" because the text-mode write translates it to the platform's newline.
+    content = pd.DataFrame(problem.design_space).to_csv(
+        index=False, lineterminator="\n"
+    )
+    writer.write(out, content)
     return [GeneratedArtifact(out, ArtifactKind.DESIGN_SPACE)]
 
 
@@ -217,13 +224,14 @@ def _grammar_type(data_type: DataType) -> str:
 
 
 def generate_discipline_grammars(
-    problem: ProblemDefinition, output_dir: Path
+    problem: ProblemDefinition, output_dir: Path, writer: Writer = _DISK
 ) -> list[GeneratedArtifact]:
     """Generates Pydantic grammar modules for discipline inputs and outputs.
 
     Args:
         problem: The parsed problem definition.
         output_dir: The directory where the generated grammar modules should be saved.
+        writer: Where the files go. Defaults to the disk.
 
     Returns:
         List of generated artifacts.
@@ -273,7 +281,7 @@ def generate_discipline_grammars(
         )
         content = _format_code(content)
         file_path = output_dir / discipline_grammar_filename(discipline.module)
-        file_path.write_text(content, encoding="utf-8")
+        writer.write(file_path, content)
         written.append(GeneratedArtifact(file_path, ArtifactKind.DISCIPLINE_GRAMMAR))
     return written
 
@@ -298,13 +306,14 @@ def _io_common_type(data_types: list[DataType]) -> str:
 
 
 def generate_discipline_io(
-    problem: ProblemDefinition, output_dir: Path
+    problem: ProblemDefinition, output_dir: Path, writer: Writer = _DISK
 ) -> list[GeneratedArtifact]:
     """Generates the <discipline>_io.py files with input/output dataclasses for each discipline.
 
     Args:
         problem: The parsed problem definition.
         output_dir: The directory where the generated code should be saved.
+        writer: Where the files go. Defaults to the disk.
 
     Returns:
         List of generated artifacts.
@@ -356,19 +365,20 @@ def generate_discipline_io(
         )
         content = _format_code(content)
         file_path = output_dir / discipline_io_filename(discipline.module)
-        file_path.write_text(content, encoding="utf-8")
+        writer.write(file_path, content)
         written.append(GeneratedArtifact(file_path, ArtifactKind.DISCIPLINE_IO))
     return written
 
 
 def generate_discipline_bases(
-    problem: ProblemDefinition, output_dir: Path
+    problem: ProblemDefinition, output_dir: Path, writer: Writer = _DISK
 ) -> list[GeneratedArtifact]:
     """Generates the <discipline>_base.py files with grammar-wiring base classes for each discipline.
 
     Args:
         problem: The parsed problem definition.
         output_dir: The directory where the generated code should be saved.
+        writer: Where the files go. Defaults to the disk.
 
     Returns:
         List of generated artifacts.
@@ -384,19 +394,20 @@ def generate_discipline_bases(
         )
         content = _format_code(content)
         file_path = output_dir / discipline_base_filename(discipline.module)
-        file_path.write_text(content, encoding="utf-8")
+        writer.write(file_path, content)
         written.append(GeneratedArtifact(file_path, ArtifactKind.DISCIPLINE_BASE))
     return written
 
 
 def generate_scenario(
-    problem: ProblemDefinition, output_dir: Path
+    problem: ProblemDefinition, output_dir: Path, writer: Writer = _DISK
 ) -> list[GeneratedArtifact]:
     """Generates one <ScenarioName>.py file per scenario in the problem definition.
 
     Args:
         problem: The parsed problem definition.
         output_dir: The directory where the generated code should be saved.
+        writer: Where the files go. Defaults to the disk.
 
     Returns:
         List of generated artifacts.
@@ -430,7 +441,7 @@ def generate_scenario(
         content = template.render(**context)
         content = _format_code(content)
         file_path = output_dir / scenario_filename(scenario.module)
-        file_path.write_text(content, encoding="utf-8")
+        writer.write(file_path, content)
         written.append(GeneratedArtifact(file_path, ArtifactKind.SCENARIO))
     return written
 
@@ -440,6 +451,7 @@ def generate_lib(
     output_dir: Path,
     lib_name: str = "lib",
     is_import_root: bool = False,
+    dry_run: bool = False,
 ) -> list[GeneratedArtifact]:
     """Regenerates the lib package from the problem definition. Destructive and idempotent.
 
@@ -469,33 +481,34 @@ def generate_lib(
             when ``output_dir`` is directly on ``sys.path`` (flat layout); writing an
             ``__init__.py`` there would make the import root look like a package and
             break type-checker path resolution.
+        dry_run: When True, render every file and return the same artifacts, but
+            leave the disk untouched.
 
     Returns:
         List of generated artifacts under ``output_dir/lib_name/``, all with
         ``status=WRITTEN``. The outer ``output_dir/__init__.py`` is written as a
         packaging side effect but intentionally not included in the returned list.
     """
+    writer: Writer = DryRunWriter() if dry_run else _DISK
     output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    writer.make_dir(output_dir)
     outer_init = output_dir / "__init__.py"
     if not is_import_root and not outer_init.exists():
         # packaging side effect; intentionally not reported as an artifact
-        outer_init.write_text("", encoding="utf-8")
+        writer.write(outer_init, "")
 
     lib_dir = output_dir / lib_name
-    if lib_dir.exists():
-        shutil.rmtree(lib_dir)
-    lib_dir.mkdir()
+    writer.replace_dir(lib_dir)
 
     artifacts: list[GeneratedArtifact] = []
     init_path = lib_dir / "__init__.py"
-    init_path.write_text("", encoding="utf-8")
+    writer.write(init_path, "")
     artifacts.append(GeneratedArtifact(init_path, ArtifactKind.PACKAGE_INIT))
 
-    artifacts += generate_variables(problem, lib_dir)
-    artifacts += generate_discipline_grammars(problem, lib_dir)
-    artifacts += generate_discipline_io(problem, lib_dir)
-    artifacts += generate_discipline_bases(problem, lib_dir)
-    artifacts += generate_design_space(problem, lib_dir)
-    artifacts += generate_scenario(problem, lib_dir)
+    artifacts += generate_variables(problem, lib_dir, writer)
+    artifacts += generate_discipline_grammars(problem, lib_dir, writer)
+    artifacts += generate_discipline_io(problem, lib_dir, writer)
+    artifacts += generate_discipline_bases(problem, lib_dir, writer)
+    artifacts += generate_design_space(problem, lib_dir, writer)
+    artifacts += generate_scenario(problem, lib_dir, writer)
     return artifacts

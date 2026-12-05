@@ -36,9 +36,21 @@ def schema_json() -> str:
     return json.dumps(build_schema(), indent=2) + "\n"
 
 
-def write_schema(project_dir: Path) -> Path:
-    """Write `project_dir/schema/problem.schema.json` and return its path."""
+def write_schema(project_dir: Path, dry_run: bool = False) -> Path:
+    """Write `project_dir/schema/problem.schema.json` and return its path.
+
+    Args:
+        project_dir: The directory the schema directory goes in.
+        dry_run: When True, check that the file could be written and return its
+            path, but write nothing.
+
+    Returns:
+        The path of the schema file.
+    """
+    from .writer import DiskWriter, DryRunWriter
+
+    writer = DryRunWriter() if dry_run else DiskWriter()
     target = project_dir / SCHEMA_DIRNAME / SCHEMA_FILENAME
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(schema_json(), encoding="utf-8")
+    writer.make_dir(target.parent)
+    writer.write(target, schema_json())
     return target

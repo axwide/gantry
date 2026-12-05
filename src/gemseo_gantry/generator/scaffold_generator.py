@@ -29,35 +29,9 @@ from gemseo_gantry.naming import (
     results_filename,
     scenario_filename,
 )
+from gemseo_gantry.writer import DiskWriter, DryRunWriter, Writer
 
-
-def _write_new(path: Path, content: str) -> bool:
-    """Write a file only if it doesn't exist yet.
-
-    Opening in exclusive mode makes the check and the write one step, so an
-    existing file is never truncated.
-
-    Args:
-        path: The file to create.
-        content: The text to write.
-
-    Returns:
-        Whether the file was written. ``False`` means it already existed and was
-        left untouched.
-    """
-    try:
-        with path.open("x", encoding="utf-8") as f:
-            f.write(content)
-    except FileExistsError:
-        return False
-    return True
-
-
-def _status(path: Path, content: str) -> ArtifactStatus:
-    """Write a new file and report whether it was written or skipped."""
-    return (
-        ArtifactStatus.WRITTEN if _write_new(path, content) else ArtifactStatus.SKIPPED
-    )
+_DISK = DiskWriter()
 
 
 # Settings classes of the formulations, all importable from `gemseo.formulation`.
@@ -212,6 +186,7 @@ def generate_disciplines(
     lib_dir: Path,
     import_root: Path,
     runnable: bool = False,
+    writer: Writer = _DISK,
 ) -> list[GeneratedArtifact]:
     """Write-once discipline scaffold into target_dir.
 
@@ -226,13 +201,14 @@ def generate_disciplines(
         import_root: sys.path root for absolute imports (e.g. src/).
         runnable: When True, _run returns placeholder outputs instead of raising
             NotImplementedError. Default False.
+        writer: Where the files go. Defaults to the disk.
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
         ``DISCIPLINE_SCAFFOLD`` and status ``WRITTEN`` or ``SKIPPED`` per file.
     """
     target_dir = Path(target_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
+    writer.make_dir(target_dir)
 
     lib_package = lib_import_root(Path(lib_dir), Path(import_root))
     var_map = {var.name: var for var in problem.variables}
@@ -244,7 +220,7 @@ def generate_disciplines(
 
     for discipline in problem.disciplines:
         file_path = target_dir / discipline_filename(discipline.module)
-        # Skip rendering what can't be written; `_write_new` is what guarantees
+        # Skip rendering what can't be written; `writer.write_new` is what guarantees
         # that an existing file is left alone.
         if file_path.exists():
             out.append(
@@ -271,7 +247,9 @@ def generate_disciplines(
         content = _format_code(content, first_party_roots(lib_package))
         out.append(
             GeneratedArtifact(
-                file_path, ArtifactKind.DISCIPLINE_SCAFFOLD, _status(file_path, content)
+                file_path,
+                ArtifactKind.DISCIPLINE_SCAFFOLD,
+                writer.write_new(file_path, content),
             )
         )
 
@@ -284,6 +262,7 @@ def generate_scenario_executor(
     lib_dir: Path,
     disciplines_dir: Path,
     import_root: Path,
+    writer: Writer = _DISK,
 ) -> list[GeneratedArtifact]:
     """Write-once scenario executor into target_dir.
 
@@ -297,6 +276,7 @@ def generate_scenario_executor(
         lib_dir: Path to the generated lib/ directory.
         disciplines_dir: Path to the discipline stubs directory.
         import_root: sys.path root for absolute imports (e.g. src/).
+        writer: Where the files go. Defaults to the disk.
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
@@ -304,12 +284,12 @@ def generate_scenario_executor(
         newly created), each with status ``WRITTEN`` or ``SKIPPED``.
     """
     target_dir = Path(target_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
+    writer.make_dir(target_dir)
 
     out: list[GeneratedArtifact] = []
 
     init_file = target_dir / "__init__.py"
-    if _write_new(init_file, ""):
+    if writer.write_new(init_file, "") is ArtifactStatus.WRITTEN:
         out.append(
             GeneratedArtifact(
                 init_file, ArtifactKind.PACKAGE_INIT, ArtifactStatus.WRITTEN
@@ -390,7 +370,7 @@ def generate_scenario_executor(
         content = _format_code(content, first_party)
         out.append(
             GeneratedArtifact(
-                file_path, ArtifactKind.EXECUTOR, _status(file_path, content)
+                file_path, ArtifactKind.EXECUTOR, writer.write_new(file_path, content)
             )
         )
 
@@ -400,6 +380,7 @@ def generate_scenario_executor(
 def generate_scenario_loader(
     problem: ProblemDefinition,
     target_dir: Path,
+    writer: Writer = _DISK,
 ) -> list[GeneratedArtifact]:
     """Write-once scenario data-loader script into target_dir.
 
@@ -410,13 +391,14 @@ def generate_scenario_loader(
     Args:
         problem: The parsed problem definition.
         target_dir: Directory to write loader file(s) into. Created if absent.
+        writer: Where the files go. Defaults to the disk.
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
         ``POSTPROCESSOR`` and status ``WRITTEN`` or ``SKIPPED`` per file.
     """
     target_dir = Path(target_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
+    writer.make_dir(target_dir)
 
     env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"))
     template = env.get_template("load_scenario.jinja")
@@ -437,7 +419,9 @@ def generate_scenario_loader(
         content = _format_code(content)
         out.append(
             GeneratedArtifact(
-                file_path, ArtifactKind.POSTPROCESSOR, _status(file_path, content)
+                file_path,
+                ArtifactKind.POSTPROCESSOR,
+                writer.write_new(file_path, content),
             )
         )
 
@@ -453,6 +437,7 @@ def generate_scaffold(
     import_root: Path | None = None,
     artifacts: frozenset[str] = ALL_ARTIFACTS,
     runnable: bool = False,
+    dry_run: bool = False,
 ) -> list[GeneratedArtifact]:
     """Generate discipline stubs and scenario executor/loader files.
 
@@ -468,6 +453,8 @@ def generate_scaffold(
             ``frozenset({"disciplines", "executor", "loader"})``.
         runnable: When True, discipline stubs return placeholder outputs instead of
             raising ``NotImplementedError``. Default False.
+        dry_run: When True, run every check and return the same artifacts, with
+            the same written or skipped status, but leave the disk untouched.
 
     Returns:
         Flat list of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` in order:
@@ -495,6 +482,7 @@ def generate_scaffold(
         Path(resolved_import_root),
     )
 
+    writer: Writer = DryRunWriter() if dry_run else _DISK
     out: list[GeneratedArtifact] = []
 
     if "disciplines" in artifacts:
@@ -504,6 +492,7 @@ def generate_scaffold(
             lib_dir,
             resolved_import_root,
             runnable=runnable,
+            writer=writer,
         )
     if "executor" in artifacts:
         out += generate_scenario_executor(
@@ -512,11 +501,13 @@ def generate_scaffold(
             lib_dir,
             disciplines_into,
             resolved_import_root,
+            writer=writer,
         )
     if "loader" in artifacts:
         out += generate_scenario_loader(
             problem,
             resolved_executor_into,
+            writer=writer,
         )
 
     return out

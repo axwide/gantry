@@ -62,6 +62,13 @@ def build(
             help="Use when generating directly into your source root (e.g. src/ or the project root). Prevents a spurious __init__.py that breaks type-checker import resolution.",
         ),
     ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Report what would be written or skipped, and write nothing",
+        ),
+    ] = False,
     quiet: Annotated[
         bool,
         typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
@@ -135,11 +142,19 @@ def build(
 
     out_dir = out or toml_path.parent
 
+    from ..schema import write_schema
+
     try:
         with make_spinner(console, "Building…", quiet=quiet, json_mode=json_mode):
             lib_artifacts = _gantry.generate_lib(
-                val_result.problem, out_dir, lib_name=lib_name, is_import_root=flat
+                val_result.problem,
+                out_dir,
+                lib_name=lib_name,
+                is_import_root=flat,
+                dry_run=dry_run,
             )
+            # Intentionally beside the TOML, not lib/ (--out doesn't affect this).
+            schema_path = write_schema(toml_path.parent, dry_run=dry_run)
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001
         diag = Diagnostic("internal", str(exc))
@@ -156,11 +171,6 @@ def build(
         raise typer.Exit(code=1) from None
 
     lib_arts_sorted = sorted(lib_artifacts, key=lambda a: a.path.name)
-    from ..schema import write_schema
-
-    schema_path = write_schema(
-        toml_path.parent
-    )  # intentionally beside the TOML, not lib/ (--out doesn't affect this)
     if not quiet:
         artifacts = [
             Artifact(path=rel_to_cwd(a.path), kind=a.kind, status=a.status)
