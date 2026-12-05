@@ -357,6 +357,17 @@ _NEAR_CLASHES = [
 ]
 
 
+@pytest.mark.parametrize("raw", _KNOWN_CLASHES)
+def test_known_clashes_are_rejected(raw):
+    errors, _ = semantic.run_all(TomlProblemDefinition.model_validate(raw))
+    assert errors
+
+
+@pytest.mark.parametrize("raw", _NEAR_CLASHES)
+def test_near_clashes_are_accepted(raw):
+    assert semantic.run_all(TomlProblemDefinition.model_validate(raw))[0] == []
+
+
 def _with_explicit_examples(test):
     for raw in reversed(_KNOWN_CLASHES + _NEAR_CLASHES):
         test = example(raw)(test)
