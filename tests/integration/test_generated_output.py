@@ -253,12 +253,7 @@ def test_scenario_structure_and_construct(all_problem_defs, temp_generated_dir):
     generate_discipline_grammars(all_problem_defs, temp_generated_dir)
     generate_discipline_io(all_problem_defs, temp_generated_dir)
     generate_discipline_bases(all_problem_defs, temp_generated_dir)
-    generate_disciplines(
-        all_problem_defs,
-        temp_generated_dir,
-        temp_generated_dir,
-        temp_generated_dir.parent,
-    )
+    generate_disciplines(all_problem_defs, temp_generated_dir, temp_generated_dir)
     generate_design_space(all_problem_defs, temp_generated_dir)
     generate_scenario(all_problem_defs, temp_generated_dir)
 
@@ -578,12 +573,7 @@ def test_discipline_scaffold_subclasses_base(all_problem_defs, temp_generated_di
     generate_discipline_grammars(all_problem_defs, temp_generated_dir)
     generate_discipline_io(all_problem_defs, temp_generated_dir)
     generate_discipline_bases(all_problem_defs, temp_generated_dir)
-    generate_disciplines(
-        all_problem_defs,
-        temp_generated_dir,
-        temp_generated_dir,
-        temp_generated_dir.parent,
-    )
+    generate_disciplines(all_problem_defs, temp_generated_dir, temp_generated_dir)
 
     for discipline in all_problem_defs.disciplines:
         base_mod = importlib.import_module(f"generated.{discipline.module}_base")
