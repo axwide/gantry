@@ -104,7 +104,9 @@ class DryRunWriter:
 
     def write_new(self, path: Path, content: str) -> ArtifactStatus:
         """Report whether the file would be written or skipped."""
-        return ArtifactStatus.SKIPPED if path.exists() else ArtifactStatus.WRITTEN
+        # Exclusive creation fails on any entry, a dangling symlink included.
+        exists = path.exists(follow_symlinks=False)
+        return ArtifactStatus.SKIPPED if exists else ArtifactStatus.WRITTEN
 
 
 def _check_dir_possible(path: Path) -> None:
