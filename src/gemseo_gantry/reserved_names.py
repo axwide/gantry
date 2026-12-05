@@ -10,9 +10,14 @@ them once with a placeholder field and walk the result with ``ast``.
 import ast
 from functools import cache
 from pathlib import Path
+from typing import Any
 
-from jinja2 import Environment, FileSystemLoader
+import lazy_loader as lazy
 from pydantic import BaseModel
+
+# Validation imports this module on every CLI command, but only renders the
+# templates when it runs, so jinja2 waits until then.
+_jinja2: Any = lazy.load("jinja2")
 
 # The placeholder variable. Any identifier works as long as the templates don't
 # use it themselves.
@@ -145,8 +150,10 @@ def template_reserved_names() -> frozenset[str]:
         The names a variable can't take without breaking the generated code,
         e.g. ``self`` and ``super`` from ``<Discipline>Outputs.__init__``.
     """
-    env = Environment(
-        loader=FileSystemLoader(Path(__file__).parent / "generator" / "templates")
+    env = _jinja2.Environment(
+        loader=_jinja2.FileSystemLoader(
+            Path(__file__).parent / "generator" / "templates"
+        )
     )
     names: set[str] = set()
     for template, fields in _TEMPLATES.items():
