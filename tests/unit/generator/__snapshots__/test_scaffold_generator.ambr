@@ -335,6 +335,9 @@
       vleo.set_differentiation_method(vleo.DifferentiationMethod.FINITE_DIFFERENCES)
       # TODO(gantry): placeholder settings
       vleo_algorithm = SLSQP_Settings(max_iter=3)
+      # Or a design of experiments instead of an optimization:
+      # from gemseo.doe import LHS_Settings
+      # vleo_algorithm = LHS_Settings(n_samples=3)
       _ = vleo.execute(vleo_algorithm)
       return vleo
   

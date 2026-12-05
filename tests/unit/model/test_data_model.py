@@ -10,7 +10,6 @@ def test_scenario_objective_is_single():
         module="s",
         design_variables=["x"],
         disciplines=["D"],
-        formulation_type="MDO",
         objective=Objective(variable="x", maximize=True),
         constraints=[],
     )
@@ -223,7 +222,6 @@ def test_multiple_scenarios_valid():
         module="scenario_a",
         design_variables=["x"],
         disciplines=["D1"],
-        formulation_type="MDO",
         objective=Objective(variable="x", maximize=False),
         constraints=[],
     )
@@ -232,7 +230,6 @@ def test_multiple_scenarios_valid():
         module="scenario_b",
         design_variables=["x"],
         disciplines=["D2"],
-        formulation_type="MDO",
         objective=Objective(variable="x", maximize=False),
         constraints=[],
     )
@@ -316,7 +313,6 @@ def test_scenario_references_other_scenario_as_discipline():
         module="scenario_a",
         design_variables=["x"],
         disciplines=["D1"],
-        formulation_type="MDO",
         objective=Objective(variable="x", maximize=False),
         constraints=[],
     )
@@ -325,7 +321,6 @@ def test_scenario_references_other_scenario_as_discipline():
         module="scenario_system",
         design_variables=["x"],
         disciplines=["ScenarioA"],  # references sub-scenario by name
-        formulation_type="MDO",
         objective=Objective(variable="x", maximize=False),
         constraints=[],
     )

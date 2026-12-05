@@ -549,7 +549,6 @@
   ) -> MDOScenario:
       # ------------------------ from the ProblemFormulation ----------------------- #
       scenario_name = "Vleo"
-      scenario_type = "MDO"
       maximize_objective = False
   
       design_variables = [
@@ -579,7 +578,6 @@
           objective_name=objective,
           design_space=design_space,
           name=scenario_name,
-          scenario_type=scenario_type,
           maximize_objective=maximize_objective,
           formulation_settings_model=formulation_settings_model,
           **formulation_settings,
