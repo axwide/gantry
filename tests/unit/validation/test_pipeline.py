@@ -44,27 +44,6 @@ name = "h"
         validate_toml(p)
 
 
-def test_invalid_scenario_type_raises_value_error(tmp_path):
-    p = _write(
-        tmp_path,
-        """
-[disciplines.drag]
-inputs = ["x"]
-outputs = ["y"]
-
-[scenarios.s1]
-design_variables = ["x"]
-disciplines = ["drag"]
-scenario_type = "INVALID"
-
-[scenarios.s1.objective]
-variable = "y"
-""",
-    )
-    with pytest.raises(ValueError, match="scenario_type|DOE|MDO"):
-        validate_toml(p)
-
-
 def test_extra_field_in_discipline_raises(tmp_path):
     p = _write(
         tmp_path,
@@ -231,13 +210,13 @@ dimension = 1
 [scenarios.s1]
 design_variables = ["x"]
 disciplines = ["drag"]
-scenario_type = "INVALID"
+bogus_key = "oops"
 
 [scenarios.s1.objective]
 variable = "y"
 """,
     )
-    with pytest.raises(ValueError, match="scenario_type") as exc_info:
+    with pytest.raises(ValueError, match="bogus_key") as exc_info:
         validate_toml(p)
     # Must be a structural error message, not a semantic one about 'y' missing from variables
     assert "semantic" not in str(exc_info.value).lower()
@@ -257,6 +236,19 @@ outputs = ["duty_cycle"]
 [disciplines.power]
 inputs = ["h"]
 outputs = ["duty_cycle"]
+
+[[variables]]
+name = "h"
+unit = "m"
+data_type = "float"
+dimension = 1
+default_value = 1.0
+
+[[variables]]
+name = "duty_cycle"
+unit = "-"
+data_type = "float"
+dimension = 1
 """,
     )
     with pytest.raises(ValueError, match="duty_cycle"):
@@ -281,6 +273,19 @@ disciplines = ["drag", "power", "ghost"]
 
 [scenarios.vleo.objective]
 variable = "duty_cycle"
+
+[[variables]]
+name = "h"
+unit = "m"
+data_type = "float"
+dimension = 1
+default_value = 1.0
+
+[[variables]]
+name = "duty_cycle"
+unit = "-"
+data_type = "float"
+dimension = 1
 """,
     )
     with pytest.raises(ValueError, match="duty_cycle") as exc_info:
@@ -292,7 +297,9 @@ variable = "duty_cycle"
 
 def test_no_disciplines_raises_value_error(tmp_path):
     p = _write(tmp_path, "[disciplines]\n")  # present but empty
-    with pytest.raises(ValueError, match="No disciplines"):
+    with pytest.raises(
+        ValueError, match="disciplines: Dictionary should have at least 1 item"
+    ):
         validate_toml(p)
 
 

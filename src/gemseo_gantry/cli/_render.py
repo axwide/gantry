@@ -7,13 +7,13 @@ from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 
-from ._common import ResolveError
 from ._result import (
     ArtifactKind,
     ArtifactStatus,
     CliResult,
     Command,
     Diagnostic,
+    DiagnosticCode,
 )
 
 
@@ -59,16 +59,16 @@ def _file_lines(paths: Iterable[object]) -> str:
 def _human_validate(result: CliResult, console: Console) -> None:
     render_warnings(result.warnings, console)
     panel_titles = {
-        "syntax": "Syntax error",
-        "structural": "Structural error",
-        "semantic": "Semantic error",
+        DiagnosticCode.TOML_SYNTAX: "Syntax error",
+        DiagnosticCode.TOML_STRUCTURE: "Structural error",
+        DiagnosticCode.TOML_SEMANTIC: "Semantic error",
     }
     file = str(result.invocation.params.get("toml") or "")
     if result.success:
         console.print(f"[green]✓[/green] {file} is valid")
         return
     for error in result.errors:
-        if error.type == "file_not_found":
+        if error.code is DiagnosticCode.TOML_NOT_FOUND:
             console.print(f"[red]✗[/red] File not found: {escape(file)}")
         else:
             error_text = "\n".join(
@@ -77,11 +77,11 @@ def _human_validate(result: CliResult, console: Console) -> None:
             console.print(
                 Panel(
                     error_text,
-                    title=panel_titles.get(error.type, "Validation error"),
+                    title=panel_titles.get(error.code, "Validation error"),
                     border_style="red",
                 )
             )
-    if result.errors and result.errors[0].type not in ("file_not_found", "usage"):
+    if result.errors and result.errors[0].code in panel_titles:
         console.print(f"[red]✗[/red] {file} is invalid")
 
 
@@ -136,12 +136,23 @@ def _human_scaffold(result: CliResult, console: Console) -> None:
             f"[yellow]Files {would}skipped:[/yellow]\n"
             f"[yellow]{_file_lines(skipped)}[/yellow]"
         )
+    if result.next_steps:
+        steps = "\n".join(
+            f"  {escape(step.description)}:\n    [bold]{escape(step.command)}[/bold]"
+            for step in result.next_steps
+        )
+        lines.append(f"\n[cyan]Next:[/cyan]\n{steps}")
     console.print(
         Panel(
             "\n".join(lines) if lines else "Nothing to do.",
             title=_title(result),
             style="green",
         )
+    )
+    # Validation warnings were shown before scaffolding started.
+    render_warnings(
+        [w for w in result.warnings if w.code is not DiagnosticCode.VALIDATION_WARNING],
+        console,
     )
 
 
@@ -190,11 +201,6 @@ def _human_schema(result: CliResult, console: Console) -> None:
             style="green",
         )
     )
-
-
-def render_resolve_error(exc: ResolveError, console: Console) -> None:
-    """Render a resolve_toml failure for human output."""
-    console.print(Panel(f"[red]Error:[/red] {escape(str(exc))}", style="red"))
 
 
 def render_warnings(warnings: list[Diagnostic], console: Console) -> None:

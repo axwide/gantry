@@ -107,7 +107,7 @@ def test_semantic_error_returns_1_and_names_variable(tmp_path: Path) -> None:
         "[disciplines.drag]\n"
         'inputs = ["h"]\noutputs = ["duty_cycle"]\n'
         "[disciplines.power]\n"
-        'inputs = ["h"]\noutputs = ["duty_cycle"]\n'
+        'inputs = ["h"]\noutputs = ["duty_cycle"]\n' + _VARIABLES
     )
     con, out = _console()
     from gemseo_gantry.cli.validate import _run
@@ -131,9 +131,18 @@ def test_no_disciplines_returns_1(tmp_path: Path) -> None:
     )
 
 
+# Declares h and duty_cycle, so a TOML that adds it fails only on its own error.
+_VARIABLES = (
+    "[[variables]]\nname = 'h'\nunit = 'm'\ndata_type = 'float'\ndimension = 1\n"
+    "[[variables]]\nname = 'duty_cycle'\nunit = '-'\ndata_type = 'float'\n"
+    "dimension = 1\n"
+)
+
 _SINGLE_ERROR_TOML = (
     "[disciplines.drag]\ninputs = ['h']\noutputs = ['dup']\n"
     "[disciplines.power]\ninputs = ['h']\noutputs = ['dup']\n"  # double output: one error
+    "[[variables]]\nname = 'h'\nunit = '-'\ndata_type = 'float'\ndimension = 1\n"
+    "[[variables]]\nname = 'dup'\nunit = '-'\ndata_type = 'float'\ndimension = 1\n"
 )
 
 
@@ -199,7 +208,7 @@ def test_json_missing_file(tmp_path: Path) -> None:
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "file_not_found"
+    assert data["errors"][0]["code"] == "toml_not_found"
 
 
 def test_json_resolve_error_no_toml(tmp_wd: Path) -> None:
@@ -207,7 +216,7 @@ def test_json_resolve_error_no_toml(tmp_wd: Path) -> None:
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "no_toml_found"
 
 
 def test_json_and_quiet_are_mutually_exclusive(tmp_path: Path) -> None:
@@ -248,7 +257,7 @@ def test_watch_starts_even_when_initial_validation_fails(tmp_path: Path) -> None
     toml = tmp_path / "bad.toml"
     toml.write_text(
         "[disciplines.drag]\ninputs=['h']\noutputs=['duty_cycle']\n"
-        "[disciplines.power]\ninputs=['h']\noutputs=['duty_cycle']\n"
+        "[disciplines.power]\ninputs=['h']\noutputs=['duty_cycle']\n" + _VARIABLES
     )
     con, out = _console()
     from gemseo_gantry.cli.validate import _run
@@ -500,5 +509,5 @@ def test_json_output_includes_warnings(tmp_path: Path) -> None:
     data = json.loads(result.output)
     assert data["success"] is True
     assert len(data["warnings"]) == 1
-    assert data["warnings"][0]["type"] == "validation"
+    assert data["warnings"][0]["code"] == "validation_warning"
     assert "sink" in data["warnings"][0]["message"]

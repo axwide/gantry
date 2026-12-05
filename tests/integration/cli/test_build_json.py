@@ -46,7 +46,7 @@ def test_build_json_bad_lib_name(tmp_wd):
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "invalid_lib_name"
 
 
 def _without_dry_run(data: dict) -> dict:

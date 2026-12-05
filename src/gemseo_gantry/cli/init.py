@@ -15,8 +15,10 @@ from ._result import (
     Artifact,
     ArtifactKind,
     ArtifactStatus,
+    CliFailure,
     CliResult,
     Diagnostic,
+    DiagnosticCode,
 )
 
 console = Console()
@@ -49,34 +51,23 @@ def init(
     ] = False,
 ) -> None:
     """Create a problem definition template TOML file."""
-    if json_mode and quiet:
-        raise typer.BadParameter("--json and --quiet are mutually exclusive")
-
     target = path or Path("problem.toml")
 
     if target.suffix.lower() != ".toml":
-        diag = Diagnostic("usage", f"{target} does not have a .toml extension.")
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx), success=False, errors=[diag]
+        raise CliFailure(
+            Diagnostic(
+                DiagnosticCode.NOT_A_TOML_FILE,
+                f"{target} does not have a .toml extension.",
+            )
         )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1)
 
     if target.exists() and not force:
-        diag = Diagnostic(
-            "usage", f"{target} already exists. Use --force to overwrite."
+        raise CliFailure(
+            Diagnostic(
+                DiagnosticCode.TARGET_EXISTS,
+                f"{target} already exists. Use --force to overwrite.",
+            )
         )
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx), success=False, errors=[diag]
-        )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1)
 
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")

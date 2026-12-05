@@ -44,14 +44,13 @@ def _scaffold(problem_def, root: Path, *, dry_run: bool):
         problem_def,
         disciplines_into=root / "disciplines",
         lib_dir=root / "lib",
-        executor_into=root,
-        import_root=root,
+        scripts_dir=root,
         dry_run=dry_run,
     )
 
 
 def test_scaffold_dry_run_matches_a_real_run_and_writes_nothing(problem_def, tmp_path):
-    generate_lib(problem_def, tmp_path, is_import_root=True)
+    generate_lib(problem_def, tmp_path)
     first = problem_def.disciplines[0].module
     (tmp_path / "disciplines").mkdir()
     (tmp_path / "disciplines" / f"{first}.py").write_text("mine", encoding="utf-8")

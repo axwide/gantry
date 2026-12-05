@@ -82,16 +82,16 @@ def executor_filename(module: str) -> str:
     return f"execute_{module}.py"
 
 
-def loader_filename(module: str) -> str:
-    """Build the loader filename of a scenario.
+def postprocess_filename(module: str) -> str:
+    """Build the post-processing script filename of a scenario.
 
     Args:
         module: The scenario's module name (e.g. 'my_scenario').
 
     Returns:
-        The loader filename (e.g. 'load_my_scenario.py').
+        The post-processing script filename (e.g. 'postprocess_my_scenario.py').
     """
-    return f"load_{module}.py"
+    return f"postprocess_{module}.py"
 
 
 def results_filename(module: str) -> str:
