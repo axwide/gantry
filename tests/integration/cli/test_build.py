@@ -221,7 +221,7 @@ def test_build_refreshes_schema_next_to_toml(tmp_path):
 
 
 def test_build_writes_no_init_next_to_the_toml(tmp_path):
-    src = Path(__file__).parents[2] / "fixtures" / "vleo.toml"
+    src = Path(__file__).parents[2] / "fixtures" / "sellar.toml"
     toml = tmp_path / "problem.toml"
     shutil.copyfile(src, toml)
 
@@ -233,7 +233,7 @@ def test_build_writes_no_init_next_to_the_toml(tmp_path):
 
 
 def test_build_has_no_flat_option(tmp_path):
-    src = Path(__file__).parents[2] / "fixtures" / "vleo.toml"
+    src = Path(__file__).parents[2] / "fixtures" / "sellar.toml"
     toml = tmp_path / "problem.toml"
     shutil.copyfile(src, toml)
 
