@@ -6,8 +6,7 @@ from tests.integration.cli._envelope import assert_valid_envelope
 runner = CliRunner()
 
 
-def test_init_json_success(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_init_json_success(tmp_wd):
     result = runner.invoke(app, ["init", "-j"])
     assert result.exit_code == 0
     data = assert_valid_envelope(result.stdout)
@@ -20,9 +19,8 @@ def test_init_json_success(tmp_path, monkeypatch):
     assert any("problem.schema.json" in a["path"] for a in data["artifacts"])
 
 
-def test_init_json_exists_without_force(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "problem.toml").write_text("x", encoding="utf-8")
+def test_init_json_exists_without_force(tmp_wd):
+    (tmp_wd / "problem.toml").write_text("x", encoding="utf-8")
     result = runner.invoke(app, ["init", "-j"])
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)

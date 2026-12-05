@@ -13,6 +13,7 @@ def _scenario(
 ):
     return Scenario(
         name=name,
+        module=name.lower(),
         design_variables=list(design_variables),
         disciplines=list(disciplines),
         formulation_type="MDO",
@@ -25,7 +26,9 @@ def _scenario(
 def _problem(scenarios):
     return ProblemDefinition(
         variables=[Variable(name="x", data_type="float", dimension=1)],
-        disciplines=[Discipline(name="DiscA", inputs=["x"], outputs=["obj"])],
+        disciplines=[
+            Discipline(name="DiscA", module="disc_a", inputs=["x"], outputs=["obj"])
+        ],
         scenarios=scenarios,
     )
 

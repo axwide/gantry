@@ -134,8 +134,7 @@ def test_diagram_quiet_suppresses_output(tmp_path):
     assert result.output.strip() == ""
 
 
-def test_diagram_json_resolve_error(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_diagram_json_resolve_error(tmp_wd):
     result = runner.invoke(get_app(), ["diagram", "n2", "--json"])
     assert result.exit_code != 0
     data = _json.loads(result.output)
@@ -188,9 +187,8 @@ def test_diagram_xdsm_json_and_quiet_mutually_exclusive(tmp_path):
     assert result.exit_code != 0
 
 
-def test_diagram_xdsm_resolve_error(tmp_path, monkeypatch):
+def test_diagram_xdsm_resolve_error(tmp_wd):
     """xdsm command emits an error when no TOML can be resolved (lines 118-120)."""
-    monkeypatch.chdir(tmp_path)
 
     result = runner.invoke(get_app(), ["diagram", "xdsm"])
 
@@ -216,7 +214,7 @@ def test_diagram_xdsm_no_scenario_error_message(tmp_path):
     from gemseo_gantry.model.data_model import Discipline, ProblemDefinition
 
     problem_no_scenarios = ProblemDefinition(
-        disciplines=[Discipline(name="D", inputs=["x"], outputs=["y"])],
+        disciplines=[Discipline(name="D", module="d", inputs=["x"], outputs=["y"])],
         variables=[],
     )
     fake_result = ValidateResult(

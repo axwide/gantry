@@ -1,9 +1,8 @@
-# ruff: noqa: N999
 from pathlib import Path
 
 from gemseo.optimization import OptimizationProblem
 
-problem = OptimizationProblem.from_hdf(Path(__file__).parent / "{{ scenario_name }}.h5")
+problem = OptimizationProblem.from_hdf(Path(__file__).parent / "{{ results_filename }}")
 dataset = problem.to_dataset()
 
 meta = dataset.misc["optimization_metadata"]

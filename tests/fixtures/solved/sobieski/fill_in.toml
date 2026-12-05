@@ -1,0 +1,6 @@
+# Settings for the executor's TODO(gantry) placeholders, by variable name.
+[executor]
+structure_scenario_algorithm = "SLSQP_Settings(max_iter=30)"
+aerodynamics_scenario_algorithm = "SLSQP_Settings(max_iter=30)"
+propulsion_scenario_algorithm = "SLSQP_Settings(max_iter=30)"
+system_scenario_algorithm = "COBYQA_Settings(max_iter=50)"

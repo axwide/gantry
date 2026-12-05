@@ -6,8 +6,7 @@ from tests.integration.cli._envelope import assert_valid_envelope
 runner = CliRunner()
 
 
-def test_schema_json_success(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_schema_json_success(tmp_wd):
     result = runner.invoke(app, ["schema", "-j"])
     assert result.exit_code == 0
     data = assert_valid_envelope(result.stdout)
@@ -22,8 +21,7 @@ def test_schema_json_success(tmp_path, monkeypatch):
     ]
 
 
-def test_schema_json_exists_without_force(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_schema_json_exists_without_force(tmp_wd):
     runner.invoke(app, ["schema"])  # first write
     result = runner.invoke(app, ["schema", "-j"])  # second, no --force
     assert result.exit_code == 1

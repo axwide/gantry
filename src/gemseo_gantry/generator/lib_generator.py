@@ -17,6 +17,13 @@ from jinja2 import Environment, FileSystemLoader
 
 from gemseo_gantry.artifacts import ArtifactKind, GeneratedArtifact
 from gemseo_gantry.model.data_model import DataType, ProblemDefinition
+from gemseo_gantry.naming import (
+    constructor_name,
+    discipline_base_filename,
+    discipline_grammar_filename,
+    discipline_io_filename,
+    scenario_filename,
+)
 
 
 def lib_import_root(lib_dest: Path, import_root: Path) -> str:
@@ -134,42 +141,6 @@ def _format_code(source: str, first_party: Iterable[str] = ()) -> str:
         encoding="utf-8",
         check=True,
     ).stdout
-
-
-def discipline_io_filename(name: str) -> str:
-    """Build the lib IO-dataclass module filename from a discipline name.
-
-    Args:
-        name: The discipline name (e.g. 'Drag').
-
-    Returns:
-        The module filename (e.g. 'Drag_io.py').
-    """
-    return f"{name}_io.py"
-
-
-def discipline_base_filename(name: str) -> str:
-    """Build the lib base-class module filename from a discipline name.
-
-    Args:
-        name: The discipline name (e.g. 'Drag').
-
-    Returns:
-        The module filename (e.g. 'Drag_base.py').
-    """
-    return f"{name}_base.py"
-
-
-def scenario_filename(name: str) -> str:
-    """Build the lib scenario-construction module filename from a scenario name.
-
-    Args:
-        name: The scenario name (e.g. 'MyScenario').
-
-    Returns:
-        The module filename (e.g. 'MyScenario.py').
-    """
-    return f"{name}.py"
 
 
 def _display_description(description: str | None, unit: str | None) -> str:
@@ -301,7 +272,7 @@ def generate_discipline_grammars(
             output_fields=output_fields,
         )
         content = _format_code(content)
-        file_path = output_dir / f"{discipline.name}_grammar.py"
+        file_path = output_dir / discipline_grammar_filename(discipline.module)
         file_path.write_text(content, encoding="utf-8")
         written.append(GeneratedArtifact(file_path, ArtifactKind.DISCIPLINE_GRAMMAR))
     return written
@@ -384,7 +355,7 @@ def generate_discipline_io(
             outputs_dict_type=outputs_dict_type,
         )
         content = _format_code(content)
-        file_path = output_dir / discipline_io_filename(discipline.name)
+        file_path = output_dir / discipline_io_filename(discipline.module)
         file_path.write_text(content, encoding="utf-8")
         written.append(GeneratedArtifact(file_path, ArtifactKind.DISCIPLINE_IO))
     return written
@@ -407,55 +378,15 @@ def generate_discipline_bases(
     written: list[GeneratedArtifact] = []
 
     for discipline in problem.disciplines:
-        content = template.render(discipline_name=discipline.name)
+        content = template.render(
+            discipline_name=discipline.name,
+            discipline_module=discipline.module,
+        )
         content = _format_code(content)
-        file_path = output_dir / discipline_base_filename(discipline.name)
+        file_path = output_dir / discipline_base_filename(discipline.module)
         file_path.write_text(content, encoding="utf-8")
         written.append(GeneratedArtifact(file_path, ArtifactKind.DISCIPLINE_BASE))
     return written
-
-
-def generate_discipline_scaffold(
-    problem: ProblemDefinition,
-    output_dir: Path,
-    lib_package: str,
-    runnable: bool = False,
-) -> None:
-    """Generates the <discipline>_scaffold.py files with scaffold implementations for each discipline.
-
-    Args:
-        problem: The parsed problem definition.
-        output_dir: The directory where the generated code should be saved.
-        lib_package: The package path used to import grammar and IO modules.
-        runnable: When True, _run returns placeholder outputs instead of raising
-            NotImplementedError. Useful for end-to-end smoke tests.
-    """
-    env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"))
-    template = env.get_template("discipline_scaffold.jinja")
-
-    var_map = {var.name: var for var in problem.variables}
-
-    for discipline in problem.disciplines:
-        inputs = sorted(discipline.inputs)
-        outputs = [
-            {
-                "name": name,
-                "dimension": var_map[name].dimension if name in var_map else 1,
-            }
-            for name in sorted(discipline.outputs)
-        ]
-
-        content = template.render(
-            discipline_name=discipline.name,
-            inputs=inputs,
-            outputs=outputs,
-            lib_package=lib_package,
-            runnable=runnable,
-        )
-        content = _format_code(content, first_party_roots(lib_package))
-        file_name = f"{discipline.name}_scaffold.py"
-        file_path = output_dir / file_name
-        file_path.write_text(content, encoding="utf-8")
 
 
 def generate_scenario(
@@ -477,6 +408,7 @@ def generate_scenario(
     for scenario in problem.scenarios:
         context = {
             "scenario_name": scenario.name,
+            "constructor": constructor_name(scenario.module),
             "scenario_type": scenario.formulation_type,
             "maximize_objective": scenario.objective.maximize,
             "design_variables": sorted(scenario.design_variables),
@@ -497,7 +429,7 @@ def generate_scenario(
 
         content = template.render(**context)
         content = _format_code(content)
-        file_path = output_dir / scenario_filename(scenario.name)
+        file_path = output_dir / scenario_filename(scenario.module)
         file_path.write_text(content, encoding="utf-8")
         written.append(GeneratedArtifact(file_path, ArtifactKind.SCENARIO))
     return written

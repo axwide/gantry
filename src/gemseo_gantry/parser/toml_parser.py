@@ -17,7 +17,7 @@ from ..model.data_model import (
     Variable,
 )
 from .toml_data_model import TomlProblemDefinition
-from .utils import pascalify, sanitize_identifier
+from .utils import pascalify, sanitize_identifier, snakify
 
 
 def build_problem_definition(validated: TomlProblemDefinition) -> ProblemDefinition:
@@ -25,6 +25,7 @@ def build_problem_definition(validated: TomlProblemDefinition) -> ProblemDefinit
     disciplines = [
         Discipline(
             name=sanitize_identifier(pascalify(key)),
+            module=sanitize_identifier(snakify(key)),
             inputs=[
                 sanitize_identifier(slugify(var, separator="_"))
                 for var in toml_disc.inputs
@@ -54,6 +55,7 @@ def build_problem_definition(validated: TomlProblemDefinition) -> ProblemDefinit
     scenarios: list[Scenario] = [
         Scenario(
             name=sanitize_identifier(pascalify(key)),
+            module=sanitize_identifier(snakify(key)),
             design_variables=[
                 sanitize_identifier(slugify(var, separator="_"))
                 for var in ts.design_variables

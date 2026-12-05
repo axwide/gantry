@@ -1,4 +1,3 @@
-# ruff: noqa: N999
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -31,7 +30,7 @@ class {{ scenario_name }}SubScenarios:
 {%- endfor %}
 
 {% endif %}
-def construct_{{ scenario_name }}(
+def {{ constructor }}(
     *,
     disciplines: {{ scenario_name }}Disciplines,
 {%- if sub_scenarios %}

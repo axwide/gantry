@@ -63,9 +63,13 @@ def _resolve_only(values: list[str]) -> frozenset[str]:
 def _scaffold_failure_diagnostic(exc: Exception) -> Diagnostic:
     """Map a scaffold-generation failure to its CLI diagnostic.
 
-    A missing or stale lib (``FileNotFoundError``) is a usage error with a fix hint;
-    anything else is internal.
+    A missing or stale lib (``FileNotFoundError``) is a usage error with a fix hint,
+    and so are output paths that clash. Anything else is internal.
     """
+    from gemseo_gantry.generator.scaffold_generator import ScaffoldPathConflictError
+
+    if isinstance(exc, ScaffoldPathConflictError):
+        return Diagnostic(DiagnosticCode.SCAFFOLD_PATH_CONFLICT, str(exc))
     if isinstance(exc, FileNotFoundError):
         return Diagnostic(
             DiagnosticCode.LIB_NOT_FOUND,
@@ -117,9 +121,6 @@ def scaffold(
             show_default="cwd",
         ),
     ] = None,
-    force: Annotated[
-        bool, typer.Option("--force", "-f", help="Overwrite existing files")
-    ] = False,
     only: Annotated[
         list[str] | None,
         typer.Option(
@@ -193,7 +194,6 @@ def scaffold(
                 executor_into=resolved_executor_into,
                 import_root=resolved_import_root,
                 artifacts=artifacts,
-                force=force,
                 runnable=runnable,
             )
     # Report any failure in the CLI result, so --json always gets an envelope.

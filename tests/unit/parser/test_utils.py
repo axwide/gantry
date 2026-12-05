@@ -1,6 +1,8 @@
 import pytest
+from hypothesis import assume, given
+from hypothesis import strategies as st
 
-from gemseo_gantry.parser.utils import pascalify, sanitize_identifier
+from gemseo_gantry.parser.utils import pascalify, sanitize_identifier, snakify
 
 
 def test_valid_name_unchanged():
@@ -38,4 +40,40 @@ def test_pipeline_slugify_then_ensure_identifier():
 
 def test_pipeline_pascalify_then_ensure_identifier():
     result = sanitize_identifier(pascalify("3d printer"))
-    assert result == "_3DPrinter"
+    assert result == "_3dPrinter"
+
+
+@pytest.mark.parametrize(
+    ("key", "expected"),
+    [
+        ("BeamMass", "beam_mass"),
+        ("beam_mass", "beam_mass"),
+        ("beam mass", "beam_mass"),
+        ("MDAThing", "mda_thing"),
+        ("aero2d", "aero2d"),
+        ("Prop-Ø", "prop_o"),
+    ],
+)
+def test_snakify_splits_words(key, expected):
+    assert snakify(key) == expected
+
+
+@given(st.text())
+def test_snakify_is_idempotent(key):
+    assume(snakify(key))
+    once = sanitize_identifier(snakify(key))
+    assert once.isidentifier()
+    assert sanitize_identifier(snakify(once)) == once
+
+
+@pytest.mark.parametrize(
+    ("key", "expected"),
+    [
+        ("BeamMass", "BeamMass"),
+        ("beam_mass", "BeamMass"),
+        ("MDAThing", "MdaThing"),
+        ("aero2d", "Aero2d"),
+    ],
+)
+def test_pascalify_splits_camel_case_before_slugifying(key, expected):
+    assert pascalify(key) == expected

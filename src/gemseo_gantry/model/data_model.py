@@ -89,13 +89,15 @@ class Discipline(BaseModel):
     """A discipline and the names of its input and output variables."""
 
     name: str
+    module: str
+    """The snake_case form of the name, for the files generated for it."""
     inputs: list[str] = []
     outputs: list[str] = []
 
-    @field_validator("name")
+    @field_validator("name", "module")
     @classmethod
     def validate_name_is_identifier(cls, v: str) -> str:
-        """Reject a name that isn't a valid Python identifier."""
+        """Reject a name or module that isn't a valid Python identifier."""
         return _validate_identifier(v)
 
 
@@ -132,6 +134,8 @@ class Scenario(BaseModel):
     """A scenario: its disciplines, design variables, objective and constraints."""
 
     name: str
+    module: str
+    """The snake_case form of the name, for the files generated for it."""
     design_variables: list[str]
     disciplines: list[str]
     formulation_type: Literal["DOE", "MDO"]
@@ -140,10 +144,10 @@ class Scenario(BaseModel):
     constraints: list[Constraint]
     observables: list[str] = Field(default_factory=list)
 
-    @field_validator("name")
+    @field_validator("name", "module")
     @classmethod
     def validate_name_is_identifier(cls, v: str) -> str:
-        """Reject a name that isn't a valid Python identifier."""
+        """Reject a name or module that isn't a valid Python identifier."""
         return _validate_identifier(v)
 
 

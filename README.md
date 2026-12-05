@@ -42,11 +42,11 @@ gantry build               # 3. generate the disposable lib/ package
 gantry scaffold            # 4. write your discipline stubs and scenario executor, once
 ```
 
-Then fill in the physics. A scaffolded discipline is a thin subclass of a generated base class and works with typed inputs and outputs:
+Then fill in the physics and the solver settings. Every spot you're meant to edit is marked with a `TODO(gantry)` comment, so `grep -rn "TODO(gantry)"` (or your editor's TODO list) shows what's left. A scaffolded discipline is a thin subclass of a generated base class and works with typed inputs and outputs:
 
 ```python
-from lib.Drag_base import DragBase
-from lib.Drag_io import DragInputs, DragOutputs
+from lib.drag_base import DragBase
+from lib.drag_io import DragInputs, DragOutputs
 
 
 class Drag(DragBase):
@@ -58,11 +58,11 @@ class Drag(DragBase):
 
 ## Running the generated code
 
-`gantry` writes files. It doesn't run your analysis. The generated `execute_<Scenario>.py` and your disciplines are plain Python that import GEMSEO, so run them in a project that has GEMSEO and whatever else your physics code needs:
+`gantry` writes files. It doesn't run your analysis. The generated `execute_<scenario>.py` and your disciplines are plain Python that import GEMSEO, so run them in a project that has GEMSEO and whatever else your physics code needs:
 
 ```bash
 uv add "gemseo>=7.0.0rc0,<8"
-uv run execute_<Scenario>.py
+uv run execute_<scenario>.py
 ```
 
 You manage that environment yourself, and it's separate from the one `gantry` is installed in. The generated code needs GEMSEO 7 (for now the 7.0.0rc0 release candidate), not the exact version `gantry` happens to use.
@@ -82,7 +82,7 @@ flowchart LR
 ```
 
 - **`build`** wipes and rewrites `lib/` every time. Nothing hand-written ever lives in `lib/`, so this is safe, and files left over from a rename get cleaned up.
-- **`scaffold`** writes starter files into your tree and won't overwrite them. Once they're written, they're yours.
+- **`scaffold`** writes starter files into your tree and never overwrites or deletes them. Once they're written, they're yours to edit in place.
 
 When the TOML changes, re-run `build`. There's no three-way merge. Anything in your code that no longer matches the problem shows up as a type or import error.
 

@@ -14,6 +14,7 @@ from gemseo_gantry.model.data_model import (
 def _problem():
     sub = Scenario(
         name="Sub",
+        module="sub",
         design_variables=["x"],
         disciplines=["DiscA"],
         formulation_type="MDO",
@@ -22,6 +23,7 @@ def _problem():
     )
     root = Scenario(
         name="Root",
+        module="root",
         design_variables=["x"],
         disciplines=["DiscB", "Sub"],
         formulation_type="MDO",
@@ -36,8 +38,10 @@ def _problem():
             Variable(name="obj", data_type="float", dimension=1),
         ],
         disciplines=[
-            Discipline(name="DiscA", inputs=["x"], outputs=["sub_obj"]),
-            Discipline(name="DiscB", inputs=["x"], outputs=["obj"]),
+            Discipline(
+                name="DiscA", module="disc_a", inputs=["x"], outputs=["sub_obj"]
+            ),
+            Discipline(name="DiscB", module="disc_b", inputs=["x"], outputs=["obj"]),
         ],
         scenarios=[sub, root],
     )

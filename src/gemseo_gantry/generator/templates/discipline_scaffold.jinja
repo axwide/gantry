@@ -1,8 +1,8 @@
 import numpy as np
 from gemseo.util.typing import StrKeyMapping
 
-from {{ lib_package }}.{{ discipline_name }}_base import {{ discipline_name }}Base
-from {{ lib_package }}.{{ discipline_name }}_io import (
+from {{ lib_package }}.{{ discipline_module }}_base import {{ discipline_name }}Base
+from {{ lib_package }}.{{ discipline_module }}_io import (
     {{ discipline_name }}Inputs,
     {{ discipline_name }}Outputs,
 )
@@ -12,7 +12,7 @@ class {{ discipline_name }}({{ discipline_name }}Base):
     def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
         inputs = {{ discipline_name }}Inputs.from_dict(input_data)
 
-        # -------------------- Start of your analysis computation -------------------- #
+        # TODO(gantry): begin compute. Replace this block with your analysis.
         # Access input variables via the 'inputs' object, e.g.:
 {%- for input in inputs %}
         _ = inputs.{{ input }}
@@ -29,8 +29,8 @@ class {{ discipline_name }}({{ discipline_name }}Base):
             {{ output.name }}=out{{ loop.index }},
 {%- endfor %}
         )
-        # --------------------- End of your analysis computation --------------------- #
-{% if not runnable %}
-        raise NotImplementedError  # Remove this line once the computation is written.
+{%- if not runnable %}
+        raise NotImplementedError
 {%- endif %}
+        # TODO(gantry): end compute
         return outputs
