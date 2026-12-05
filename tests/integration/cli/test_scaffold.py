@@ -275,12 +275,12 @@ def _scaffold_json(*args: str) -> dict:
 
 def test_scaffold_imports_do_not_depend_on_the_cwd(tmp_wd, monkeypatch):
     toml = _setup_in(tmp_wd, tmp_wd / "mdo")
-    _scaffold_json(str(toml), "--only", "e")
+    _scaffold_json(str(toml))
     from_root = (tmp_wd / "mdo" / "execute_sellar.py").read_text(encoding="utf-8")
     (tmp_wd / "mdo" / "execute_sellar.py").unlink()
 
     monkeypatch.chdir(tmp_wd / "mdo")
-    _scaffold_json("sellar.toml", "--only", "e")
+    _scaffold_json("sellar.toml")
     from_mdo = (tmp_wd / "mdo" / "execute_sellar.py").read_text(encoding="utf-8")
 
     assert from_root == from_mdo
