@@ -4,7 +4,6 @@ import pytest
 from pydantic import ValidationError
 
 from gemseo_gantry.cli._result import (
-    DIAGNOSTIC_TYPES,
     Artifact,
     ArtifactKind,
     ArtifactStatus,
@@ -13,15 +12,6 @@ from gemseo_gantry.cli._result import (
     DiagnosticCode,
     Invocation,
 )
-
-
-def test_diagnostic_type_follows_code():
-    d = Diagnostic(DiagnosticCode.TARGET_EXISTS, "already there")
-    assert d.type == "usage"
-
-
-def test_every_diagnostic_code_has_a_type():
-    assert set(DIAGNOSTIC_TYPES) == set(DiagnosticCode)
 
 
 def test_diagnostic_rejects_unknown_code():
@@ -74,9 +64,7 @@ def test_cli_result_with_artifact_and_diagnostics():
             "status": "written",
         }
     ]
-    assert d["warnings"] == [
-        {"code": "validation_warning", "message": "heads up", "type": "validation"}
-    ]
+    assert d["warnings"] == [{"code": "validation_warning", "message": "heads up"}]
 
 
 def test_diagnostic_loc_omitted_when_none_in_envelope():
@@ -86,7 +74,7 @@ def test_diagnostic_loc_omitted_when_none_in_envelope():
         errors=[Diagnostic(DiagnosticCode.TARGET_EXISTS, "bad")],
     )
     d = json.loads(r.model_dump_json(exclude_none=True))
-    assert d["errors"] == [{"code": "target_exists", "message": "bad", "type": "usage"}]
+    assert d["errors"] == [{"code": "target_exists", "message": "bad"}]
     assert "loc" not in d["errors"][0]
 
 

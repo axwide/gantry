@@ -13,6 +13,7 @@ from ._result import (
     CliResult,
     Command,
     Diagnostic,
+    DiagnosticCode,
 )
 
 
@@ -58,16 +59,16 @@ def _file_lines(paths: Iterable[object]) -> str:
 def _human_validate(result: CliResult, console: Console) -> None:
     render_warnings(result.warnings, console)
     panel_titles = {
-        "syntax": "Syntax error",
-        "structural": "Structural error",
-        "semantic": "Semantic error",
+        DiagnosticCode.TOML_SYNTAX: "Syntax error",
+        DiagnosticCode.TOML_STRUCTURE: "Structural error",
+        DiagnosticCode.TOML_SEMANTIC: "Semantic error",
     }
     file = str(result.invocation.params.get("toml") or "")
     if result.success:
         console.print(f"[green]✓[/green] {file} is valid")
         return
     for error in result.errors:
-        if error.type == "file_not_found":
+        if error.code is DiagnosticCode.TOML_NOT_FOUND:
             console.print(f"[red]✗[/red] File not found: {escape(file)}")
         else:
             error_text = "\n".join(
@@ -76,11 +77,11 @@ def _human_validate(result: CliResult, console: Console) -> None:
             console.print(
                 Panel(
                     error_text,
-                    title=panel_titles.get(error.type, "Validation error"),
+                    title=panel_titles.get(error.code, "Validation error"),
                     border_style="red",
                 )
             )
-    if result.errors and result.errors[0].type not in ("file_not_found", "usage"):
+    if result.errors and result.errors[0].code in panel_titles:
         console.print(f"[red]✗[/red] {file} is invalid")
 
 

@@ -293,6 +293,4 @@ def test_diagram_generation_failure_is_internal_error(tmp_path, monkeypatch, com
     assert result.exit_code == 1
     data = _json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"] == [
-        {"code": "internal", "message": "renderer exploded", "type": "internal"}
-    ]
+    assert data["errors"] == [{"code": "internal", "message": "renderer exploded"}]

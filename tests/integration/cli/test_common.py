@@ -32,7 +32,7 @@ def test_run_validate_missing_file(tmp_path: Path) -> None:
     assert result.valid is False
     assert result.problem is None
     assert len(result.errors) == 1
-    assert result.errors[0].type == "file_not_found"
+    assert result.errors[0].code == "toml_not_found"
 
 
 def test_run_validate_toml_syntax_error(tmp_path: Path) -> None:
@@ -40,7 +40,7 @@ def test_run_validate_toml_syntax_error(tmp_path: Path) -> None:
     toml.write_text("[disciplines\n")
     result = run_validate(toml)
     assert result.valid is False
-    assert result.errors[0].type == "syntax"
+    assert result.errors[0].code == "toml_syntax"
 
 
 def test_run_validate_schema_error(tmp_path: Path) -> None:
@@ -54,7 +54,7 @@ def test_run_validate_schema_error(tmp_path: Path) -> None:
     )
     result = run_validate(toml)
     assert result.valid is False
-    assert result.errors[0].type == "structural"
+    assert result.errors[0].code == "toml_structure"
     assert any(
         "unit" in e.message or "data_type" in e.message or "dimension" in e.message
         for e in result.errors
@@ -99,7 +99,7 @@ def test_run_validate_propagates_warnings_as_diagnostics(tmp_path: Path) -> None
     result = run_validate(toml)
     assert result.valid is True
     assert len(result.warnings) == 1
-    assert result.warnings[0].type == "validation"
+    assert result.warnings[0].code == "validation_warning"
     assert "sink" in result.warnings[0].message
 
 
@@ -119,7 +119,7 @@ def test_run_validate_surfaces_warnings_even_when_invalid(tmp_path: Path) -> Non
     assert result.valid is False
     assert any("dup" in e.message for e in result.errors)
     assert any("sink" in w.message for w in result.warnings)
-    assert all(w.type == "validation" for w in result.warnings)
+    assert all(w.code == "validation_warning" for w in result.warnings)
 
 
 # -- resolve_toml --------------------------------------------------------------

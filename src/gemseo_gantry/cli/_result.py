@@ -6,7 +6,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 import pydantic
-from pydantic import BaseModel, ConfigDict, computed_field
+from pydantic import BaseModel, ConfigDict
 
 from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus
 
@@ -45,30 +45,6 @@ class DiagnosticCode(StrEnum):
     INTERNAL = "internal"
 
 
-_C = DiagnosticCode
-DIAGNOSTIC_TYPES: dict[DiagnosticCode, str] = {
-    _C.NOT_A_TOML_FILE: "usage",
-    _C.NO_TOML_FOUND: "usage",
-    _C.AMBIGUOUS_TOML: "usage",
-    _C.TOML_NOT_FOUND: "file_not_found",
-    _C.TOML_SYNTAX: "syntax",
-    _C.TOML_STRUCTURE: "structural",
-    _C.TOML_SEMANTIC: "semantic",
-    _C.VALIDATION_WARNING: "validation",
-    _C.INVALID_LIB_NAME: "usage",
-    _C.TARGET_EXISTS: "usage",
-    _C.UNKNOWN_ARTIFACT: "usage",
-    _C.RUNNABLE_WITHOUT_DISCIPLINES: "usage",
-    _C.LIB_NOT_FOUND: "usage",
-    _C.SCAFFOLD_PATH_CONFLICT: "usage",
-    _C.N2_TOO_FEW_DISCIPLINES: "usage",
-    _C.XDSM_NO_SCENARIOS: "usage",
-    _C.INTERNAL: "internal",
-}
-"""The coarse category (``Diagnostic.type``) each code belongs to."""
-del _C
-
-
 @pydantic.dataclasses.dataclass(config=ConfigDict(extra="forbid"))
 class Diagnostic:
     """One error or warning reported by a CLI command.
@@ -82,12 +58,6 @@ class Diagnostic:
     code: DiagnosticCode
     message: str
     loc: str | None = None
-
-    @computed_field
-    @property
-    def type(self) -> str:
-        """The coarse category of :attr:`code`, e.g. ``"usage"`` or ``"semantic"``."""
-        return DIAGNOSTIC_TYPES[self.code]
 
 
 class CliFailure(Exception):
