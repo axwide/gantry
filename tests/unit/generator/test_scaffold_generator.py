@@ -445,12 +445,18 @@ def test_scaffold_missing_lib_dir_raises_before_writing(problem_def, tmp_path):
     assert list(tmp_path.iterdir()) == []  # nothing written
 
 
-def test_scaffold_stale_lib_lists_missing_modules(problem_def, tmp_path):
+@pytest.mark.parametrize("kind", ["discipline_io", "scenario"])
+def test_scaffold_stale_lib_lists_missing_modules(problem_def, tmp_path, kind):
     from gemseo_gantry.generator import generate_scaffold
     from gemseo_gantry.generator.lib_generator import generate_lib
 
     generate_lib(problem_def, tmp_path)
-    stale = tmp_path / "lib" / f"{DISCIPLINE_MODULES[0]}_io.py"
+    name = (
+        f"{DISCIPLINE_MODULES[0]}_io.py"
+        if kind == "discipline_io"
+        else f"{problem_def.scenarios[0].module}.py"
+    )
+    stale = tmp_path / "lib" / name
     stale.unlink()
 
     with pytest.raises(FileNotFoundError, match=f"is missing {stale.name};"):
@@ -461,6 +467,7 @@ def test_scaffold_stale_lib_lists_missing_modules(problem_def, tmp_path):
         )
 
     assert not (tmp_path / "disciplines").exists()
+    assert not list(tmp_path.glob("execute_*.py"))
 
 
 def test_required_lib_modules_are_all_generated_by_build(problem_def, tmp_path):
@@ -584,3 +591,18 @@ def test_scaffold_allows_module_names_inside_a_package(tmp_path):
         scripts_dir=tmp_path,
     )
     assert (tmp_path / "disciplines" / "pathlib.py").exists()
+
+
+def test_jacobian_stub_skips_integer_variables(tmp_path):
+    from gemseo_gantry.generator.lib_generator import generate_lib
+    from gemseo_gantry.generator.scaffold_generator import generate_disciplines
+    from gemseo_gantry.parser.toml_parser import parse_toml
+
+    problem = parse_toml(Path(__file__).parents[2] / "fixtures" / "mixed_types.toml")
+    generate_lib(problem, tmp_path)
+    generate_disciplines(problem, tmp_path / "disciplines", tmp_path / "lib")
+    stub = (tmp_path / "disciplines" / "discipline_1.py").read_text(encoding="utf-8")
+    jacobian = stub.split("def _compute_jacobian")[1]
+
+    assert "self.jac[Var.Y][Var.X]" in jacobian
+    assert "Var.N]" not in jacobian

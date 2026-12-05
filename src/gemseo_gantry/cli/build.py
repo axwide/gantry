@@ -59,12 +59,14 @@ def build(
         bool,
         typer.Option(
             "--dry-run",
-            help="Report what would be written or skipped, and write nothing",
+            help="Report what would be written, and write nothing",
         ),
     ] = False,
     quiet: Annotated[
         bool,
-        typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
+        typer.Option(
+            "--quiet", "-q", help="Suppress output on success (conflicts with --json)"
+        ),
     ] = False,
     json_mode: Annotated[
         bool,

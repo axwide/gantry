@@ -6,7 +6,11 @@ from tomllib import TOMLDecodeError
 import pytest
 
 from gemseo_gantry.model.data_model import ProblemDefinition
-from gemseo_gantry.validation import ValidationResult, validate_toml
+from gemseo_gantry.validation import (
+    SemanticValidationError,
+    ValidationResult,
+    validate_toml,
+)
 
 
 def _write(tmp_path: Path, content: str) -> Path:
@@ -365,3 +369,49 @@ dimension = 1
 def test_file_not_found_raises(tmp_path):
     with pytest.raises(FileNotFoundError):
         validate_toml(tmp_path / "ghost.toml")
+
+
+_ONE_DISCIPLINE = """
+[disciplines.drag]
+inputs = ["h"]
+outputs = ["duty_cycle"]
+
+[[variables]]
+name = "h"
+unit = "m"
+data_type = "float"
+dimension = 1
+lower_bound = {lower}
+upper_bound = 1.0
+default_value = {default}
+
+[[variables]]
+name = "duty_cycle"
+unit = "-"
+data_type = "float"
+dimension = 1
+{extra}
+"""
+
+
+def test_gemseo_stage_errors_raise(tmp_path):
+    p = _write(tmp_path, _ONE_DISCIPLINE.format(lower=2.0, default=1.5, extra=""))
+    with pytest.raises(SemanticValidationError, match="Variable 'h'"):
+        validate_toml(p)
+
+
+def test_gemseo_stage_is_skipped_after_semantic_errors(tmp_path):
+    duplicate = """
+[[variables]]
+name = "duty_cycle"
+unit = "-"
+data_type = "float"
+dimension = 1
+"""
+    p = _write(
+        tmp_path, _ONE_DISCIPLINE.format(lower=2.0, default=1.5, extra=duplicate)
+    )
+    with pytest.raises(SemanticValidationError) as excinfo:
+        validate_toml(p)
+    assert "duty_cycle" in str(excinfo.value)
+    assert "Variable 'h'" not in str(excinfo.value)

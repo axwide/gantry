@@ -90,6 +90,10 @@ class DryRunWriter:
 
     def replace_dir(self, path: Path) -> None:
         """Check that the directory could be replaced."""
+        if path.is_symlink():
+            # shutil.rmtree refuses symlinks, and its error ends up with only the
+            # path set.
+            raise OSError(None, None, path)
         if path.exists() and not path.is_dir():
             # shutil.rmtree names the path itself, not its string.
             raise _os_error(errno.ENOTDIR, path)
@@ -108,9 +112,10 @@ def _check_dir_possible(path: Path) -> None:
     for candidate in (path, *path.parents):
         if candidate.exists():
             if not candidate.is_dir():
+                # mkdir(parents=True) names the directory it was asked for.
                 raise _os_error(
                     errno.EEXIST if candidate == path else errno.ENOTDIR,
-                    str(candidate),
+                    str(path),
                 )
             return
 

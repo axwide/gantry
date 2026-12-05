@@ -109,8 +109,9 @@ def _clashing_names(tree: ast.Module) -> set[str]:
     """Names in ``tree`` that a field named ``_FIELD`` would clash with.
 
     In a class that declares the field, that's whatever else the class body
-    binds, and what it reads when the field has a value. In a function that takes the field as a parameter, that's
-    its other parameters and the names it reads from outside, like ``super``.
+    binds, and what it reads when the field has a value. In a function that takes
+    the field as a parameter, that's its other parameters and the names it reads
+    from outside, like ``super``.
     """
     names: set[str] = set()
     for node in ast.walk(tree):
