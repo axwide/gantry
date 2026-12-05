@@ -93,15 +93,15 @@ Writes seed files that you own, then never touches them again. The executor and 
 | `--lib-dir` | The `lib` directory produced by `gantry build` (default: `<toml-dir>/lib`). Set this when you built with `--out` or `--lib-name`. Scaffold fails without writing anything if this directory lacks a module the seeds import, e.g. because `build` hasn't been run or is out of date. |
 | `--dry-run` | Report what would be written or skipped, with the same `--json` result and the same failures as a real run, and write nothing. A failure only writing can reveal, such as a missing permission, still only shows in a real run. In `--json` output, `status` says what a real run would do, and `invocation.params["dry-run"]` marks the run as a dry run. |
 
-The seeds import `lib` and your disciplines by absolute paths, measured from the *import root*: going up from `lib/`, the first folder without an `__init__.py`. That's the same rule pytest and mypy use, and it doesn't depend on the directory you run `scaffold` from. The discipline stubs have to live under the import root, or `scaffold` stops before writing anything. An executor outside it is still written, but its imports only resolve if uv installs the project, so otherwise `scaffold` warns and suggests no command for it.
+The seeds import `lib` and your disciplines by absolute paths, measured from the *import root*: going up from `lib/`, the first folder without an `__init__.py`. That's the same rule pytest and mypy use, and it doesn't depend on the directory you run `scaffold` from. The discipline stubs have to live under the import root, or `scaffold` stops before writing anything. An executor outside it is still written, but its imports only resolve when the import root is the `src/` folder of a project uv installs, so otherwise `scaffold` warns and suggests no command for it.
 
 When it's done, `scaffold` prints the `uv run` command for each executor and post-processing script (`next_steps` in `--json` output), with paths relative to the directory you ran it from. Which one you get depends on your layout:
 
 | Layout | Command |
 |---|---|
 | Executor directly in the import root, e.g. `mdo/` holding `lib/` and no `__init__.py` | `uv run mdo/execute_<scenario>.py`, by its path, so from any folder once you adjust the path |
-| Executor deeper under the import root, in a project uv installs (a `[build-system]` or `tool.uv.package = true` in `pyproject.toml`), e.g. `src/pkg/` | `uv run -m pkg.execute_<scenario>`, from any folder inside the project (`scaffold` adds `--project` when you ran it elsewhere) |
-| Executor deeper under the import root, in a project uv doesn't install, e.g. `mdo/` holding an `__init__.py` | `uv run -m mdo.execute_<scenario>`, from the import root (`scaffold` adds a `cd` in a subshell when you ran it elsewhere) |
+| Executor deeper under the import root, with the import root at `src/` in a project uv installs (a `[build-system]` or `tool.uv.package = true` in `pyproject.toml`), e.g. `src/pkg/` | `uv run -m pkg.execute_<scenario>`, from any folder inside the project (`scaffold` adds `--project` when you ran it elsewhere) |
+| Executor deeper under the import root anywhere else, e.g. `mdo/` holding an `__init__.py` | `uv run -m mdo.execute_<scenario>`, from the import root (`scaffold` adds a `cd` in a subshell when you ran it elsewhere) |
 
 ### `schema`
 
