@@ -59,7 +59,7 @@ def build(
         bool,
         typer.Option(
             "--dry-run",
-            help="Report what would be written or skipped, and write nothing",
+            help="Report what would be written, and write nothing",
         ),
     ] = False,
     quiet: Annotated[

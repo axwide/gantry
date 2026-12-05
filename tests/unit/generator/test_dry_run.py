@@ -69,3 +69,5 @@ def test_scaffold_dry_run_matches_a_real_run_and_writes_nothing(problem_def, tmp
 def test_scaffold_dry_run_without_lib_fails_like_a_real_run(problem_def, tmp_path):
     with pytest.raises(FileNotFoundError):
         _scaffold(problem_def, tmp_path, dry_run=True)
+    with pytest.raises(FileNotFoundError):
+        _scaffold(problem_def, tmp_path, dry_run=False)

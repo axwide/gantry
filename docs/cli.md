@@ -88,7 +88,7 @@ Writes seed files that you own, then never touches them again. The executor and 
 |---|---|
 | `--disciplines-into` | Directory for discipline stubs (default: `<toml-dir>/disciplines`). |
 | `--lib-dir` | The `lib` directory produced by `gantry build` (default: `<toml-dir>/lib`). Set this when you built with `--out` or `--lib-name`. Scaffold fails without writing anything if this directory lacks a module the seeds import, e.g. because `build` hasn't been run or is out of date. |
-| `--dry-run` | Report what would be written or skipped, with the same `--json` result and the same failures as a real run, and write nothing. A failure only writing can reveal, such as a missing permission, still only shows in a real run. |
+| `--dry-run` | Report what would be written or skipped, with the same `--json` result and the same failures as a real run, and write nothing. A failure only writing can reveal, such as a missing permission, still only shows in a real run. In `--json` output, `status` says what a real run would do, and `invocation.params["dry-run"]` marks the run as a dry run. |
 
 The seeds import `lib` and your disciplines by absolute paths, measured from the *import root*: going up from `lib/`, the first folder without an `__init__.py`. That's the same rule pytest and mypy use, and it doesn't depend on the directory you run `scaffold` from. The discipline stubs have to live under the import root, or `scaffold` stops before writing anything. An executor outside it is still written, but its imports only resolve if uv installs the project, so otherwise `scaffold` warns and suggests no command for it.
 
