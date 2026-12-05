@@ -35,10 +35,9 @@ class DiagnosticCode(StrEnum):
     # Command options and output targets
     INVALID_LIB_NAME = "invalid_lib_name"
     TARGET_EXISTS = "target_exists"
-    UNKNOWN_ARTIFACT = "unknown_artifact"
-    RUNNABLE_WITHOUT_DISCIPLINES = "runnable_without_disciplines"
     LIB_NOT_FOUND = "lib_not_found"
     SCAFFOLD_PATH_CONFLICT = "scaffold_path_conflict"
+    IMPORT_PATH = "import_path"
     N2_TOO_FEW_DISCIPLINES = "n2_too_few_disciplines"
     XDSM_NO_SCENARIOS = "xdsm_no_scenarios"
     # Anything unexpected
@@ -118,6 +117,19 @@ class Invocation(BaseModel):
     params: dict[str, object] = {}
 
 
+class NextStep(BaseModel):
+    """A command the user can run next, such as the generated executor.
+
+    Attributes:
+        description: What the command does, e.g. ``"Run execute_sellar.py"``.
+        command: The shell command, with paths relative to the working directory.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    description: str
+    command: str
+
+
 class CliResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     invocation: Invocation
@@ -125,6 +137,7 @@ class CliResult(BaseModel):
     artifacts: list[Artifact] = []
     warnings: list[Diagnostic] = []
     errors: list[Diagnostic] = []
+    next_steps: list[NextStep] = []
 
 
 @dataclass

@@ -152,7 +152,9 @@ def test_resolve_toml_auto_detects_single_toml(tmp_wd: Path) -> None:
 def test_resolve_toml_no_toml_raises(tmp_wd: Path) -> None:
     from gemseo_gantry.cli._common import resolve_toml
 
-    with pytest.raises(CliFailure, match="No .toml file found") as excinfo:
+    with pytest.raises(
+        CliFailure, match="No problem definition .toml found"
+    ) as excinfo:
         resolve_toml(None)
     assert [e.code for e in excinfo.value.errors] == [DiagnosticCode.NO_TOML_FOUND]
 
@@ -165,6 +167,35 @@ def test_resolve_toml_multiple_tomls_raises(tmp_wd: Path) -> None:
     with pytest.raises(CliFailure, match="Multiple .toml files found") as excinfo:
         resolve_toml(None)
     assert [e.code for e in excinfo.value.errors] == [DiagnosticCode.AMBIGUOUS_TOML]
+
+
+def test_resolve_toml_skips_pyproject(tmp_wd: Path) -> None:
+    (tmp_wd / "pyproject.toml").touch()
+    toml = tmp_wd / "problem.toml"
+    toml.touch()
+    from gemseo_gantry.cli._common import resolve_toml
+
+    assert resolve_toml(None) == toml
+
+
+def test_resolve_toml_never_picks_pyproject(tmp_wd: Path) -> None:
+    (tmp_wd / "pyproject.toml").touch()
+    from gemseo_gantry.cli._common import resolve_toml
+
+    with pytest.raises(
+        CliFailure, match="No problem definition .toml found"
+    ) as excinfo:
+        resolve_toml(None)
+    assert [e.code for e in excinfo.value.errors] == [DiagnosticCode.NO_TOML_FOUND]
+
+
+def test_resolve_toml_ignores_directories(tmp_wd: Path) -> None:
+    (tmp_wd / "cache.toml").mkdir()
+    toml = tmp_wd / "problem.toml"
+    toml.touch()
+    from gemseo_gantry.cli._common import resolve_toml
+
+    assert resolve_toml(None) == toml
 
 
 # -- make_spinner --------------------------------------------------------------

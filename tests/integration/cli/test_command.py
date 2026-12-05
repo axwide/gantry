@@ -46,7 +46,7 @@ def test_quiet_still_reports_failure(tmp_path, monkeypatch, args):
     result = runner.invoke(app, [*args, "--quiet"])
 
     assert result.exit_code == 1
-    assert "No .toml file found" in result.output
+    assert "No problem definition .toml found" in result.output
 
 
 @pytest.mark.parametrize("args", [["init", "notes.txt"], ["schema"]])

@@ -3,7 +3,6 @@ from pathlib import Path
 from gemseo.formulation import {{ formulation_imports|join(', ') }}
 {# Only algorithms that ship with core GEMSEO, so the scaffold runs without extras. -#}
 from gemseo.optimization import COBYQA_Settings, SLSQP_Settings
-from gemseo.doe import LHS_Settings
 
 {% for sc in scenarios -%}
 from {{ lib_package }}.{{ sc.module }} import (
@@ -45,10 +44,7 @@ def execute_{{ root_var }}():
     {{ sc.var }}.set_algorithm({{ sc.var }}_algorithm)
 {%- endif %}
 {% endfor %}
-{%- if root_is_doe %}
-    # TODO(gantry): placeholder settings
-    {{ root_var }}_algorithm = LHS_Settings(n_samples=3)
-{%- elif root_has_sub_scenarios %}
+{%- if root_has_sub_scenarios %}
     # TODO(gantry): placeholder settings
     {{ root_var }}_algorithm = COBYQA_Settings(max_iter=3)
 {%- else %}
@@ -57,6 +53,9 @@ def execute_{{ root_var }}():
     # TODO(gantry): placeholder settings
     {{ root_var }}_algorithm = SLSQP_Settings(max_iter=3)
 {%- endif %}
+    # Or a design of experiments instead of an optimization:
+    # from gemseo.doe import LHS_Settings
+    # {{ root_var }}_algorithm = LHS_Settings(n_samples=3)
     _ = {{ root_var }}.execute({{ root_var }}_algorithm)
     return {{ root_var }}
 
