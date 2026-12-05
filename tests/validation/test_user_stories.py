@@ -59,8 +59,6 @@ def test_greenfield_workflow(tmp_path):
             "scaffold",
             str(toml_path),
             "--runnable",
-            "--import-root",
-            str(tmp_path),
         ],
     )
     assert result.exit_code == 0, f"scaffold failed:\n{result.output}"

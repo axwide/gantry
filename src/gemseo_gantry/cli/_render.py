@@ -118,6 +118,12 @@ def _human_scaffold(result: CliResult, console: Console) -> None:
         lines.append(
             f"[yellow]Files skipped:[/yellow]\n[yellow]{_file_lines(skipped)}[/yellow]"
         )
+    if result.next_steps:
+        steps = "\n".join(
+            f"  {escape(step.description)}:\n    [bold]{escape(step.command)}[/bold]"
+            for step in result.next_steps
+        )
+        lines.append(f"\n[cyan]Next:[/cyan]\n{steps}")
     console.print(
         Panel(
             "\n".join(lines) if lines else "Nothing to do.",
@@ -125,6 +131,8 @@ def _human_scaffold(result: CliResult, console: Console) -> None:
             style="green",
         )
     )
+    # Validation warnings were shown before scaffolding started.
+    render_warnings([w for w in result.warnings if w.type != "validation"], console)
 
 
 def _human_diagram(result: CliResult, console: Console) -> None:

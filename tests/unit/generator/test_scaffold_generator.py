@@ -24,6 +24,8 @@ def lib_setup(problem_def, tmp_path_factory):
     root = tmp_path_factory.mktemp("scaffold_gen_root")
     gen_dir = root / "generated"
     generate_lib(problem_def, gen_dir)
+    # The user's own package, so lib imports as `generated.lib`.
+    (gen_dir / "__init__.py").touch()
     return gen_dir / "lib", root
 
 
@@ -32,9 +34,9 @@ def scaffold_dir(problem_def, lib_setup, tmp_path_factory):
     """Generate default (non-runnable) scaffold files once for the module."""
     from gemseo_gantry.generator.scaffold_generator import generate_disciplines
 
-    lib_dir, import_root = lib_setup
+    lib_dir, _ = lib_setup
     out = tmp_path_factory.mktemp("scaffold_default")
-    generate_disciplines(problem_def, out, lib_dir, import_root, runnable=False)
+    generate_disciplines(problem_def, out, lib_dir, runnable=False)
     return out
 
 
@@ -43,9 +45,9 @@ def scaffold_runnable_dir(problem_def, lib_setup, tmp_path_factory):
     """Generate runnable scaffold files once for the module."""
     from gemseo_gantry.generator.scaffold_generator import generate_disciplines
 
-    lib_dir, import_root = lib_setup
+    lib_dir, _ = lib_setup
     out = tmp_path_factory.mktemp("scaffold_runnable")
-    generate_disciplines(problem_def, out, lib_dir, import_root, runnable=True)
+    generate_disciplines(problem_def, out, lib_dir, runnable=True)
     return out
 
 
@@ -90,7 +92,7 @@ def test_generate_disciplines_vector_output_uses_np_zeros(tmp_path):
     lib_dir = gen_dir / "lib"
 
     target_dir = import_root / "disciplines"
-    generate_disciplines(problem, target_dir, lib_dir, import_root)
+    generate_disciplines(problem, target_dir, lib_dir)
 
     content = (target_dir / "disc.py").read_text(encoding="utf-8")
     assert "np.zeros(4)" in content
@@ -112,7 +114,7 @@ def test_generate_disciplines_import_order_ignores_cwd(
     for cwd in (import_root, tmp_path):
         monkeypatch.chdir(cwd)
         out = tmp_path / f"out_{len(contents)}"
-        generate_disciplines(problem_def, out, lib_dir, import_root)
+        generate_disciplines(problem_def, out, lib_dir)
         contents.append(sorted(p.read_text(encoding="utf-8") for p in out.iterdir()))
 
     assert contents[0] == contents[1]
@@ -131,7 +133,7 @@ def executor_setup(problem_def, lib_setup, tmp_path_factory):
     disciplines_dir = import_root / "disciplines"
     disciplines_dir.mkdir(exist_ok=True)
     out = tmp_path_factory.mktemp("executor_out")
-    generate_scenario_executor(problem_def, out, lib_dir, disciplines_dir, import_root)
+    generate_scenario_executor(problem_def, out, lib_dir, disciplines_dir)
     return out
 
 
@@ -152,9 +154,7 @@ def test_generate_scenario_executor_write_once(problem_def, lib_setup, tmp_path)
     disciplines_dir = import_root / "disciplines"
     disciplines_dir.mkdir(exist_ok=True)
 
-    arts1 = generate_scenario_executor(
-        problem_def, tmp_path, lib_dir, disciplines_dir, import_root
-    )
+    arts1 = generate_scenario_executor(problem_def, tmp_path, lib_dir, disciplines_dir)
     written1 = {
         a.path.stem.removeprefix("execute_")
         for a in arts1
@@ -173,9 +173,7 @@ def test_generate_scenario_executor_write_once(problem_def, lib_setup, tmp_path)
         for s in problem_def.scenarios
     }
 
-    arts2 = generate_scenario_executor(
-        problem_def, tmp_path, lib_dir, disciplines_dir, import_root
-    )
+    arts2 = generate_scenario_executor(problem_def, tmp_path, lib_dir, disciplines_dir)
     skipped2 = {
         a.path.stem.removeprefix("execute_")
         for a in arts2
@@ -202,24 +200,20 @@ def test_generate_scenario_executor_never_overwrites(problem_def, lib_setup, tmp
     disciplines_dir = import_root / "disciplines"
     disciplines_dir.mkdir(exist_ok=True)
 
-    generate_scenario_executor(
-        problem_def, tmp_path, lib_dir, disciplines_dir, import_root
-    )
+    generate_scenario_executor(problem_def, tmp_path, lib_dir, disciplines_dir)
 
     first_scenario = problem_def.scenarios[0]
     executor_file = tmp_path / f"execute_{first_scenario.module}.py"
     executor_file.write_text("# edited", encoding="utf-8")
 
-    arts = generate_scenario_executor(
-        problem_def, tmp_path, lib_dir, disciplines_dir, import_root
-    )
+    arts = generate_scenario_executor(problem_def, tmp_path, lib_dir, disciplines_dir)
     statuses = {a.path: a.status for a in arts if a.kind is ArtifactKind.EXECUTOR}
     assert statuses[executor_file] is ArtifactStatus.SKIPPED
     assert executor_file.read_text(encoding="utf-8") == "# edited"
 
 
-def test_generate_scenario_executor_creates_init(problem_def, lib_setup, tmp_path):
-    """generate_scenario_executor() creates __init__.py in a new target_dir."""
+def test_generate_scenario_executor_writes_no_init(problem_def, lib_setup, tmp_path):
+    """Whether the executor's folder is a package is the user's call."""
     from gemseo_gantry.generator.scaffold_generator import generate_scenario_executor
 
     lib_dir, import_root = lib_setup
@@ -227,11 +221,9 @@ def test_generate_scenario_executor_creates_init(problem_def, lib_setup, tmp_pat
     disciplines_dir.mkdir(exist_ok=True)
     target_dir = tmp_path / "new_scenarios"
 
-    generate_scenario_executor(
-        problem_def, target_dir, lib_dir, disciplines_dir, import_root
-    )
+    generate_scenario_executor(problem_def, target_dir, lib_dir, disciplines_dir)
 
-    assert (target_dir / "__init__.py").exists()
+    assert not (target_dir / "__init__.py").exists()
 
 
 def test_generate_scenario_executor_root_level_disciplines(
@@ -242,7 +234,7 @@ def test_generate_scenario_executor_root_level_disciplines(
 
     lib_dir, import_root = lib_setup
 
-    generate_scenario_executor(problem_def, tmp_path, lib_dir, import_root, import_root)
+    generate_scenario_executor(problem_def, tmp_path, lib_dir, import_root)
 
     for scenario in problem_def.scenarios:
         content = (tmp_path / f"execute_{scenario.module}.py").read_text(
@@ -309,27 +301,14 @@ def test_generate_scenario_loader_write_once(problem_def, tmp_path):
         assert (tmp_path / f"load_{s.module}.py").read_bytes() == first_contents[s.name]
 
 
-def test_generate_lib_flat_layout_skips_outer_init(problem_def, tmp_path):
-    """generate_lib with is_import_root=True must not write __init__.py at output_dir."""
-    from gemseo_gantry.generator.lib_generator import generate_lib
-
-    generate_lib(problem_def, tmp_path, is_import_root=True)
-
-    assert not (tmp_path / "__init__.py").exists(), (
-        "output_dir/__init__.py must not exist when output_dir is the import root"
-    )
-    assert (tmp_path / "lib" / "__init__.py").exists(), (
-        "lib/__init__.py must always be written"
-    )
-
-
-def test_generate_lib_nested_layout_writes_outer_init(problem_def, tmp_path):
-    """generate_lib default behaviour writes __init__.py at output_dir (nested layout)."""
+def test_generate_lib_writes_no_outer_init(problem_def, tmp_path):
+    """Whether lib's parent folder is a package is the user's call."""
     from gemseo_gantry.generator.lib_generator import generate_lib
 
     generate_lib(problem_def, tmp_path)
 
-    assert (tmp_path / "__init__.py").exists()
+    assert not (tmp_path / "__init__.py").exists()
+    assert (tmp_path / "lib" / "__init__.py").exists()
 
 
 def test_generate_lib_does_not_overwrite_existing_outer_init(problem_def, tmp_path):
@@ -370,11 +349,11 @@ def test_scaffold_all_artifacts(problem_def, tmp_path):
     from gemseo_gantry.generator.scaffold_generator import generate_scaffold
 
     generate_lib(problem_def, tmp_path / "out")
+    (tmp_path / "out" / "__init__.py").touch()
     arts = generate_scaffold(
         problem_def,
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "out" / "lib",
-        import_root=tmp_path,
     )
 
     assert isinstance(arts, list)
@@ -396,11 +375,11 @@ def test_scaffold_only_disciplines(problem_def, tmp_path):
     from gemseo_gantry.generator.scaffold_generator import generate_scaffold
 
     generate_lib(problem_def, tmp_path / "out")
+    (tmp_path / "out" / "__init__.py").touch()
     arts = generate_scaffold(
         problem_def,
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "out" / "lib",
-        import_root=tmp_path,
         artifacts=frozenset({"disciplines"}),
     )
 
@@ -415,6 +394,7 @@ def test_scaffold_never_overwrites_edited_disciplines(problem_def, tmp_path):
     from gemseo_gantry.generator.scaffold_generator import generate_scaffold
 
     generate_lib(problem_def, tmp_path / "out")
+    (tmp_path / "out" / "__init__.py").touch()
     disciplines_into = tmp_path / "disciplines"
     lib_dir = tmp_path / "out" / "lib"
     artifacts = frozenset({"disciplines"})
@@ -422,7 +402,6 @@ def test_scaffold_never_overwrites_edited_disciplines(problem_def, tmp_path):
         problem_def,
         disciplines_into=disciplines_into,
         lib_dir=lib_dir,
-        import_root=tmp_path,
         artifacts=artifacts,
     )
     edited = disciplines_into / f"{DISCIPLINE_MODULES[0]}.py"
@@ -432,7 +411,6 @@ def test_scaffold_never_overwrites_edited_disciplines(problem_def, tmp_path):
         problem_def,
         disciplines_into=disciplines_into,
         lib_dir=lib_dir,
-        import_root=tmp_path,
         artifacts=artifacts,
     )
 
@@ -461,7 +439,6 @@ def test_scaffold_returns_flat_artifact_list(problem_def, tmp_path):
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "lib",
         executor_into=tmp_path / "scenarios",
-        import_root=tmp_path,
     )
     kinds = {a.kind for a in arts}
     assert ArtifactKind.DISCIPLINE_SCAFFOLD in kinds
@@ -474,7 +451,6 @@ def test_scaffold_returns_flat_artifact_list(problem_def, tmp_path):
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "lib",
         executor_into=tmp_path / "scenarios",
-        import_root=tmp_path,
     )
     disc = [a for a in arts2 if a.kind is ArtifactKind.DISCIPLINE_SCAFFOLD]
     assert disc
@@ -510,7 +486,6 @@ def test_scaffold_missing_lib_dir_raises_before_writing(problem_def, tmp_path):
             disciplines_into=tmp_path / "disciplines",
             lib_dir=tmp_path / "lib",
             executor_into=tmp_path,
-            import_root=tmp_path,
         )
 
     assert list(tmp_path.iterdir()) == []  # nothing written
@@ -529,7 +504,6 @@ def test_scaffold_stale_lib_lists_missing_modules(problem_def, tmp_path):
             problem_def,
             disciplines_into=tmp_path / "disciplines",
             lib_dir=tmp_path / "lib",
-            import_root=tmp_path,
         )
 
     assert not (tmp_path / "disciplines").exists()
@@ -543,7 +517,6 @@ def test_scaffold_loader_only_does_not_need_lib(problem_def, tmp_path):
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "lib",
         executor_into=tmp_path,
-        import_root=tmp_path,
         artifacts=frozenset({"loader"}),
     )
 
@@ -562,7 +535,6 @@ def test_scaffold_disciplines_only_ignores_scenario_modules(problem_def, tmp_pat
         problem_def,
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "lib",
-        import_root=tmp_path,
         artifacts=frozenset({"disciplines"}),
     )
 
@@ -633,7 +605,6 @@ def test_scaffold_rejects_discipline_on_executor_path(tmp_path):
             disciplines_into=tmp_path,
             lib_dir=tmp_path / "lib",
             executor_into=tmp_path,
-            import_root=tmp_path,
         )
     assert not (tmp_path / "execute_root.py").exists()
 
@@ -651,7 +622,6 @@ def test_scaffold_rejects_discipline_on_lib_file(tmp_path):
             problem,
             disciplines_into=tmp_path / "lib",
             lib_dir=tmp_path / "lib",
-            import_root=tmp_path,
             artifacts=frozenset({"disciplines"}),
         )
     assert (tmp_path / "lib" / "variables.py").read_text(encoding="utf-8") == original
@@ -678,7 +648,6 @@ def test_scaffold_rejects_top_level_stub_hiding_a_module(tmp_path, discipline, h
             disciplines_into=tmp_path,
             lib_dir=tmp_path / "lib",
             executor_into=tmp_path,
-            import_root=tmp_path,
         )
     assert not (tmp_path / "execute_root.py").exists()
 
@@ -695,6 +664,5 @@ def test_scaffold_allows_module_names_inside_a_package(tmp_path):
         disciplines_into=tmp_path / "disciplines",
         lib_dir=tmp_path / "lib",
         executor_into=tmp_path,
-        import_root=tmp_path,
     )
     assert (tmp_path / "disciplines" / "pathlib.py").exists()

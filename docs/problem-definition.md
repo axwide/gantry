@@ -35,6 +35,8 @@ default_value = 1.0
 
 Discipline and scenario names become Python identifiers. Words are split at spaces, punctuation and case changes, so `beam_mass`, `beam mass` and `BeamMass` all generate a `BeamMass` class in a `beam_mass.py` module. Acronyms count as one word: `MDAThing` gives `MdaThing` and `mda_thing.py`.
 
+Variable names become fields of the generated pydantic grammars and IO classes, lowercased, with spaces and punctuation turned into underscores. So a variable name must start with a letter, can't be `self`, `super` or `from_dict` (the IO classes use those), and can't reuse a pydantic `BaseModel` attribute such as `copy`, `model_config` or anything starting with `model_dump` or `model_validate`. `gantry validate` reports any name that breaks these rules.
+
 ## Disciplines
 
 | Key | Required | Description |

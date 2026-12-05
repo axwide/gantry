@@ -53,18 +53,31 @@ class ResolveError(Exception):
     pass
 
 
+# Project config that sits next to a problem TOML but is never one.
+_NOT_PROBLEM_TOMLS = frozenset({"pyproject.toml"})
+
+
 def resolve_toml(path: Path | None) -> Path:
-    """Return path if given; otherwise auto-detect a single *.toml in cwd."""
+    """Return path if given; otherwise auto-detect a single *.toml in cwd.
+
+    Auto-detection skips ``pyproject.toml``, so a problem TOML at a project's
+    root is still found.
+    """
     if path is not None:
         if path.suffix != ".toml":
             raise ResolveError(f"Expected a .toml file, got: {path.name}")
         return path
-    candidates = sorted(Path.cwd().glob("*.toml"))
+    candidates = sorted(
+        p
+        for p in Path.cwd().glob("*.toml")
+        if p.name not in _NOT_PROBLEM_TOMLS and p.is_file()
+    )
     if len(candidates) == 1:
         return candidates[0]
     if not candidates:
         raise ResolveError(
-            "No .toml file found in the current directory. Specify one explicitly."
+            "No problem definition .toml found in the current directory "
+            "(pyproject.toml doesn't count). Specify one explicitly."
         )
     names = ", ".join(c.name for c in candidates)
     raise ResolveError(f"Multiple .toml files found: {names}. Specify one explicitly.")
