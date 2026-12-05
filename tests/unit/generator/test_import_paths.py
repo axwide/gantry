@@ -54,7 +54,7 @@ def test_dotted_name_of_nested_package(tmp_path):
     assert dotted_name(tmp_path / "pkg" / "lib", tmp_path) == "pkg.lib"
 
 
-def test_dotted_name_keeps_a_py_suffix_on_a_folder(tmp_path):
+def test_dotted_name_rejects_a_folder_with_a_py_suffix(tmp_path):
     with pytest.raises(ImportPathError, match="valid Python identifiers"):
         dotted_name(tmp_path / "disciplines.py", tmp_path)
 

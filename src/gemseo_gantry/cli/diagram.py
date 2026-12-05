@@ -67,7 +67,9 @@ def n2_command(
     ] = None,
     quiet: Annotated[
         bool,
-        typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
+        typer.Option(
+            "--quiet", "-q", help="Suppress output on success (conflicts with --json)"
+        ),
     ] = False,
     json_mode: Annotated[
         bool,
@@ -161,7 +163,9 @@ def xdsm_command(
     ] = None,
     quiet: Annotated[
         bool,
-        typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
+        typer.Option(
+            "--quiet", "-q", help="Suppress output on success (conflicts with --json)"
+        ),
     ] = False,
     json_mode: Annotated[
         bool,

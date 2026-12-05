@@ -38,7 +38,9 @@ def schema(
     ] = False,
     quiet: Annotated[
         bool,
-        typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
+        typer.Option(
+            "--quiet", "-q", help="Suppress output on success (conflicts with --json)"
+        ),
     ] = False,
     json_mode: Annotated[
         bool,
