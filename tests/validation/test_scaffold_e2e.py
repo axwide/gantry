@@ -27,10 +27,9 @@ def test_scaffold_e2e_workflow(tmp_path):
     Verifies that the template TOML produced by `init` can be built, scaffolded,
     executed as an optimization once the stubs' ``raise NotImplementedError`` is
     deleted, and the resulting HDF5 file loaded, with no other edit to generated
-    code. Also verifies that the
-    template's observable (the coupling variable ``z``, which is neither an
-    objective, constraint, nor design variable) is recorded during the run and
-    surfaces in the loaded post-processing dataset.
+    code. Also verifies that the template's observable (the coupling variable
+    ``z``, which is neither an objective, constraint, nor design variable) is
+    recorded during the run and surfaces in the loaded post-processing dataset.
     """
     app = _get_app()
     toml_path = tmp_path / "problem.toml"
@@ -81,10 +80,10 @@ def test_scaffold_e2e_workflow(tmp_path):
         env=env,
     )
     assert proc.returncode == 0, (
-        f"load script failed (exit {proc.returncode}):\n"
+        f"post-processing script failed (exit {proc.returncode}):\n"
         f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
     )
-    assert proc.stdout.strip(), "load script produced no output"
+    assert proc.stdout.strip(), "post-processing script produced no output"
 
     # The observable ``z`` must appear in the post-processing dataset. Matched as
     # a whole word so the "z" inside log noise (e.g. "optimization") can't pass it.

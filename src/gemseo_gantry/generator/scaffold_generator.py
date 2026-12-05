@@ -130,7 +130,7 @@ def _check_paths_distinct(
         if resolved in owners:
             raise ScaffoldPathConflictError(
                 f"The {owners[resolved]} and the {owner} would both be written to "
-                f"{path}. Rename one, or scaffold them into different directories."
+                f"{path}. Rename one, or point --disciplines-into elsewhere."
             )
         owners[resolved] = owner
     _check_no_shadowing(planned, lib_dir, {import_root, scripts_dir})
