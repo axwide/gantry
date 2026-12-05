@@ -20,6 +20,7 @@ from gemseo_gantry.validation.semantic import (
     check_double_outputs,
     check_duplicate_variable_names,
     check_executor_name_collisions,
+    check_generatable_names,
     check_has_disciplines,
     check_has_variables,
     check_missing_units,
@@ -1209,6 +1210,70 @@ def test_design_var_not_discipline_output_ok():
         },
     )
     assert check_design_variable_not_output(parsed) == []
+
+
+# -- check_generatable_names ---------------------------------------------------
+
+
+def test_generatable_names_ok():
+    parsed = _make(
+        disciplines={"Drag Polar": _disc()},
+        variables=[_var("x"), _var("class"), _var("x2")],
+        scenarios={"Root": _scenario(["Drag Polar"])},
+    )
+    assert check_generatable_names(parsed) == []
+
+
+def test_discipline_and_scenario_names_without_letters_rejected():
+    parsed = _make(disciplines={"-": _disc()}, scenarios={"__": _scenario(["-"])})
+    errors = check_generatable_names(parsed)
+    assert len(errors) == 2
+    assert "Discipline name '-'" in errors[0]
+    assert "Scenario name '__'" in errors[1]
+
+
+def test_variable_name_without_letters_rejected():
+    errors = check_generatable_names(_make(variables=[_var("_")]))
+    assert len(errors) == 1
+    assert "Variable name '_' has no letters or digits" in errors[0]
+
+
+def test_variable_name_starting_with_digit_rejected():
+    errors = check_generatable_names(_make(variables=[_var("2nd stage")]))
+    assert len(errors) == 1
+    assert "starts with a digit" in errors[0]
+
+
+def test_variable_name_used_by_io_classes_rejected():
+    errors = check_generatable_names(
+        _make(variables=[_var("Self"), _var("super"), _var("from dict")])
+    )
+    assert len(errors) == 3
+    assert all("generated IO classes" in e for e in errors)
+
+
+def test_variable_name_clashing_with_base_model_rejected():
+    errors = check_generatable_names(
+        _make(
+            variables=[
+                _var("model_config"),
+                _var("model dump"),
+                _var("copy"),
+                _var("model_validate_x"),
+            ]
+        )
+    )
+    assert len(errors) == 4
+    assert all("BaseModel" in e for e in errors)
+
+
+def test_run_all_reports_ungeneratable_names_alone():
+    # The other checks normalize names, which would fail on "-".
+    parsed = _make(disciplines={"-": _disc()}, variables=[_var("x")])
+    errors, warnings = run_all(parsed)
+    assert len(errors) == 1
+    assert "Discipline name '-'" in errors[0]
+    assert warnings == []
 
 
 # -- run_all -------------------------------------------------------------------
