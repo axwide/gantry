@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0](https://github.com/axwide/gantry/compare/v0.1.2...v0.2.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* name generated files in snake_case and never overwrite scaffolds ([#50](https://github.com/axwide/gantry/issues/50))
+* port to GEMSEO 7.0.0rc0 and remove gantry example ([#35](https://github.com/axwide/gantry/issues/35))
+
+### Features
+
+* name generated files in snake_case and never overwrite scaffolds ([#50](https://github.com/axwide/gantry/issues/50)) ([018264e](https://github.com/axwide/gantry/commit/018264e746f443177bf053273fe37655dd24c0b5))
+* port to GEMSEO 7.0.0rc0 and remove gantry example ([#35](https://github.com/axwide/gantry/issues/35)) ([f8705c8](https://github.com/axwide/gantry/commit/f8705c89ca3417e28c67e8ff324a9f1a15a1b7c0))
+* tag user-editable spots in scaffolds with TODO(gantry) ([#47](https://github.com/axwide/gantry/issues/47)) ([026adc7](https://github.com/axwide/gantry/commit/026adc7d8624fafcf0e3e427f45bd3bf73542c4d))
+
+
+### Documentation
+
+* Claude session guidance, branch names and a PR template ([#40](https://github.com/axwide/gantry/issues/40)) ([8c2bb97](https://github.com/axwide/gantry/commit/8c2bb9797261487f6d5d3f3ca2e02cfb11037219))
+
 ## [0.1.2](https://github.com/axwide/gantry/compare/v0.1.1...v0.1.2) (2026-11-26)
 
 

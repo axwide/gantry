@@ -1,6 +1,6 @@
 [project]
 name = "gemseo-gantry"
-version = "0.1.2"
+version = "0.2.0"
 description = "Generate GEMSEO glue code for MDAO problems from a TOML problem definition."
 readme = "README.md"
 license = "MIT"
