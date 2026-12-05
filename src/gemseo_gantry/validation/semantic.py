@@ -204,22 +204,26 @@ def check_module_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
 
 
 def check_executor_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that no executor variable hides a scenario's constructor function.
+    """Check that every name in the generated executor means one thing.
 
     The executor names a scenario's variables after its module and imports each
-    scenario's ``construct_<module>`` function, so a scenario ``ConstructRoot``
-    next to a scenario ``Root`` would make ``construct_root`` a variable.
+    scenario's ``construct_<module>`` function. So a scenario ``ConstructRoot``
+    next to a scenario ``Root`` would make ``construct_root`` a variable, and
+    scenarios ``X`` and ``XFormulation`` would both use ``x_formulation``.
     """
     modules = {key: sanitize_identifier(snakify(key)) for key in parsed.scenarios}
-    constructors = {constructor_name(m): key for key, m in modules.items()}
-    return [
-        f"Scenarios {key!r} and {constructors[var]!r} clash in the generated "
-        f"executor: the variable {var} would hide the function {var}(); "
-        "rename one of them"
-        for key, module in modules.items()
-        for var in executor_variables(module)
-        if var in constructors
-    ]
+    owners: dict[str, str] = {constructor_name(m): key for key, m in modules.items()}
+    violations: list[str] = []
+    for key, module in modules.items():
+        for var in executor_variables(module):
+            other = owners.setdefault(var, key)
+            if other == key:
+                continue
+            violations.append(
+                f"Scenarios {key!r} and {other!r} clash in the generated executor: "
+                f"both need the name {var}; rename one of them"
+            )
+    return violations
 
 
 def _scenario_has_sub(parsed: TomlProblemDefinition, scenario) -> bool:
