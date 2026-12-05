@@ -122,6 +122,32 @@ def test_generate_scenario(problem_def, temp_generated_dir, snapshot):
     assert content == snapshot
 
 
+def test_generate_scenario_keeps_constraint_sign_and_value(tmp_path):
+    """A ``>`` constraint with a nonzero bound reaches add_constraint intact."""
+    from gemseo_gantry.generator.lib_generator import generate_scenario
+    from gemseo_gantry.parser.toml_parser import parse_toml
+
+    fixture = (
+        Path(__file__).parent.parent.parent / "fixtures" / "array_dimensioned.toml"
+    )
+    toml = tmp_path / "problem.toml"
+    toml.write_text(
+        fixture.read_text(encoding="utf-8").replace(
+            'operator = "<"\nvalue = 0.0', 'operator = ">"\nvalue = 1.5'
+        ),
+        encoding="utf-8",
+    )
+    problem = parse_toml(toml)
+
+    generate_scenario(problem, tmp_path)
+    content = (tmp_path / f"{problem.scenarios[0].module}.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert "positive=True" in content
+    assert "value=1.5" in content
+
+
 def test_generate_lib_returns_artifacts(problem_def, tmp_path):
     from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus
     from gemseo_gantry.generator.lib_generator import generate_lib

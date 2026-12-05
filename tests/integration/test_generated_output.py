@@ -784,3 +784,54 @@ def test_generated_executor_runs_scenario_end_to_end(
         for bare in ("scenarios", "disciplines", "generated"):
             sys.modules.pop(bare, None)
         sys.path.remove(str(import_root))
+
+
+def test_generated_executor_runs_the_doe_alternative(tmp_path):
+    """The executor's commented-out LHS alternative runs, with integer variables.
+
+    The placeholder optimizers can't take integer design variables, so this is
+    also the end-to-end check for them.
+    """
+    from gemseo_gantry.generator.lib_generator import generate_lib
+    from gemseo_gantry.generator.scaffold_generator import (
+        generate_disciplines,
+        generate_scenario_executor,
+    )
+    from gemseo_gantry.validation.pipeline import validate_toml
+
+    problem = validate_toml(FIXTURES_DIR / "mixed_types.toml").problem
+    assert any(
+        v.data_type == DataType.INTEGER
+        for v in problem.variables
+        if v.is_design_variable
+    )
+    (root,) = problem.root_scenarios
+    import_root = tmp_path / "study"
+    gen_dir = import_root / "generated"
+    generate_lib(problem, gen_dir)
+    (gen_dir / "__init__.py").touch()
+    disciplines_dir = import_root / "disciplines"
+    disciplines_dir.mkdir()
+    (disciplines_dir / "__init__.py").touch()
+    generate_disciplines(problem, disciplines_dir, gen_dir / "lib")
+    run_placeholder_stubs(disciplines_dir)
+    generate_scenario_executor(
+        problem, import_root / "scenarios", gen_dir / "lib", disciplines_dir
+    )
+    executor = import_root / "scenarios" / f"execute_{root.module}.py"
+    text = executor.read_text(encoding="utf-8")
+    lhs_lines = [line for line in text.splitlines() if "LHS_Settings" in line]
+    assert len(lhs_lines) == 2
+    for line in lhs_lines:
+        text = text.replace(line, line.replace("# ", "", 1))
+    executor.write_text(text, encoding="utf-8")
+
+    result = subprocess.run(
+        [sys.executable, "-m", f"scenarios.execute_{root.module}"],
+        cwd=import_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (import_root / "scenarios" / f"{root.module}.h5").exists()
