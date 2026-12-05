@@ -4,7 +4,8 @@ Hypothesis builds problem definitions from names made to collide once they're
 normalized (``Drag`` next to ``DragBase``, ``Root`` next to ``ConstructRoot``,
 a variable ``self``, ...). For every problem that validation accepts, ``build``
 and ``scaffold`` must write each file exactly once, and every generated module
-must compile and import.
+must compile. Every module must also import without warnings, except the
+results loader, which reads a results file at import.
 
 This checks one direction only: validation may be stricter than it needs to be,
 but it must never accept a problem that generates broken code.
