@@ -211,7 +211,6 @@ def generate_disciplines(
     target_dir: Path,
     lib_dir: Path,
     import_root: Path,
-    runnable: bool = False,
 ) -> list[GeneratedArtifact]:
     """Write-once discipline scaffold into target_dir.
 
@@ -224,8 +223,6 @@ def generate_disciplines(
         target_dir: Directory to write scaffold files into. Created if absent.
         lib_dir: Path to the generated lib/ directory.
         import_root: sys.path root for absolute imports (e.g. src/).
-        runnable: When True, _run returns placeholder outputs instead of raising
-            NotImplementedError. Default False.
 
     Returns:
         List of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` with kind
@@ -266,7 +263,6 @@ def generate_disciplines(
                 for name in sorted(discipline.outputs)
             ],
             lib_package=lib_package,
-            runnable=runnable,
         )
         content = _format_code(content, first_party_roots(lib_package))
         out.append(
@@ -452,7 +448,6 @@ def generate_scaffold(
     executor_into: Path | None = None,
     import_root: Path | None = None,
     artifacts: frozenset[str] = ALL_ARTIFACTS,
-    runnable: bool = False,
 ) -> list[GeneratedArtifact]:
     """Generate discipline stubs and scenario executor/loader files.
 
@@ -466,8 +461,6 @@ def generate_scaffold(
             ``Path.cwd()`` when ``None``.
         artifacts: Which artifacts to generate. Defaults to all three:
             ``frozenset({"disciplines", "executor", "loader"})``.
-        runnable: When True, discipline stubs return placeholder outputs instead of
-            raising ``NotImplementedError``. Default False.
 
     Returns:
         Flat list of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` in order:
@@ -503,7 +496,6 @@ def generate_scaffold(
             disciplines_into,
             lib_dir,
             resolved_import_root,
-            runnable=runnable,
         )
     if "executor" in artifacts:
         out += generate_scenario_executor(

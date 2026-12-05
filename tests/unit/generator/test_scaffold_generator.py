@@ -29,23 +29,12 @@ def lib_setup(problem_def, tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def scaffold_dir(problem_def, lib_setup, tmp_path_factory):
-    """Generate default (non-runnable) scaffold files once for the module."""
+    """Generate scaffold files once for the module."""
     from gemseo_gantry.generator.scaffold_generator import generate_disciplines
 
     lib_dir, import_root = lib_setup
     out = tmp_path_factory.mktemp("scaffold_default")
-    generate_disciplines(problem_def, out, lib_dir, import_root, runnable=False)
-    return out
-
-
-@pytest.fixture(scope="module")
-def scaffold_runnable_dir(problem_def, lib_setup, tmp_path_factory):
-    """Generate runnable scaffold files once for the module."""
-    from gemseo_gantry.generator.scaffold_generator import generate_disciplines
-
-    lib_dir, import_root = lib_setup
-    out = tmp_path_factory.mktemp("scaffold_runnable")
-    generate_disciplines(problem_def, out, lib_dir, import_root, runnable=True)
+    generate_disciplines(problem_def, out, lib_dir, import_root)
     return out
 
 
@@ -58,12 +47,6 @@ def test_generate_disciplines_complete(problem_def, scaffold_dir):
 @pytest.mark.parametrize("module", DISCIPLINE_MODULES)
 def test_generate_disciplines(scaffold_dir, snapshot, module):
     content = (scaffold_dir / f"{module}.py").read_text(encoding="utf-8")
-    assert content == snapshot
-
-
-@pytest.mark.parametrize("module", DISCIPLINE_MODULES)
-def test_generate_disciplines_runnable(scaffold_runnable_dir, snapshot, module):
-    content = (scaffold_runnable_dir / f"{module}.py").read_text(encoding="utf-8")
     assert content == snapshot
 
 

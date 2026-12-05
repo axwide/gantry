@@ -6,7 +6,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from tests.conftest import PYRIGHT_SUPPRESS_RULES
+from tests.conftest import PYRIGHT_SUPPRESS_RULES, run_placeholder_stubs
 
 _cli_runner = CliRunner()
 VLEO_TOML = Path(__file__).parent.parent / "fixtures" / "vleo.toml"
@@ -32,7 +32,7 @@ def _write_pyrightconfig(directory: Path) -> None:
 
 
 def test_greenfield_workflow(tmp_path):
-    """Story 1: TOML -> validate -> build -> scaffold -> runnable execute -> load."""
+    """Story 1: TOML -> validate -> build -> scaffold -> execute -> load."""
     app = _get_app()
 
     # Copy VLEO fixture into tmp_path so all generated artifacts land there
@@ -52,19 +52,19 @@ def test_greenfield_workflow(tmp_path):
     assert (lib_dir / "variables.py").exists()
     assert (lib_dir / "design_space.csv").exists()
 
-    # 3. scaffold --runnable -> disciplines/ + execute/load scripts in tmp_path
+    # 3. scaffold -> disciplines/ + execute/load scripts in tmp_path
     result = _cli_runner.invoke(
         app,
         [
             "scaffold",
             str(toml_path),
-            "--runnable",
             "--import-root",
             str(tmp_path),
         ],
     )
     assert result.exit_code == 0, f"scaffold failed:\n{result.output}"
     assert (tmp_path / "disciplines").is_dir()
+    run_placeholder_stubs(tmp_path / "disciplines")
 
     execute_script = next(tmp_path.glob("execute_*.py"), None)
     load_script = next(tmp_path.glob("load_*.py"), None)

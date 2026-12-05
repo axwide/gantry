@@ -54,7 +54,7 @@ Validates, then rebuilds the generated package. Only the generated package direc
 ### `scaffold`
 
 ```bash
-gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR] [--import-root DIR] [--only ARTIFACTS] [--runnable]
+gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR] [--import-root DIR] [--only ARTIFACTS]
 ```
 
 Writes seed files that you own, then never touches them again. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again.
@@ -66,7 +66,6 @@ Writes seed files that you own, then never touches them again. A file that alrea
 | `--lib-dir` | The `lib` directory produced by `gantry build` (default: `<toml-dir>/lib`). Set this when you built with `--out` or `--lib-name`. Scaffold fails without writing anything if this directory lacks a module the seeds import, e.g. because `build` hasn't been run or is out of date. |
 | `--import-root` | The `sys.path` root used to compute the absolute import paths baked into the seeds (default: the current directory). |
 | `--only` | Generate only some artifacts: `d`/`disciplines`, `e`/`executor`, `l`/`loader`. Repeat or comma-separate, e.g. `--only d,e`. |
-| `--runnable` | Generate discipline stubs that return placeholder outputs, so the executor runs end to end before any physics is written. |
 
 ### `schema`
 

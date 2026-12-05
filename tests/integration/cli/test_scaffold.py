@@ -213,32 +213,6 @@ def test_scaffold_custom_directories(tmp_path):
     assert exec_dir.is_dir()
 
 
-def test_scaffold_runnable_writes_placeholder_stubs(tmp_path):
-    toml_path = _setup(tmp_path)
-
-    result = runner.invoke(
-        get_app(),
-        ["scaffold", str(toml_path), "--import-root", str(tmp_path), "--runnable"],
-    )
-
-    assert result.exit_code == 0
-    drag_stub = tmp_path / "disciplines" / "drag.py"
-    assert drag_stub.exists()
-    content = drag_stub.read_text(encoding="utf-8")
-    assert "NotImplementedError" not in content
-
-
-def test_scaffold_runnable_without_disciplines_is_rejected(tmp_path):
-    toml_path = _setup(tmp_path)
-
-    result = runner.invoke(
-        get_app(),
-        ["scaffold", str(toml_path), "--runnable", "--only", "e"],
-    )
-
-    assert result.exit_code != 0
-
-
 def test_scaffold_custom_lib_dir(tmp_path):
     toml_path = _setup(tmp_path)
     custom_lib_dir = tmp_path / "custom_lib"

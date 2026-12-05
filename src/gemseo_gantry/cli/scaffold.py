@@ -132,12 +132,6 @@ def scaffold(
             show_default="all",
         ),
     ] = None,
-    runnable: Annotated[
-        bool,
-        typer.Option(
-            "--runnable", help="Generate discipline stubs with placeholder outputs"
-        ),
-    ] = False,
     quiet: Annotated[
         bool,
         typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
@@ -154,45 +148,6 @@ def scaffold(
     """Generate discipline stubs and scenario executor from a problem definition TOML."""
     if json_mode and quiet:
         raise typer.BadParameter("--json and --quiet are mutually exclusive")
-
-    if runnable and only is not None:
-        try:
-            resolved_only = _resolve_only(only)
-        except ValueError as exc:
-            diag = Diagnostic("usage", str(exc))
-            if json_mode:
-                emit_json(
-                    CliResult(
-                        invocation=invocation_from_ctx(ctx),
-                        success=False,
-                        errors=[diag],
-                    )
-                )
-            else:
-                console.print(
-                    Panel(f"[red]Error:[/red] {escape(str(exc))}", style="red")
-                )
-            raise typer.Exit(code=1) from None
-        if "disciplines" not in resolved_only:
-            diag = Diagnostic(
-                "usage", "--runnable requires disciplines to be generated."
-            )
-            if json_mode:
-                emit_json(
-                    CliResult(
-                        invocation=invocation_from_ctx(ctx),
-                        success=False,
-                        errors=[diag],
-                    )
-                )
-            else:
-                console.print(
-                    Panel(
-                        "[red]Error:[/red] --runnable requires disciplines to be generated.",
-                        style="red",
-                    )
-                )
-            raise typer.Exit(code=1)
 
     try:
         toml_path = resolve_toml(toml)
@@ -260,7 +215,6 @@ def scaffold(
                 executor_into=resolved_executor_into,
                 import_root=resolved_import_root,
                 artifacts=artifacts,
-                runnable=runnable,
             )
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001

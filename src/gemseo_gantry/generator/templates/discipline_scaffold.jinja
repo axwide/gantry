@@ -29,8 +29,6 @@ class {{ discipline_name }}({{ discipline_name }}Base):
             {{ output.name }}=out{{ loop.index }},
 {%- endfor %}
         )
-{%- if not runnable %}
         raise NotImplementedError
-{%- endif %}
         # TODO(gantry): end compute
         return outputs
