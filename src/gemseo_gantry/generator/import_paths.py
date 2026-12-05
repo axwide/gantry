@@ -175,7 +175,7 @@ def script_command(script: Path, import_root: Path, cwd: Path) -> str:
     """Return the ``uv run`` command for a script that imports none of lib.
 
     Args:
-        script: The generated ``.py`` file, such as a loader.
+        script: The generated ``.py`` file, such as a post-processing script.
         import_root: The import root of the generated code, whose project
             provides the environment.
         cwd: The directory the command will be typed in.

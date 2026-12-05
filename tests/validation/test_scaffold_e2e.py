@@ -52,9 +52,9 @@ def test_scaffold_e2e_workflow(tmp_path):
     run_placeholder_stubs(tmp_path / "disciplines")
 
     execute_script = next(tmp_path.glob("execute_*.py"), None)
-    load_script = next(tmp_path.glob("load_*.py"), None)
+    postprocess_script = next(tmp_path.glob("postprocess_*.py"), None)
     assert execute_script is not None, "No execute_*.py was generated"
-    assert load_script is not None, "No load_*.py was generated"
+    assert postprocess_script is not None, "No postprocess_*.py was generated"
 
     env = {**_clean_env(), "PYTHONPATH": str(tmp_path)}
 
@@ -73,7 +73,7 @@ def test_scaffold_e2e_workflow(tmp_path):
     assert list(tmp_path.glob("*.h5")), "execute script did not produce an HDF5 file"
 
     proc = subprocess.run(
-        [sys.executable, str(load_script)],
+        [sys.executable, str(postprocess_script)],
         check=False,
         cwd=tmp_path,
         capture_output=True,

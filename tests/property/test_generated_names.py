@@ -5,7 +5,7 @@ normalized (``Drag`` next to ``DragBase``, ``Root`` next to ``ConstructRoot``,
 a variable ``self``, ...). For every problem that validation accepts, ``build``
 and ``scaffold`` must write each file exactly once, and every generated module
 must compile. Every module must also import without warnings, except the
-results loader, which reads a results file at import.
+post-processing script, which reads a results file at import.
 
 This checks one direction only: validation may be stricter than it needs to be,
 but it must never accept a problem that generates broken code.
@@ -212,7 +212,7 @@ def _generate(problem, project: Path):
             problem,
             disciplines_into=project / "disciplines",
             lib_dir=project / "lib",
-            executor_into=project,
+            scripts_dir=project,
         )
     return lib_artifacts, scaffold_artifacts
 
@@ -418,7 +418,7 @@ def test_accepted_problems_generate_consistent_code(raw):
 
         sys.path.insert(0, str(root))
         try:
-            # The loader isn't imported: it reads the results file at import.
+            # The post-processing script isn't imported: it reads results at import.
             # The executor only runs under `__main__`.
             for scenario in problem.scenarios:
                 importlib.import_module(f"{package}.lib.{scenario.module}")

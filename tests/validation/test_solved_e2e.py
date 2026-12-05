@@ -51,8 +51,8 @@ def test_solved_project_reaches_reference_optimum(solved, tmp_path):
     assert fill_in.returncode == 0, f"fill_in.py failed:\n{fill_in.stderr}"
 
     (executor,) = tmp_path.glob("execute_*.py")
-    (loader,) = tmp_path.glob("load_*.py")
-    for script in (executor, loader):
+    (postprocess,) = tmp_path.glob("postprocess_*.py")
+    for script in (executor, postprocess):
         proc = _run(script, cwd=tmp_path)
         assert proc.returncode == 0, (
             f"{script.name} failed (exit {proc.returncode}):\n"

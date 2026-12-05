@@ -37,7 +37,7 @@ def test_scaffold_default_writes_disciplines_and_executor(tmp_path):
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
     assert (tmp_path / "execute_sellar.py").exists()
-    assert (tmp_path / "load_sellar.py").exists()
+    assert (tmp_path / "postprocess_sellar.py").exists()
 
 
 def test_scaffold_write_once_skips_existing(tmp_path):
@@ -79,26 +79,20 @@ def test_scaffold_keeps_edits_and_has_no_force_option(tmp_path):
     assert stub.read_text(encoding="utf-8") == "# modified"
 
 
-def test_scaffold_custom_directories(tmp_path):
+def test_scaffold_custom_disciplines_dir(tmp_path):
     toml_path = _setup(tmp_path)
     disc_dir = tmp_path / "my_stubs"
-    exec_dir = tmp_path / "my_runners"
 
     result = runner.invoke(
         get_app(),
-        [
-            "scaffold",
-            str(toml_path),
-            "--disciplines-into",
-            str(disc_dir),
-            "--executor-into",
-            str(exec_dir),
-        ],
+        ["scaffold", str(toml_path), "--disciplines-into", str(disc_dir)],
     )
 
     assert result.exit_code == 0
     assert disc_dir.is_dir()
-    assert exec_dir.is_dir()
+    # The scripts always go next to the TOML.
+    assert (tmp_path / "execute_sellar.py").exists()
+    assert (tmp_path / "postprocess_sellar.py").exists()
 
 
 def test_scaffold_custom_lib_dir(tmp_path):
@@ -308,8 +302,8 @@ def test_scaffold_next_steps_for_plain_folder(tmp_wd):
             "command": "uv run mdo/execute_sellar.py",
         },
         {
-            "description": "Load results with load_sellar.py",
-            "command": "uv run mdo/load_sellar.py",
+            "description": "Post-process results with postprocess_sellar.py",
+            "command": "uv run mdo/postprocess_sellar.py",
         },
     ]
 
@@ -344,12 +338,25 @@ def test_scaffold_next_steps_for_packaged_src_layout(tmp_wd):
 
 
 def test_scaffold_warns_when_executor_cannot_import_lib(tmp_wd):
-    toml = _setup_in(tmp_wd, tmp_wd / "mdo")
+    from gemseo_gantry.generator.lib_generator import generate_lib
+    from gemseo_gantry.parser.toml_parser import parse_toml
 
-    data = _scaffold_json(str(toml), "--executor-into", "scripts")
+    # lib's import root is mdo/, and the TOML, with the scripts, sits outside it.
+    (tmp_wd / "scripts").mkdir()
+    toml = tmp_wd / "scripts" / "sellar.toml"
+    shutil.copy(FIXTURES_TOML, toml)
+    generate_lib(parse_toml(toml), tmp_wd / "mdo")
+
+    data = _scaffold_json(
+        "scripts/sellar.toml",
+        "--lib-dir",
+        "mdo/lib",
+        "--disciplines-into",
+        "mdo/disciplines",
+    )
 
     assert [s["command"] for s in data["next_steps"]] == [
-        "uv run scripts/load_sellar.py"
+        "uv run scripts/postprocess_sellar.py"
     ]
     assert any("won't resolve" in w["message"] for w in data["warnings"])
 
