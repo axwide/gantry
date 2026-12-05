@@ -19,12 +19,9 @@ inputs  = ["z"]
 outputs = ["result"]
 
 # -- Scenarios ---------------------------------------------------
-# scenario_type is "MDO" (optimisation) or "DOE" (design of experiments).
-
 [scenarios.my_scenario]
 design_variables = ["x", "y"]
 disciplines      = ["my_discipline", "my_other_discipline"]
-scenario_type    = "MDO"
 # Observables are non-objective/constraint variables recorded during the run
 # so they are available for post-processing. Must be a discipline output.
 observables      = ["z"]

@@ -59,11 +59,15 @@ File names are the snake_case form of the discipline and scenario names (`beam_m
 
 Anything under `lib/` is disposable and will be overwritten. Everything `scaffold` writes is yours.
 
-To generate into a `src/` layout instead, point `build` at it and tell `scaffold` where the package went:
+Gantry doesn't ask where your project root is. It reads the layout you already have: the seeds import `lib` from the first folder above it without an `__init__.py`, so a plain folder like the one above imports `lib.<module>`, and `uv run execute_<scenario>.py` runs it. Gantry never writes an `__init__.py` outside `lib/`, so whether your folders are packages stays your call.
+
+To put everything inside a package of a `src/` layout project instead, build and scaffold into that package:
 
 ```bash
-gantry build --out src
-gantry scaffold --disciplines-into src/disciplines --lib-dir src/lib
+gantry build src/pkg/problem.toml
+gantry scaffold src/pkg/problem.toml
 ```
+
+With `src/pkg/__init__.py` in place, the seeds import `pkg.lib.<module>`, and `scaffold` suggests `uv run -m pkg.execute_<scenario>`.
 
 See the [CLI reference](cli.md) for all placement options.

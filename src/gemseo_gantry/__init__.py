@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from gemseo_gantry.diagram import generate_n2, generate_xdsm
     from gemseo_gantry.generator import (
-        ALL_ARTIFACTS,
         generate_lib,
         generate_scaffold,
     )
@@ -15,7 +14,6 @@ if TYPE_CHECKING:
     from gemseo_gantry.validation import validate_toml
 
 __all__ = [
-    "ALL_ARTIFACTS",
     "ProblemDefinition",
     "generate_lib",
     "generate_n2",
@@ -25,7 +23,6 @@ __all__ = [
 ]
 
 _lazy: dict[str, str] = {
-    "ALL_ARTIFACTS": "gemseo_gantry.generator",
     "generate_n2": "gemseo_gantry.diagram",
     "generate_xdsm": "gemseo_gantry.diagram",
     "generate_lib": "gemseo_gantry.generator",

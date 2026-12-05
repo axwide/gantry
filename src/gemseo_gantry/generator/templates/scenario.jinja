@@ -40,9 +40,7 @@ def {{ constructor }}(
     formulation_settings_model: BaseFormulationSettings | None = None,
     **formulation_settings: Any,
 ) -> MDOScenario:
-    # ------------------------ from the ProblemFormulation ----------------------- #
     scenario_name = "{{ scenario_name }}"
-    scenario_type = "{{ scenario_type }}"
     maximize_objective = {{ maximize_objective }}
 
     design_variables = [
@@ -61,9 +59,7 @@ def {{ constructor }}(
         sub_scenarios.{{ sub }},
 {%- endfor %}
     ]
-    # ------------------------------------ end ----------------------------------- #
 
-    # --------------------------- This part is generic --------------------------- #
     design_space = DesignSpace.from_csv(
         file_path=design_space_path,
         delimiter=",",
@@ -74,25 +70,25 @@ def {{ constructor }}(
         objective_name=objective,
         design_space=design_space,
         name=scenario_name,
-        scenario_type=scenario_type,
         maximize_objective=maximize_objective,
         formulation_settings_model=formulation_settings_model,
         **formulation_settings,
     )
-    # ------------------------------------ end ----------------------------------- #
-
-    # ------------------------ from the ProblemFormulation ----------------------- #
+{%- if constraints or observables %}
+{% endif %}
 {%- for constraint in constraints %}
     scenario.add_constraint(
         Var.{{ constraint.var|upper }},
         constraint_type="{{ constraint.type }}",  # pyright: ignore[reportArgumentType]  # GEMSEO accepts string literals at runtime
         value={{ constraint.value }},
         positive={{ constraint.positive }},
+{%- if constraint.top_level_only %}
+        apply_to_sub_level=False,  # no sub-scenario computes it
+{%- endif %}
     )
 {%- endfor %}
 {%- for observable in observables %}
     scenario.add_observable(Var.{{ observable|upper }})
 {%- endfor %}
-    # ------------------------------------ end ----------------------------------- #
 
     return scenario

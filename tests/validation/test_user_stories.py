@@ -9,7 +9,9 @@ from typer.testing import CliRunner
 from tests.conftest import PYRIGHT_SUPPRESS_RULES
 
 _cli_runner = CliRunner()
-VLEO_TOML = Path(__file__).parent.parent / "fixtures" / "vleo.toml"
+FIXTURES = Path(__file__).parent.parent / "fixtures"
+SELLAR_TOML = FIXTURES / "sellar.toml"
+SOLVED_SELLAR = FIXTURES / "solved" / "sellar"
 
 
 def _get_app():
@@ -32,12 +34,12 @@ def _write_pyrightconfig(directory: Path) -> None:
 
 
 def test_greenfield_workflow(tmp_path):
-    """Story 1: TOML -> validate -> build -> scaffold -> runnable execute -> load."""
+    """Story 1: TOML -> validate -> build -> scaffold -> fill in -> execute -> load."""
     app = _get_app()
 
-    # Copy VLEO fixture into tmp_path so all generated artifacts land there
+    # Copy the Sellar fixture into tmp_path so all generated artifacts land there
     toml_path = tmp_path / "problem.toml"
-    shutil.copy(VLEO_TOML, toml_path)
+    shutil.copy(SELLAR_TOML, toml_path)
 
     # 1. validate
     result = _cli_runner.invoke(app, ["validate", str(toml_path)])
@@ -52,28 +54,41 @@ def test_greenfield_workflow(tmp_path):
     assert (lib_dir / "variables.py").exists()
     assert (lib_dir / "design_space.csv").exists()
 
-    # 3. scaffold --runnable -> disciplines/ + execute/load scripts in tmp_path
+    # 3. scaffold -> disciplines/ + execute/load scripts in tmp_path
     result = _cli_runner.invoke(
         app,
         [
             "scaffold",
             str(toml_path),
-            "--runnable",
-            "--import-root",
-            str(tmp_path),
         ],
     )
     assert result.exit_code == 0, f"scaffold failed:\n{result.output}"
     assert (tmp_path / "disciplines").is_dir()
+
+    env = {**_clean_env(), "PYTHONPATH": str(tmp_path)}
+
+    # 4. fill in the stubs and executor settings with Sellar's real physics
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(FIXTURES / "solved" / "fill_in.py"),
+            str(SOLVED_SELLAR),
+            ".",
+        ],
+        check=False,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    assert proc.returncode == 0, f"fill_in.py failed:\n{proc.stderr}"
 
     execute_script = next(tmp_path.glob("execute_*.py"), None)
     postprocess_script = next(tmp_path.glob("postprocess_*.py"), None)
     assert execute_script is not None, "No execute_*.py was generated"
     assert postprocess_script is not None, "No postprocess_*.py was generated"
 
-    env = {**_clean_env(), "PYTHONPATH": str(tmp_path)}
-
-    # 4. run execute script -> exit 0 + HDF5 produced
+    # 5. run execute script -> exit 0 + HDF5 produced
     proc = subprocess.run(
         [sys.executable, str(execute_script)],
         check=False,
@@ -87,7 +102,7 @@ def test_greenfield_workflow(tmp_path):
     )
     assert list(tmp_path.glob("*.h5")), "execute script did not produce an HDF5 file"
 
-    # 5. run load script -> exit 0 + non-empty stdout
+    # 6. run load script -> exit 0 + non-empty stdout
     proc = subprocess.run(
         [sys.executable, str(postprocess_script)],
         check=False,
@@ -338,7 +353,7 @@ def test_validate_clean_toml(tmp_path):
     """Story 4: validate exits 0 and reports the file as valid on a well-formed TOML."""
     app = _get_app()
     toml_path = tmp_path / "problem.toml"
-    shutil.copy(VLEO_TOML, toml_path)
+    shutil.copy(SELLAR_TOML, toml_path)
 
     result = _cli_runner.invoke(app, ["validate", str(toml_path)])
 

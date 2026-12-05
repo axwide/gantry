@@ -3,6 +3,12 @@
 Each ``check_*`` function takes the parsed TOML and returns one message per
 violation, or an empty list when the check passes. ``run_all`` decides which
 checks are errors and which are warnings.
+
+These are the checks GEMSEO can't make: references between TOML entries, names
+that would clash in generated code, and rules gantry adds on top of GEMSEO.
+Whatever GEMSEO validates itself when the problem is built, such as bounds,
+default values and whether an objective is an output, is left to
+:mod:`.gemseo_checks`, which runs once these pass.
 """
 
 from __future__ import annotations
@@ -13,9 +19,18 @@ from collections.abc import Iterable
 from slugify import slugify
 
 from ..model.data_model import BILEVEL_FORMULATIONS, FormulationType
-from ..naming import constructor_name, executor_variables, lib_modules
+from ..naming import (
+    constructor_name,
+    executor_variables,
+    lib_modules,
+)
 from ..parser.toml_data_model import TomlProblemDefinition
 from ..parser.utils import pascalify, sanitize_identifier, snakify
+from ..reserved_names import (
+    PYDANTIC_PROTECTED_PREFIXES,
+    pydantic_reserved_names,
+    template_reserved_names,
+)
 
 
 def _normalize(name: str) -> str:
@@ -23,7 +38,7 @@ def _normalize(name: str) -> str:
     return sanitize_identifier(pascalify(name))
 
 
-def _resolve(keys: Iterable[str], ref: str) -> str | None:
+def resolve(keys: Iterable[str], ref: str) -> str | None:
     """Return the TOML key that ``ref`` names, as the parser resolves it.
 
     A reference resolves to a key when both normalize to the same class name, so
@@ -33,18 +48,51 @@ def _resolve(keys: Iterable[str], ref: str) -> str | None:
     return by_name.get(_normalize(ref))
 
 
-def check_has_disciplines(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that at least one discipline is defined."""
-    if not parsed.disciplines:
-        return ["No disciplines defined."]
-    return []
+def check_generatable_names(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that every name can become the identifiers gantry generates from it.
 
-
-def check_has_variables(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that the variables section is not empty."""
-    if not parsed.variables:
-        return ["The [[variables]] section is required and must be non-empty."]
-    return []
+    A name with no letters or digits normalizes to nothing. A variable becomes a
+    field of a pydantic grammar and of the generated IO classes, so it can't start
+    with an underscore (as a leading digit makes it), use a name those classes
+    already define, or reuse a ``BaseModel`` attribute or protected prefix.
+    """
+    violations = [
+        f"{label} name {key!r} has no letters or digits, so it can't become a "
+        "Python name"
+        for label, keys in (
+            ("Discipline", parsed.disciplines),
+            ("Scenario", parsed.scenarios),
+        )
+        for key in keys
+        if not pascalify(key)
+    ]
+    for variable in parsed.variables:
+        slug = slugify(variable.name, separator="_")
+        if not slug:
+            violations.append(
+                f"Variable name {variable.name!r} has no letters or digits, so it "
+                "can't become a Python name"
+            )
+        elif slug[0].isdigit():
+            violations.append(
+                f"Variable {variable.name!r} starts with a digit, and its grammar "
+                "field can't start with the underscore gantry would add; start "
+                "the name with a letter"
+            )
+        elif slug in template_reserved_names():
+            violations.append(
+                f"Variable {variable.name!r} becomes {slug!r}, which the generated "
+                "grammar or IO classes already use; rename the variable"
+            )
+        elif slug in pydantic_reserved_names() or slug.startswith(
+            PYDANTIC_PROTECTED_PREFIXES
+        ):
+            violations.append(
+                f"Variable {variable.name!r} becomes {slug!r}, which clashes with "
+                "pydantic's BaseModel attributes in the generated grammar; "
+                "rename the variable"
+            )
+    return violations
 
 
 def check_duplicate_variable_names(parsed: TomlProblemDefinition) -> list[str]:
@@ -76,8 +124,6 @@ def check_double_outputs(parsed: TomlProblemDefinition) -> list[str]:
 
 def check_variable_refs(parsed: TomlProblemDefinition) -> list[str]:
     """Check that disciplines and scenarios only reference declared variables."""
-    if not parsed.variables:
-        return []
     known = {v.name for v in parsed.variables}
     violations = []
 
@@ -116,35 +162,8 @@ def check_scenario_disciplines(parsed: TomlProblemDefinition) -> list[str]:
         f"Scenario {scenario_name!r} references unknown discipline {disc!r}"
         for scenario_name, scenario in parsed.scenarios.items()
         for disc in scenario.disciplines
-        if _resolve(known, disc) is None
+        if resolve(known, disc) is None
     ]
-
-
-def _broadcast(value: float | list[float] | None, dimension: int) -> list[float] | None:
-    if value is None:
-        return None
-    if isinstance(value, list):
-        return value
-    return [value for _ in range(dimension)]
-
-
-def check_variable_bounds(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that no lower bound exceeds its upper bound."""
-    violations = []
-    for var in parsed.variables:
-        lowers = _broadcast(var.lower_bound, var.dimension)
-        uppers = _broadcast(var.upper_bound, var.dimension)
-        if lowers is None or uppers is None:
-            continue
-        # A length mismatch is reported by check_bound_dimensions, not here.
-        for lower, upper in zip(lowers, uppers, strict=False):
-            if lower > upper:
-                violations.append(
-                    f"Variable {var.name!r}: lower_bound ({lower}) "
-                    f"must be less than upper_bound ({upper})"
-                )
-                break
-    return violations
 
 
 def check_normalized_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
@@ -156,6 +175,9 @@ def check_normalized_name_collisions(parsed: TomlProblemDefinition) -> list[str]
         result = []
         for name in names:
             normalized = normalize_fn(name)
+            # An exact repeat is reported by `check_duplicate_variable_names`.
+            if seen.get(normalized) == name:
+                continue
             if normalized in seen:
                 result.append(
                     f"{label} names {seen[normalized]!r} and {name!r} "
@@ -232,10 +254,10 @@ def _scenario_has_sub(parsed: TomlProblemDefinition, scenario) -> bool:
     A scenario contains sub-scenarios if any of its disciplines references another
     scenario, resolved as the parser does.
     """
-    return any(_resolve(parsed.scenarios, disc) for disc in scenario.disciplines)
+    return any(resolve(parsed.scenarios, disc) for disc in scenario.disciplines)
 
 
-def _resolve_formulation(parsed: TomlProblemDefinition, scenario) -> FormulationType:
+def resolve_formulation(parsed: TomlProblemDefinition, scenario) -> FormulationType:
     """Resolve the effective formulation type for a scenario.
 
     If the scenario explicitly specifies a formulation, use it. Otherwise, if it
@@ -257,7 +279,7 @@ def check_nesting_formulation(parsed: TomlProblemDefinition) -> list[str]:
     violations: list[str] = []
     for name, scenario in parsed.scenarios.items():
         has_sub = _scenario_has_sub(parsed, scenario)
-        formulation = _resolve_formulation(parsed, scenario)
+        formulation = resolve_formulation(parsed, scenario)
         if has_sub and formulation not in BILEVEL_FORMULATIONS:
             violations.append(
                 f"Scenario {name!r} contains sub-scenarios but uses formulation "
@@ -304,7 +326,7 @@ def _sub_scenario_names(parsed: TomlProblemDefinition) -> set[str]:
         key
         for scenario in parsed.scenarios.values()
         for disc in scenario.disciplines
-        if (key := _resolve(parsed.scenarios, disc)) is not None
+        if (key := resolve(parsed.scenarios, disc)) is not None
     }
 
 
@@ -332,11 +354,12 @@ def check_root_exists(parsed: TomlProblemDefinition) -> list[str]:
 def assert_supported(parsed: TomlProblemDefinition) -> None:
     """Raise NotImplementedError for recognized-but-unsupported features.
 
-    This runs in the semantic step, before generation. IDF and multi-root are
-    valid, recognized inputs that are not yet implemented.
+    This runs in the semantic step, before generation. IDF, multi-root and
+    nesting more than one level deep are valid, recognized inputs that are not
+    yet implemented.
     """
     for name, scenario in parsed.scenarios.items():
-        if _resolve_formulation(parsed, scenario) == FormulationType.IDF:
+        if resolve_formulation(parsed, scenario) == FormulationType.IDF:
             raise NotImplementedError(
                 f"Scenario {name!r}: IDF formulation is not yet supported"
             )
@@ -349,6 +372,17 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
             f"define a single top-level scenario"
         )
 
+    # GEMSEO 7's bilevel formulations take scenarios one level deep: a scenario
+    # nested in a sub-scenario crashes it while it builds the coupling structure.
+    for root in roots:
+        for ref in parsed.scenarios[root].disciplines:
+            sub = resolve(parsed.scenarios, ref)
+            if sub is not None and _scenario_has_sub(parsed, parsed.scenarios[sub]):
+                raise NotImplementedError(
+                    f"Scenario {sub!r} is nested in {root!r} and nests scenarios "
+                    f"itself; only one level of nesting is supported"
+                )
+
     # A discipline may currently be instantiated only once across the whole
     # problem: the same discipline appearing in more than one scenario (or
     # twice in a single scenario) is not yet supported. Scenario references
@@ -357,7 +391,7 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
     display: dict[str, str] = {}
     for scenario_name, scenario in parsed.scenarios.items():
         for disc in scenario.disciplines:
-            if _resolve(parsed.scenarios, disc) is not None:
+            if resolve(parsed.scenarios, disc) is not None:
                 continue
             key = _normalize(disc)
             used_by.setdefault(key, []).append(scenario_name)
@@ -369,29 +403,6 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
                 f"(used by scenarios {sorted(set(scenarios))}); a discipline may "
                 f"only be used once per problem"
             )
-
-
-def check_dimension(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that every variable has a dimension of at least 1."""
-    return [
-        f"Variable {var.name!r}: dimension must be at least 1 (got {var.dimension})"
-        for var in parsed.variables
-        if var.dimension < 1
-    ]
-
-
-def check_bound_dimensions(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that list-valued bounds and defaults match the dimension."""
-    violations = []
-    for var in parsed.variables:
-        for field_name in ("lower_bound", "upper_bound", "default_value"):
-            value = getattr(var, field_name)
-            if isinstance(value, list) and len(value) != var.dimension:
-                violations.append(
-                    f"Variable {var.name!r}: {field_name} has {len(value)} "
-                    f"element(s) but dimension is {var.dimension}"
-                )
-    return violations
 
 
 def _design_variables(parsed: TomlProblemDefinition):
@@ -408,23 +419,30 @@ def _design_variables(parsed: TomlProblemDefinition):
         yield name, var
 
 
-def check_design_variable_bounds(parsed: TomlProblemDefinition) -> list[str]:
-    # Missing bounds are allowed: GEMSEO maps an absent lower/upper bound to
-    # -inf/+inf respectively. Only an explicit, equal pair of
-    # bounds is invalid, as it would pin the variable to a constant.
-    """Check that no design variable has equal lower and upper bounds."""
-    violations = []
-    for name, var in _design_variables(parsed):
-        if (
-            var.lower_bound is not None
-            and var.upper_bound is not None
-            and var.lower_bound == var.upper_bound
-        ):
-            violations.append(
-                f"Design variable {name!r}: lower_bound equals upper_bound "
-                f"({var.lower_bound}) - a design variable cannot be a constant."
+def check_equal_bounds(parsed: TomlProblemDefinition) -> list[str]:
+    """Warn about variables pinned by equal lower and upper bounds.
+
+    GEMSEO accepts it, but a component with equal bounds is a constant, so
+    the bounds are likely a mistake whether or not the variable is a design
+    variable today.
+    """
+    warnings = []
+    for var in parsed.variables:
+        if var.lower_bound is None or var.upper_bound is None:
+            continue
+        lowers = _per_component(var.lower_bound, var.dimension)
+        uppers = _per_component(var.upper_bound, var.dimension)
+        if any(lower == upper for lower, upper in zip(lowers, uppers, strict=False)):
+            warnings.append(
+                f"Variable {var.name!r}: lower_bound equals upper_bound for at "
+                f"least one component, which pins it to a constant."
             )
-    return violations
+    return warnings
+
+
+def _per_component(value: float | list[float], dimension: int) -> list[float]:
+    """Broadcast a scalar bound to every component; pass a list through."""
+    return value if isinstance(value, list) else [value] * dimension
 
 
 def check_design_variable_has_default(parsed: TomlProblemDefinition) -> list[str]:
@@ -443,62 +461,6 @@ def check_design_variable_has_default(parsed: TomlProblemDefinition) -> list[str
     return violations
 
 
-def check_default_value_in_bounds(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that default values lie within their bounds."""
-    violations = []
-    for var in parsed.variables:
-        defaults = _broadcast(var.default_value, var.dimension)
-        if defaults is None:
-            continue
-        lowers = _broadcast(var.lower_bound, var.dimension)
-        uppers = _broadcast(var.upper_bound, var.dimension)
-        for i, d in enumerate(defaults):
-            lower = lowers[i] if lowers is not None and i < len(lowers) else None
-            upper = uppers[i] if uppers is not None and i < len(uppers) else None
-            if lower is not None and d < lower:
-                violations.append(
-                    f"Variable {var.name!r}: default_value ({d}) is below "
-                    f"lower_bound ({lower})"
-                )
-            elif upper is not None and d > upper:
-                violations.append(
-                    f"Variable {var.name!r}: default_value ({d}) exceeds "
-                    f"upper_bound ({upper})"
-                )
-    return violations
-
-
-def _disc_outputs_for_scenario(
-    parsed: TomlProblemDefinition, scenario_disciplines: list[str]
-) -> set[str]:
-    """Collect outputs from disciplines (not sub-scenarios) listed in a scenario."""
-    outputs: set[str] = set()
-    for ref in scenario_disciplines:
-        if (key := _resolve(parsed.disciplines, ref)) is not None:
-            outputs.update(parsed.disciplines[key].outputs)
-    return outputs
-
-
-def check_objective_is_output(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that each objective is an output of a scenario discipline."""
-    violations = []
-    for scenario_name, scenario in parsed.scenarios.items():
-        outputs = _disc_outputs_for_scenario(parsed, scenario.disciplines)
-        if not outputs:
-            continue  # all disciplines are sub-scenarios - skip
-        obj = scenario.objective.variable
-        if obj not in outputs:
-            suggestions = difflib.get_close_matches(obj, outputs, n=1)
-            msg = (
-                f"Scenario {scenario_name!r}: objective variable {obj!r} "
-                f"is not an output of any discipline"
-            )
-            if suggestions:
-                msg += f" (did you mean {suggestions[0]!r}?)"
-            violations.append(msg)
-    return violations
-
-
 def check_objective_is_scalar(parsed: TomlProblemDefinition) -> list[str]:
     """Check that each objective variable has dimension 1."""
     var_map = {v.name: v for v in parsed.variables}
@@ -514,47 +476,6 @@ def check_objective_is_scalar(parsed: TomlProblemDefinition) -> list[str]:
                 f"a single-objective scenario requires a scalar objective. "
                 f"Vector (multi-objective) objectives are not yet supported."
             )
-    return violations
-
-
-def check_constraint_outputs(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that each constraint is an output of a scenario discipline."""
-    violations = []
-    for scenario_name, scenario in parsed.scenarios.items():
-        outputs = _disc_outputs_for_scenario(parsed, scenario.disciplines)
-        if not outputs:
-            continue
-        for constraint in scenario.constraints:
-            var = constraint.variable
-            if var not in outputs:
-                suggestions = difflib.get_close_matches(var, outputs, n=1)
-                msg = (
-                    f"Scenario {scenario_name!r}: constraint variable {var!r} "
-                    f"is not an output of any discipline"
-                )
-                if suggestions:
-                    msg += f" (did you mean {suggestions[0]!r}?)"
-                violations.append(msg)
-    return violations
-
-
-def check_observable_outputs(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that each observable is an output of a scenario discipline."""
-    violations = []
-    for scenario_name, scenario in parsed.scenarios.items():
-        outputs = _disc_outputs_for_scenario(parsed, scenario.disciplines)
-        if not outputs:
-            continue
-        for var in scenario.observables:
-            if var not in outputs:
-                suggestions = difflib.get_close_matches(var, outputs, n=1)
-                msg = (
-                    f"Scenario {scenario_name!r}: observable {var!r} "
-                    f"is not an output of any discipline"
-                )
-                if suggestions:
-                    msg += f" (did you mean {suggestions[0]!r}?)"
-                violations.append(msg)
     return violations
 
 
@@ -622,7 +543,7 @@ def check_design_variable_not_output(parsed: TomlProblemDefinition) -> list[str]
         f"cannot be computed by a discipline."
         for scenario_name, scenario in parsed.scenarios.items()
         for ref in scenario.disciplines
-        if (disc_name := _resolve(parsed.disciplines, ref)) is not None
+        if (disc_name := resolve(parsed.disciplines, ref)) is not None
         for dv in scenario.design_variables
         if dv in parsed.disciplines[disc_name].outputs
     ]
@@ -640,36 +561,31 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     Raises:
         NotImplementedError: If the problem uses a feature gantry doesn't support yet.
     """
+    # The other checks normalize names, which fails on names that can't become
+    # identifiers, so report those alone.
+    errors = check_generatable_names(parsed)
+    if errors:
+        return errors, []
     assert_supported(parsed)
-    errors: list[str] = []
     warnings: list[str] = []
-    errors.extend(check_has_disciplines(parsed))
-    errors.extend(check_has_variables(parsed))
     errors.extend(check_duplicate_variable_names(parsed))
     errors.extend(check_double_outputs(parsed))
     errors.extend(check_variable_refs(parsed))
     errors.extend(check_scenario_disciplines(parsed))
-    errors.extend(check_variable_bounds(parsed))
-    errors.extend(check_design_variable_bounds(parsed))
     errors.extend(check_design_variable_has_default(parsed))
-    errors.extend(check_default_value_in_bounds(parsed))
     errors.extend(check_normalized_name_collisions(parsed))
     errors.extend(check_disjoint_discipline_scenario_names(parsed))
     errors.extend(check_module_name_collisions(parsed))
     errors.extend(check_executor_name_collisions(parsed))
     errors.extend(check_nesting_formulation(parsed))
     errors.extend(check_root_exists(parsed))
-    errors.extend(check_dimension(parsed))
-    errors.extend(check_bound_dimensions(parsed))
-    errors.extend(check_objective_is_output(parsed))
     errors.extend(check_objective_is_scalar(parsed))
-    errors.extend(check_constraint_outputs(parsed))
-    errors.extend(check_observable_outputs(parsed))
     errors.extend(check_orphan_variables(parsed))
     errors.extend(check_discipline_inputs(parsed))
     errors.extend(check_design_variable_not_output(parsed))
     warnings.extend(check_discipline_outputs(parsed))
     warnings.extend(check_missing_units(parsed))
+    warnings.extend(check_equal_bounds(parsed))
     return errors, warnings
 
 

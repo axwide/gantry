@@ -10,7 +10,6 @@ def test_scenario_objective_is_single():
         module="s",
         design_variables=["x"],
         disciplines=["D"],
-        formulation_type="MDO",
         objective=Objective(variable="x", maximize=True),
         constraints=[],
     )
@@ -223,7 +222,6 @@ def test_multiple_scenarios_valid():
         module="scenario_a",
         design_variables=["x"],
         disciplines=["D1"],
-        formulation_type="MDO",
         objective=Objective(variable="x", maximize=False),
         constraints=[],
     )
@@ -232,7 +230,6 @@ def test_multiple_scenarios_valid():
         module="scenario_b",
         design_variables=["x"],
         disciplines=["D2"],
-        formulation_type="MDO",
         objective=Objective(variable="x", maximize=False),
         constraints=[],
     )
@@ -316,7 +313,6 @@ def test_scenario_references_other_scenario_as_discipline():
         module="scenario_a",
         design_variables=["x"],
         disciplines=["D1"],
-        formulation_type="MDO",
         objective=Objective(variable="x", maximize=False),
         constraints=[],
     )
@@ -325,7 +321,6 @@ def test_scenario_references_other_scenario_as_discipline():
         module="scenario_system",
         design_variables=["x"],
         disciplines=["ScenarioA"],  # references sub-scenario by name
-        formulation_type="MDO",
         objective=Objective(variable="x", maximize=False),
         constraints=[],
     )
@@ -386,6 +381,20 @@ def test_default_values_broadcasts_scalar():
 
     v = Variable(name="x", data_type="float", dimension=2, default_value=1.5)
     assert v.default_values() == [1.5, 1.5]
+
+
+def test_default_values_broadcasts_one_element_list():
+    from gemseo_gantry.model.data_model import Variable
+
+    v = Variable(name="x", data_type="float", dimension=3, default_value=[1.5])
+    assert v.default_values() == [1.5, 1.5, 1.5]
+
+
+def test_one_element_bound_list_is_not_broadcast():
+    from gemseo_gantry.model.data_model import Variable
+
+    v = Variable(name="x", data_type="float", dimension=2, lower_bound=[1.5])
+    assert v.lower_bounds() == [1.5]
 
 
 def test_default_values_none_stays_none():

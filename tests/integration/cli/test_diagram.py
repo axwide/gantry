@@ -9,7 +9,7 @@ from typer.testing import CliRunner
 
 runner = CliRunner()
 
-FIXTURES_TOML = Path(__file__).parent.parent.parent / "fixtures" / "vleo.toml"
+FIXTURES_TOML = Path(__file__).parent.parent.parent / "fixtures" / "sellar.toml"
 
 
 def get_app():
@@ -19,7 +19,7 @@ def get_app():
 
 
 def test_diagram_n2_only(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(
@@ -32,7 +32,7 @@ def test_diagram_n2_only(tmp_path):
 
 
 def test_diagram_xdsm_only(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(
@@ -45,7 +45,7 @@ def test_diagram_xdsm_only(tmp_path):
 
 
 def test_diagram_default_output_dir(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(get_app(), ["diagram", "n2", str(toml_path)])
@@ -100,7 +100,7 @@ def test_diagram_help_lists_subcommands():
 
 
 def test_diagram_n2_png_format(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(
@@ -122,7 +122,7 @@ def test_diagram_n2_png_format(tmp_path):
 
 
 def test_diagram_quiet_suppresses_output(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(
@@ -139,11 +139,11 @@ def test_diagram_json_resolve_error(tmp_wd):
     assert result.exit_code != 0
     data = _json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "no_toml_found"
 
 
 def test_diagram_json_and_quiet_mutually_exclusive(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
     result = runner.invoke(
         get_app(), ["diagram", "n2", str(toml_path), "--json", "--quiet"]
@@ -153,7 +153,7 @@ def test_diagram_json_and_quiet_mutually_exclusive(tmp_path):
 
 def test_diagram_rich_output_is_rich_specific(tmp_path):
     """Rich output contains file paths - definitively not JSON."""
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
     result = runner.invoke(get_app(), ["diagram", "n2", str(toml_path)])
     assert result.exit_code == 0
@@ -177,7 +177,7 @@ def test_diagram_n2_fails_on_invalid_toml(tmp_path):
 
 def test_diagram_xdsm_json_and_quiet_mutually_exclusive(tmp_path):
     """--json and --quiet are mutually exclusive for xdsm too (line 114)."""
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(
@@ -207,7 +207,7 @@ def test_diagram_xdsm_fails_on_invalid_toml(tmp_path):
 
 def test_diagram_xdsm_no_scenario_error_message(tmp_path):
     """xdsm emits a 'no scenarios' error when problem has no scenarios (lines 137-146)."""
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     from gemseo_gantry.cli._result import ValidateResult
@@ -218,7 +218,7 @@ def test_diagram_xdsm_no_scenario_error_message(tmp_path):
         variables=[],
     )
     fake_result = ValidateResult(
-        valid=True, file="vleo.toml", problem=problem_no_scenarios
+        valid=True, file="sellar.toml", problem=problem_no_scenarios
     )
 
     with patch("gemseo_gantry.cli.diagram.run_validate", return_value=fake_result):
@@ -251,7 +251,7 @@ def test_diagram_n2_single_discipline_json(tmp_path):
     assert result.exit_code == 1
     data = _json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "n2_too_few_disciplines"
     assert "two disciplines" in data["errors"][0]["message"]
     assert not (tmp_path / "n2.pdf").exists()
 
@@ -272,7 +272,7 @@ def test_diagram_n2_single_discipline_human(tmp_path):
 @pytest.mark.parametrize("command", ["n2", "xdsm"])
 def test_diagram_generation_failure_is_internal_error(tmp_path, monkeypatch, command):
     """An unexpected failure while generating still produces a JSON envelope."""
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     def boom(*_args, **_kwargs):
@@ -291,4 +291,4 @@ def test_diagram_generation_failure_is_internal_error(tmp_path, monkeypatch, com
     assert result.exit_code == 1
     data = _json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"] == [{"type": "internal", "message": "renderer exploded"}]
+    assert data["errors"] == [{"code": "internal", "message": "renderer exploded"}]

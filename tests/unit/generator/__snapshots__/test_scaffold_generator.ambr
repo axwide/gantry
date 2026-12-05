@@ -1,34 +1,32 @@
 # serializer version: 1
-# name: test_generate_disciplines[drag]
+# name: test_generate_disciplines[sellar_1]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.drag_base import DragBase
-  from generated.lib.drag_io import (
-      DragInputs,
-      DragOutputs,
+  from generated.lib.sellar_1_base import Sellar1Base
+  from generated.lib.sellar_1_io import (
+      Sellar1Inputs,
+      Sellar1Outputs,
   )
   
   
-  class Drag(DragBase):
+  class Sellar1(Sellar1Base):
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = DragInputs.from_dict(input_data)
+          inputs = Sellar1Inputs.from_dict(input_data)
   
           # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_bus
-          _ = inputs.a_panel
-          _ = inputs.cd
-          _ = inputs.f_thruster
-          _ = inputs.h
+          _ = inputs.x_1
+          _ = inputs.y_2
+          _ = inputs.z
   
           # Replace with actual computation
           out1 = np.zeros(1)
   
           # Gather outputs into the 'outputs' object
-          outputs = DragOutputs(
-              duty_cycle=out1,
+          outputs = Sellar1Outputs(
+              y_1=out1,
           )
           raise NotImplementedError
           # TODO(gantry): end compute
@@ -36,40 +34,33 @@
   
   '''
 # ---
-# name: test_generate_disciplines[link]
+# name: test_generate_disciplines[sellar_2]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.link_base import LinkBase
-  from generated.lib.link_io import (
-      LinkInputs,
-      LinkOutputs,
+  from generated.lib.sellar_2_base import Sellar2Base
+  from generated.lib.sellar_2_io import (
+      Sellar2Inputs,
+      Sellar2Outputs,
   )
   
   
-  class Link(LinkBase):
+  class Sellar2(Sellar2Base):
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = LinkInputs.from_dict(input_data)
+          inputs = Sellar2Inputs.from_dict(input_data)
   
           # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.d_min
-          _ = inputs.eb_n0_req
-          _ = inputs.f_carrier
-          _ = inputs.g_rx
-          _ = inputs.g_tx
-          _ = inputs.h
-          _ = inputs.p_tx
-          _ = inputs.t_pass
-          _ = inputs.t_sys
+          _ = inputs.y_1
+          _ = inputs.z
   
           # Replace with actual computation
           out1 = np.zeros(1)
   
           # Gather outputs into the 'outputs' object
-          outputs = LinkOutputs(
-              link_margin=out1,
+          outputs = Sellar2Outputs(
+              y_2=out1,
           )
           raise NotImplementedError
           # TODO(gantry): end compute
@@ -77,225 +68,41 @@
   
   '''
 # ---
-# name: test_generate_disciplines[mass]
+# name: test_generate_disciplines[sellar_system]
   '''
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
-  from generated.lib.mass_base import MassBase
-  from generated.lib.mass_io import (
-      MassInputs,
-      MassOutputs,
+  from generated.lib.sellar_system_base import SellarSystemBase
+  from generated.lib.sellar_system_io import (
+      SellarSystemInputs,
+      SellarSystemOutputs,
   )
   
   
-  class Mass(MassBase):
+  class SellarSystem(SellarSystemBase):
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = MassInputs.from_dict(input_data)
+          inputs = SellarSystemInputs.from_dict(input_data)
   
           # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.m_bus
-          _ = inputs.specific_mass_panel
+          _ = inputs.x_1
+          _ = inputs.y_1
+          _ = inputs.y_2
+          _ = inputs.z
   
           # Replace with actual computation
           out1 = np.zeros(1)
+          out2 = np.zeros(1)
+          out3 = np.zeros(1)
   
           # Gather outputs into the 'outputs' object
-          outputs = MassOutputs(
-              m_total=out1,
+          outputs = SellarSystemOutputs(
+              c_1=out1,
+              c_2=out2,
+              obj=out3,
           )
           raise NotImplementedError
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_disciplines[power]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.lib.power_base import PowerBase
-  from generated.lib.power_io import (
-      PowerInputs,
-      PowerOutputs,
-  )
-  
-  
-  class Power(PowerBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = PowerInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.duty_cycle
-          _ = inputs.eta_panel
-          _ = inputs.f_sun
-          _ = inputs.i_solar
-          _ = inputs.p_payload
-          _ = inputs.p_thruster
-          _ = inputs.p_tx
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = PowerOutputs(
-              power_margin=out1,
-          )
-          raise NotImplementedError
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_disciplines_runnable[drag]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.lib.drag_base import DragBase
-  from generated.lib.drag_io import (
-      DragInputs,
-      DragOutputs,
-  )
-  
-  
-  class Drag(DragBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = DragInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_bus
-          _ = inputs.a_panel
-          _ = inputs.cd
-          _ = inputs.f_thruster
-          _ = inputs.h
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = DragOutputs(
-              duty_cycle=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_disciplines_runnable[link]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.lib.link_base import LinkBase
-  from generated.lib.link_io import (
-      LinkInputs,
-      LinkOutputs,
-  )
-  
-  
-  class Link(LinkBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = LinkInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.d_min
-          _ = inputs.eb_n0_req
-          _ = inputs.f_carrier
-          _ = inputs.g_rx
-          _ = inputs.g_tx
-          _ = inputs.h
-          _ = inputs.p_tx
-          _ = inputs.t_pass
-          _ = inputs.t_sys
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = LinkOutputs(
-              link_margin=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_disciplines_runnable[mass]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.lib.mass_base import MassBase
-  from generated.lib.mass_io import (
-      MassInputs,
-      MassOutputs,
-  )
-  
-  
-  class Mass(MassBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = MassInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.m_bus
-          _ = inputs.specific_mass_panel
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = MassOutputs(
-              m_total=out1,
-          )
-          # TODO(gantry): end compute
-          return outputs
-  
-  '''
-# ---
-# name: test_generate_disciplines_runnable[power]
-  '''
-  import numpy as np
-  from gemseo.util.typing import StrKeyMapping
-  
-  from generated.lib.power_base import PowerBase
-  from generated.lib.power_io import (
-      PowerInputs,
-      PowerOutputs,
-  )
-  
-  
-  class Power(PowerBase):
-      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = PowerInputs.from_dict(input_data)
-  
-          # TODO(gantry): begin compute. Replace this block with your analysis.
-          # Access input variables via the 'inputs' object, e.g.:
-          _ = inputs.a_panel
-          _ = inputs.duty_cycle
-          _ = inputs.eta_panel
-          _ = inputs.f_sun
-          _ = inputs.i_solar
-          _ = inputs.p_payload
-          _ = inputs.p_thruster
-          _ = inputs.p_tx
-  
-          # Replace with actual computation
-          out1 = np.zeros(1)
-  
-          # Gather outputs into the 'outputs' object
-          outputs = PowerOutputs(
-              power_margin=out1,
-          )
           # TODO(gantry): end compute
           return outputs
   
@@ -310,9 +117,9 @@
   from gemseo.post import OptHistoryView_Settings
   
   HERE = Path(__file__).parent
-  OUTPUT_DIR = HERE / "output" / "vleo"
+  OUTPUT_DIR = HERE / "output" / "sellar"
   
-  problem = OptimizationProblem.from_hdf(HERE / "vleo.h5")
+  problem = OptimizationProblem.from_hdf(HERE / "sellar.h5")
   dataset = problem.to_dataset()
   
   meta = dataset.misc["optimization_metadata"]
@@ -339,40 +146,41 @@
   from gemseo.formulation import MDF_Settings
   from gemseo.optimization import SLSQP_Settings
   
-  from disciplines.drag import Drag
-  from disciplines.link import Link
-  from disciplines.mass import Mass
-  from disciplines.power import Power
-  from generated.lib.vleo import (
-      VleoDisciplines,
-      construct_vleo,
+  from disciplines.sellar_1 import Sellar1
+  from disciplines.sellar_2 import Sellar2
+  from disciplines.sellar_system import SellarSystem
+  from generated.lib.sellar import (
+      SellarDisciplines,
+      construct_sellar,
   )
   
   
-  def execute_vleo():
+  def execute_sellar():
       # TODO(gantry): placeholder settings
-      vleo_formulation = MDF_Settings()
-      vleo = construct_vleo(
-          disciplines=VleoDisciplines(
-              Drag=Drag(),
-              Link=Link(),
-              Mass=Mass(),
-              Power=Power(),
+      sellar_formulation = MDF_Settings()
+      sellar = construct_sellar(
+          disciplines=SellarDisciplines(
+              Sellar1=Sellar1(),
+              Sellar2=Sellar2(),
+              SellarSystem=SellarSystem(),
           ),
-          formulation_settings_model=vleo_formulation,
+          formulation_settings_model=sellar_formulation,
       )
   
       # No analytic Jacobians: approximate the gradients by finite differences.
-      vleo.set_differentiation_method(vleo.DifferentiationMethod.FINITE_DIFFERENCES)
+      sellar.set_differentiation_method(sellar.DifferentiationMethod.FINITE_DIFFERENCES)
       # TODO(gantry): placeholder settings
-      vleo_algorithm = SLSQP_Settings(max_iter=3)
-      _ = vleo.execute(vleo_algorithm)
-      return vleo
+      sellar_algorithm = SLSQP_Settings(max_iter=3)
+      # Or a design of experiments instead of an optimization:
+      # from gemseo.doe import LHS_Settings
+      # sellar_algorithm = LHS_Settings(n_samples=3)
+      _ = sellar.execute(sellar_algorithm)
+      return sellar
   
   
   def main() -> None:
-      scenario = execute_vleo()
-      scenario.to_hdf(Path(__file__).parent / "vleo.h5")
+      scenario = execute_sellar()
+      scenario.to_hdf(Path(__file__).parent / "sellar.h5")
   
   
   if __name__ == "__main__":
