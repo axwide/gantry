@@ -362,12 +362,12 @@ def test_scaffold_path_conflict_is_a_usage_error():
 
 
 def _setup_in(project: Path, toml_dir: Path) -> Path:
-    """Copy vleo.toml to ``toml_dir`` and build lib next to it."""
+    """Copy sellar.toml to ``toml_dir`` and build lib next to it."""
     from gemseo_gantry.generator.lib_generator import generate_lib
     from gemseo_gantry.parser.toml_parser import parse_toml
 
     toml_dir.mkdir(parents=True, exist_ok=True)
-    toml_path = toml_dir / "vleo.toml"
+    toml_path = toml_dir / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
     generate_lib(parse_toml(toml_path), toml_dir)
     return toml_path.relative_to(project)
@@ -382,15 +382,15 @@ def _scaffold_json(*args: str) -> dict:
 def test_scaffold_imports_do_not_depend_on_the_cwd(tmp_wd, monkeypatch):
     toml = _setup_in(tmp_wd, tmp_wd / "mdo")
     _scaffold_json(str(toml), "--only", "e")
-    from_root = (tmp_wd / "mdo" / "execute_vleo.py").read_text(encoding="utf-8")
-    (tmp_wd / "mdo" / "execute_vleo.py").unlink()
+    from_root = (tmp_wd / "mdo" / "execute_sellar.py").read_text(encoding="utf-8")
+    (tmp_wd / "mdo" / "execute_sellar.py").unlink()
 
     monkeypatch.chdir(tmp_wd / "mdo")
-    _scaffold_json("vleo.toml", "--only", "e")
-    from_mdo = (tmp_wd / "mdo" / "execute_vleo.py").read_text(encoding="utf-8")
+    _scaffold_json("sellar.toml", "--only", "e")
+    from_mdo = (tmp_wd / "mdo" / "execute_sellar.py").read_text(encoding="utf-8")
 
     assert from_root == from_mdo
-    assert "from lib.vleo import" in from_root
+    assert "from lib.sellar import" in from_root
 
 
 def test_scaffold_writes_no_init_outside_lib(tmp_wd):
@@ -409,10 +409,10 @@ def test_scaffold_next_steps_for_plain_folder(tmp_wd):
     data = _scaffold_json(str(toml))
 
     assert data["next_steps"] == [
-        {"description": "Run execute_vleo.py", "command": "uv run mdo/execute_vleo.py"},
+        {"description": "Run execute_sellar.py", "command": "uv run mdo/execute_sellar.py"},
         {
-            "description": "Load results with load_vleo.py",
-            "command": "uv run mdo/load_vleo.py",
+            "description": "Load results with load_sellar.py",
+            "command": "uv run mdo/load_sellar.py",
         },
     ]
 
@@ -424,8 +424,8 @@ def test_scaffold_next_steps_for_package(tmp_wd):
 
     data = _scaffold_json(str(toml))
 
-    assert data["next_steps"][0]["command"] == "uv run -m mdo.execute_vleo"
-    assert "from mdo.lib.vleo import" in (tmp_wd / "mdo" / "execute_vleo.py").read_text(
+    assert data["next_steps"][0]["command"] == "uv run -m mdo.execute_sellar"
+    assert "from mdo.lib.sellar import" in (tmp_wd / "mdo" / "execute_sellar.py").read_text(
         encoding="utf-8"
     )
 
@@ -441,9 +441,9 @@ def test_scaffold_next_steps_for_packaged_src_layout(tmp_wd):
 
     data = _scaffold_json(str(toml))
 
-    assert data["next_steps"][0]["command"] == "uv run -m pkg.execute_vleo"
-    executor = tmp_wd / "src" / "pkg" / "execute_vleo.py"
-    assert "from pkg.lib.vleo import" in executor.read_text(encoding="utf-8")
+    assert data["next_steps"][0]["command"] == "uv run -m pkg.execute_sellar"
+    executor = tmp_wd / "src" / "pkg" / "execute_sellar.py"
+    assert "from pkg.lib.sellar import" in executor.read_text(encoding="utf-8")
 
 
 def test_scaffold_warns_when_executor_cannot_import_lib(tmp_wd):
@@ -451,7 +451,7 @@ def test_scaffold_warns_when_executor_cannot_import_lib(tmp_wd):
 
     data = _scaffold_json(str(toml), "--executor-into", "scripts")
 
-    assert [s["command"] for s in data["next_steps"]] == ["uv run scripts/load_vleo.py"]
+    assert [s["command"] for s in data["next_steps"]] == ["uv run scripts/load_sellar.py"]
     assert any("won't resolve" in w["message"] for w in data["warnings"])
 
 
@@ -476,7 +476,7 @@ def test_scaffold_human_output_shows_next_steps(tmp_wd):
 
     assert result.exit_code == 0
     assert "Next:" in result.output
-    assert "uv run mdo/execute_vleo.py" in result.output
+    assert "uv run mdo/execute_sellar.py" in result.output
 
 
 def test_scaffold_has_no_import_root_option(tmp_wd):
