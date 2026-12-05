@@ -15,7 +15,7 @@ def test_version_prints_installed_version_and_exits():
     assert result.output == f"gantry {version('gemseo-gantry')}\n"
 
 
-def test_version_is_eager_over_subcommands():
+def test_version_before_a_subcommand_skips_the_subcommand():
     result = runner.invoke(app, ["--version", "validate"])
     assert result.exit_code == 0, result.output
     assert result.output.startswith("gantry ")
