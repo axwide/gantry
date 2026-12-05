@@ -2,117 +2,91 @@
 # name: test_generate_design_space
   '''
   name,lower_bound,value,upper_bound,type
-  h,200.0,300.0,450.0,real
-  a_panel,0.1,1.0,5.0,real
-  p_tx,0.5,5.0,50.0,real
+  x_1,0.0,1.0,10.0,real
+  z,-10.0,4.0,10.0,real
+  z,0.0,3.0,10.0,real
   
   '''
 # ---
-# name: test_generate_discipline_bases[drag]
+# name: test_generate_discipline_bases[sellar_1]
   '''
   from abc import ABC
   
   from gemseo.core.grammar.pydantic import PydanticGrammar
   from gemseo.discipline import Discipline
   
-  from .drag_grammar import (
-      DragInputGrammar,
-      DragOutputGrammar,
+  from .sellar_1_grammar import (
+      Sellar1InputGrammar,
+      Sellar1OutputGrammar,
   )
-  from .drag_io import DISCIPLINE_NAME
+  from .sellar_1_io import DISCIPLINE_NAME
   
   
-  class DragBase(Discipline, ABC):
+  class Sellar1Base(Discipline, ABC):
       def __init__(self):
           super().__init__(DISCIPLINE_NAME)
           self.input_grammar = PydanticGrammar(
-              f"{DISCIPLINE_NAME}_input", model=DragInputGrammar
+              f"{DISCIPLINE_NAME}_input", model=Sellar1InputGrammar
           )
           self.output_grammar = PydanticGrammar(
-              f"{DISCIPLINE_NAME}_output", model=DragOutputGrammar
+              f"{DISCIPLINE_NAME}_output", model=Sellar1OutputGrammar
           )
   
   '''
 # ---
-# name: test_generate_discipline_bases[link]
+# name: test_generate_discipline_bases[sellar_2]
   '''
   from abc import ABC
   
   from gemseo.core.grammar.pydantic import PydanticGrammar
   from gemseo.discipline import Discipline
   
-  from .link_grammar import (
-      LinkInputGrammar,
-      LinkOutputGrammar,
+  from .sellar_2_grammar import (
+      Sellar2InputGrammar,
+      Sellar2OutputGrammar,
   )
-  from .link_io import DISCIPLINE_NAME
+  from .sellar_2_io import DISCIPLINE_NAME
   
   
-  class LinkBase(Discipline, ABC):
+  class Sellar2Base(Discipline, ABC):
       def __init__(self):
           super().__init__(DISCIPLINE_NAME)
           self.input_grammar = PydanticGrammar(
-              f"{DISCIPLINE_NAME}_input", model=LinkInputGrammar
+              f"{DISCIPLINE_NAME}_input", model=Sellar2InputGrammar
           )
           self.output_grammar = PydanticGrammar(
-              f"{DISCIPLINE_NAME}_output", model=LinkOutputGrammar
+              f"{DISCIPLINE_NAME}_output", model=Sellar2OutputGrammar
           )
   
   '''
 # ---
-# name: test_generate_discipline_bases[mass]
+# name: test_generate_discipline_bases[sellar_system]
   '''
   from abc import ABC
   
   from gemseo.core.grammar.pydantic import PydanticGrammar
   from gemseo.discipline import Discipline
   
-  from .mass_grammar import (
-      MassInputGrammar,
-      MassOutputGrammar,
+  from .sellar_system_grammar import (
+      SellarSystemInputGrammar,
+      SellarSystemOutputGrammar,
   )
-  from .mass_io import DISCIPLINE_NAME
+  from .sellar_system_io import DISCIPLINE_NAME
   
   
-  class MassBase(Discipline, ABC):
+  class SellarSystemBase(Discipline, ABC):
       def __init__(self):
           super().__init__(DISCIPLINE_NAME)
           self.input_grammar = PydanticGrammar(
-              f"{DISCIPLINE_NAME}_input", model=MassInputGrammar
+              f"{DISCIPLINE_NAME}_input", model=SellarSystemInputGrammar
           )
           self.output_grammar = PydanticGrammar(
-              f"{DISCIPLINE_NAME}_output", model=MassOutputGrammar
+              f"{DISCIPLINE_NAME}_output", model=SellarSystemOutputGrammar
           )
   
   '''
 # ---
-# name: test_generate_discipline_bases[power]
-  '''
-  from abc import ABC
-  
-  from gemseo.core.grammar.pydantic import PydanticGrammar
-  from gemseo.discipline import Discipline
-  
-  from .power_grammar import (
-      PowerInputGrammar,
-      PowerOutputGrammar,
-  )
-  from .power_io import DISCIPLINE_NAME
-  
-  
-  class PowerBase(Discipline, ABC):
-      def __init__(self):
-          super().__init__(DISCIPLINE_NAME)
-          self.input_grammar = PydanticGrammar(
-              f"{DISCIPLINE_NAME}_input", model=PowerInputGrammar
-          )
-          self.output_grammar = PydanticGrammar(
-              f"{DISCIPLINE_NAME}_output", model=PowerOutputGrammar
-          )
-  
-  '''
-# ---
-# name: test_generate_discipline_grammars[drag]
+# name: test_generate_discipline_grammars[sellar_1]
   '''
   from typing import cast
   
@@ -121,104 +95,29 @@
   from pydantic import BaseModel, Field
   
   
-  class DragInputGrammar(BaseModel):
-      a_bus: NDArrayPydantic = Field(
-          description="Bus frontal area [m2]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([0.1])),
-      )
-  
-      a_panel: NDArrayPydantic = Field(
-          description="Solar array area [m2]",
+  class Sellar1InputGrammar(BaseModel):
+      x_1: NDArrayPydantic = Field(
+          description="Local design variable [-]",
           default_factory=lambda: cast("NDArrayPydantic", np.array([1.0])),
       )
   
-      cd: NDArrayPydantic = Field(
-          description="Satellite drag coefficient [-]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([2.2])),
-      )
-  
-      f_thruster: NDArrayPydantic = Field(
-          description="Max thruster thrust (5 mN electric propulsion) [N]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([0.005])),
-      )
-  
-      h: NDArrayPydantic = Field(
-          description="Orbital altitude (VLEO range) [km]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([300.0])),
-      )
-  
-  
-  class DragOutputGrammar(BaseModel):
-      duty_cycle: NDArrayPydantic = Field(
-          description="Thruster duty cycle; Drag output consumed by Power [-]"
-      )
-  
-  '''
-# ---
-# name: test_generate_discipline_grammars[link]
-  '''
-  from typing import cast
-  
-  import numpy as np
-  from gemseo.util.pydantic_ndarray import NDArrayPydantic
-  from pydantic import BaseModel, Field
-  
-  
-  class LinkInputGrammar(BaseModel):
-      d_min: NDArrayPydantic = Field(
-          description="Required data volume per ground pass [Gbit]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([0.05])),
-      )
-  
-      eb_n0_req: NDArrayPydantic = Field(
-          description="Required Eb/N0 (QPSK with rate-1/2 coding) [dB]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([6.0])),
-      )
-  
-      f_carrier: NDArrayPydantic = Field(
-          description="Downlink carrier frequency (Ka-band) [GHz]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([26.0])),
-      )
-  
-      g_rx: NDArrayPydantic = Field(
-          description="Ground station receive antenna gain [dBi]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([20.0])),
-      )
-  
-      g_tx: NDArrayPydantic = Field(
-          description="Satellite transmit antenna gain [dBi]",
+      y_2: NDArrayPydantic = Field(
+          description="Coupling variable from sellar_2 [-]",
           default_factory=lambda: cast("NDArrayPydantic", np.array([0.0])),
       )
   
-      h: NDArrayPydantic = Field(
-          description="Orbital altitude (VLEO range) [km]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([300.0])),
-      )
-  
-      p_tx: NDArrayPydantic = Field(
-          description="Transmit power [W]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([5.0])),
-      )
-  
-      t_pass: NDArrayPydantic = Field(
-          description="Ground station contact time per pass [min]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([10.0])),
-      )
-  
-      t_sys: NDArrayPydantic = Field(
-          description="Ground station system noise temperature [K]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([290.0])),
+      z: NDArrayPydantic = Field(
+          description="Shared design variables [-]",
+          default_factory=lambda: cast("NDArrayPydantic", np.array([4.0, 3.0])),
       )
   
   
-  class LinkOutputGrammar(BaseModel):
-      link_margin: NDArrayPydantic = Field(
-          description="Link closure margin; constraint variable [dB]"
-      )
+  class Sellar1OutputGrammar(BaseModel):
+      y_1: NDArrayPydantic = Field(description="Coupling variable from sellar_1 [-]")
   
   '''
 # ---
-# name: test_generate_discipline_grammars[mass]
+# name: test_generate_discipline_grammars[sellar_2]
   '''
   from typing import cast
   
@@ -227,31 +126,24 @@
   from pydantic import BaseModel, Field
   
   
-  class MassInputGrammar(BaseModel):
-      a_panel: NDArrayPydantic = Field(
-          description="Solar array area [m2]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([1.0])),
+  class Sellar2InputGrammar(BaseModel):
+      y_1: NDArrayPydantic = Field(
+          description="Coupling variable from sellar_1 [-]",
+          default_factory=lambda: cast("NDArrayPydantic", np.array([0.0])),
       )
   
-      m_bus: NDArrayPydantic = Field(
-          description="Bus dry mass (excluding solar array) [kg]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([50.0])),
-      )
-  
-      specific_mass_panel: NDArrayPydantic = Field(
-          description="Solar array areal mass density [kg/m2]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([1.5])),
+      z: NDArrayPydantic = Field(
+          description="Shared design variables [-]",
+          default_factory=lambda: cast("NDArrayPydantic", np.array([4.0, 3.0])),
       )
   
   
-  class MassOutputGrammar(BaseModel):
-      m_total: NDArrayPydantic = Field(
-          description="Total satellite mass; objective variable [kg]"
-      )
+  class Sellar2OutputGrammar(BaseModel):
+      y_2: NDArrayPydantic = Field(description="Coupling variable from sellar_2 [-]")
   
   '''
 # ---
-# name: test_generate_discipline_grammars[power]
+# name: test_generate_discipline_grammars[sellar_system]
   '''
   from typing import cast
   
@@ -260,55 +152,38 @@
   from pydantic import BaseModel, Field
   
   
-  class PowerInputGrammar(BaseModel):
-      a_panel: NDArrayPydantic = Field(
-          description="Solar array area [m2]",
+  class SellarSystemInputGrammar(BaseModel):
+      x_1: NDArrayPydantic = Field(
+          description="Local design variable [-]",
           default_factory=lambda: cast("NDArrayPydantic", np.array([1.0])),
       )
   
-      duty_cycle: NDArrayPydantic = Field(
-          description="Thruster duty cycle; Drag output consumed by Power [-]"
+      y_1: NDArrayPydantic = Field(
+          description="Coupling variable from sellar_1 [-]",
+          default_factory=lambda: cast("NDArrayPydantic", np.array([0.0])),
       )
   
-      eta_panel: NDArrayPydantic = Field(
-          description="Solar cell efficiency [-]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([0.28])),
+      y_2: NDArrayPydantic = Field(
+          description="Coupling variable from sellar_2 [-]",
+          default_factory=lambda: cast("NDArrayPydantic", np.array([0.0])),
       )
   
-      f_sun: NDArrayPydantic = Field(
-          description="Representative sunlit fraction per orbit [-]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([0.6])),
-      )
-  
-      i_solar: NDArrayPydantic = Field(
-          description="Solar irradiance [W/m2]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([1361.0])),
-      )
-  
-      p_payload: NDArrayPydantic = Field(
-          description="Payload power draw [W]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([30.0])),
-      )
-  
-      p_thruster: NDArrayPydantic = Field(
-          description="Thruster input power at full thrust [W]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([200.0])),
-      )
-  
-      p_tx: NDArrayPydantic = Field(
-          description="Transmit power [W]",
-          default_factory=lambda: cast("NDArrayPydantic", np.array([5.0])),
+      z: NDArrayPydantic = Field(
+          description="Shared design variables [-]",
+          default_factory=lambda: cast("NDArrayPydantic", np.array([4.0, 3.0])),
       )
   
   
-  class PowerOutputGrammar(BaseModel):
-      power_margin: NDArrayPydantic = Field(
-          description="Power balance margin (generated minus consumed); constraint variable [W]"
-      )
+  class SellarSystemOutputGrammar(BaseModel):
+      c_1: NDArrayPydantic = Field(description="3.16 - y_1^2, feasible when <= 0 [-]")
+  
+      c_2: NDArrayPydantic = Field(description="y_2 - 24, feasible when <= 0 [-]")
+  
+      obj: NDArrayPydantic = Field(description="x_1^2 + z_2 + y_1^2 + exp(-y_2) [-]")
   
   '''
 # ---
-# name: test_generate_discipline_io[drag]
+# name: test_generate_discipline_io[sellar_1]
   '''
   from __future__ import annotations
   
@@ -322,42 +197,38 @@
   from .variables import Var
   
   GRAMMAR_DIR = Path(__file__).parent
-  DISCIPLINE_NAME = "Drag"
+  DISCIPLINE_NAME = "Sellar1"
   
   
   @dataclass
-  class DragInputs:
-      h: NDArray[np.floating]
-      a_panel: NDArray[np.floating]
-      cd: NDArray[np.floating]
-      a_bus: NDArray[np.floating]
-      f_thruster: NDArray[np.floating]
+  class Sellar1Inputs:
+      x_1: NDArray[np.floating]
+      z: NDArray[np.floating]
+      y_2: NDArray[np.floating]
   
       @classmethod
-      def from_dict(cls, d: Mapping[str, NDArray[np.floating]]) -> DragInputs:
+      def from_dict(cls, d: Mapping[str, NDArray[np.floating]]) -> Sellar1Inputs:
           return cls(
-              h=d[Var.H],
-              a_panel=d[Var.A_PANEL],
-              cd=d[Var.CD],
-              a_bus=d[Var.A_BUS],
-              f_thruster=d[Var.F_THRUSTER],
+              x_1=d[Var.X_1],
+              z=d[Var.Z],
+              y_2=d[Var.Y_2],
           )
   
   
-  class DragOutputs(dict[str, NDArray[np.floating]]):
+  class Sellar1Outputs(dict[str, NDArray[np.floating]]):
       def __init__(
           self,
-          duty_cycle: NDArray[np.floating],
+          y_1: NDArray[np.floating],
       ):
           super().__init__(
               {
-                  Var.DUTY_CYCLE: duty_cycle,
+                  Var.Y_1: y_1,
               }
           )
   
   '''
 # ---
-# name: test_generate_discipline_io[link]
+# name: test_generate_discipline_io[sellar_2]
   '''
   from __future__ import annotations
   
@@ -371,50 +242,36 @@
   from .variables import Var
   
   GRAMMAR_DIR = Path(__file__).parent
-  DISCIPLINE_NAME = "Link"
+  DISCIPLINE_NAME = "Sellar2"
   
   
   @dataclass
-  class LinkInputs:
-      h: NDArray[np.floating]
-      p_tx: NDArray[np.floating]
-      d_min: NDArray[np.floating]
-      g_rx: NDArray[np.floating]
-      t_sys: NDArray[np.floating]
-      t_pass: NDArray[np.floating]
-      f_carrier: NDArray[np.floating]
-      g_tx: NDArray[np.floating]
-      eb_n0_req: NDArray[np.floating]
+  class Sellar2Inputs:
+      z: NDArray[np.floating]
+      y_1: NDArray[np.floating]
   
       @classmethod
-      def from_dict(cls, d: Mapping[str, NDArray[np.floating]]) -> LinkInputs:
+      def from_dict(cls, d: Mapping[str, NDArray[np.floating]]) -> Sellar2Inputs:
           return cls(
-              h=d[Var.H],
-              p_tx=d[Var.P_TX],
-              d_min=d[Var.D_MIN],
-              g_rx=d[Var.G_RX],
-              t_sys=d[Var.T_SYS],
-              t_pass=d[Var.T_PASS],
-              f_carrier=d[Var.F_CARRIER],
-              g_tx=d[Var.G_TX],
-              eb_n0_req=d[Var.EB_N0_REQ],
+              z=d[Var.Z],
+              y_1=d[Var.Y_1],
           )
   
   
-  class LinkOutputs(dict[str, NDArray[np.floating]]):
+  class Sellar2Outputs(dict[str, NDArray[np.floating]]):
       def __init__(
           self,
-          link_margin: NDArray[np.floating],
+          y_2: NDArray[np.floating],
       ):
           super().__init__(
               {
-                  Var.LINK_MARGIN: link_margin,
+                  Var.Y_2: y_2,
               }
           )
   
   '''
 # ---
-# name: test_generate_discipline_io[mass]
+# name: test_generate_discipline_io[sellar_system]
   '''
   from __future__ import annotations
   
@@ -428,87 +285,38 @@
   from .variables import Var
   
   GRAMMAR_DIR = Path(__file__).parent
-  DISCIPLINE_NAME = "Mass"
+  DISCIPLINE_NAME = "SellarSystem"
   
   
   @dataclass
-  class MassInputs:
-      a_panel: NDArray[np.floating]
-      m_bus: NDArray[np.floating]
-      specific_mass_panel: NDArray[np.floating]
+  class SellarSystemInputs:
+      x_1: NDArray[np.floating]
+      z: NDArray[np.floating]
+      y_1: NDArray[np.floating]
+      y_2: NDArray[np.floating]
   
       @classmethod
-      def from_dict(cls, d: Mapping[str, NDArray[np.floating]]) -> MassInputs:
+      def from_dict(cls, d: Mapping[str, NDArray[np.floating]]) -> SellarSystemInputs:
           return cls(
-              a_panel=d[Var.A_PANEL],
-              m_bus=d[Var.M_BUS],
-              specific_mass_panel=d[Var.SPECIFIC_MASS_PANEL],
+              x_1=d[Var.X_1],
+              z=d[Var.Z],
+              y_1=d[Var.Y_1],
+              y_2=d[Var.Y_2],
           )
   
   
-  class MassOutputs(dict[str, NDArray[np.floating]]):
+  class SellarSystemOutputs(dict[str, NDArray[np.floating]]):
       def __init__(
           self,
-          m_total: NDArray[np.floating],
+          obj: NDArray[np.floating],
+          c_1: NDArray[np.floating],
+          c_2: NDArray[np.floating],
       ):
           super().__init__(
               {
-                  Var.M_TOTAL: m_total,
-              }
-          )
-  
-  '''
-# ---
-# name: test_generate_discipline_io[power]
-  '''
-  from __future__ import annotations
-  
-  from collections.abc import Mapping
-  from dataclasses import dataclass
-  from pathlib import Path
-  
-  import numpy as np
-  from numpy.typing import NDArray
-  
-  from .variables import Var
-  
-  GRAMMAR_DIR = Path(__file__).parent
-  DISCIPLINE_NAME = "Power"
-  
-  
-  @dataclass
-  class PowerInputs:
-      a_panel: NDArray[np.floating]
-      duty_cycle: NDArray[np.floating]
-      p_tx: NDArray[np.floating]
-      f_sun: NDArray[np.floating]
-      p_payload: NDArray[np.floating]
-      eta_panel: NDArray[np.floating]
-      i_solar: NDArray[np.floating]
-      p_thruster: NDArray[np.floating]
-  
-      @classmethod
-      def from_dict(cls, d: Mapping[str, NDArray[np.floating]]) -> PowerInputs:
-          return cls(
-              a_panel=d[Var.A_PANEL],
-              duty_cycle=d[Var.DUTY_CYCLE],
-              p_tx=d[Var.P_TX],
-              f_sun=d[Var.F_SUN],
-              p_payload=d[Var.P_PAYLOAD],
-              eta_panel=d[Var.ETA_PANEL],
-              i_solar=d[Var.I_SOLAR],
-              p_thruster=d[Var.P_THRUSTER],
-          )
-  
-  
-  class PowerOutputs(dict[str, NDArray[np.floating]]):
-      def __init__(
-          self,
-          power_margin: NDArray[np.floating],
-      ):
-          super().__init__(
-              {
-                  Var.POWER_MARGIN: power_margin,
+                  Var.OBJ: obj,
+                  Var.C_1: c_1,
+                  Var.C_2: c_2,
               }
           )
   
@@ -533,38 +341,35 @@
   
   
   @dataclass
-  class VleoDisciplines:
-      Drag: Discipline
-      Link: Discipline
-      Mass: Discipline
-      Power: Discipline
+  class SellarDisciplines:
+      Sellar1: Discipline
+      Sellar2: Discipline
+      SellarSystem: Discipline
   
   
-  def construct_vleo(
+  def construct_sellar(
       *,
-      disciplines: VleoDisciplines,
+      disciplines: SellarDisciplines,
       design_space_path: Path = DESIGN_SPACE_PATH,
       formulation_settings_model: BaseFormulationSettings | None = None,
       **formulation_settings: Any,
   ) -> MDOScenario:
       # ------------------------ from the ProblemFormulation ----------------------- #
-      scenario_name = "Vleo"
+      scenario_name = "Sellar"
       scenario_type = "MDO"
       maximize_objective = False
   
       design_variables = [
-          Var.A_PANEL,
-          Var.H,
-          Var.P_TX,
+          Var.X_1,
+          Var.Z,
       ]
   
-      objective = Var.M_TOTAL
+      objective = Var.OBJ
   
       discipline_list = [
-          disciplines.Drag,
-          disciplines.Link,
-          disciplines.Mass,
-          disciplines.Power,
+          disciplines.Sellar1,
+          disciplines.Sellar2,
+          disciplines.SellarSystem,
       ]
       # ------------------------------------ end ----------------------------------- #
   
@@ -588,22 +393,16 @@
   
       # ------------------------ from the ProblemFormulation ----------------------- #
       scenario.add_constraint(
-          Var.LINK_MARGIN,
+          Var.C_1,
           constraint_type="ineq",  # pyright: ignore[reportArgumentType]  # GEMSEO accepts string literals at runtime
           value=0.0,
-          positive=True,
-      )
-      scenario.add_constraint(
-          Var.DUTY_CYCLE,
-          constraint_type="ineq",  # pyright: ignore[reportArgumentType]  # GEMSEO accepts string literals at runtime
-          value=1.0,
           positive=False,
       )
       scenario.add_constraint(
-          Var.POWER_MARGIN,
+          Var.C_2,
           constraint_type="ineq",  # pyright: ignore[reportArgumentType]  # GEMSEO accepts string literals at runtime
           value=0.0,
-          positive=True,
+          positive=False,
       )
       # ------------------------------------ end ----------------------------------- #
   
@@ -619,77 +418,26 @@
   class Var(StrEnum):
       """All problem variables. Values are the gemseo grammar names."""
   
-      H = "h"
-      """Orbital altitude (VLEO range) [km]"""
+      X_1 = "x_1"
+      """Local design variable [-]"""
   
-      A_PANEL = "a_panel"
-      """Solar array area [m2]"""
+      Z = "z"
+      """Shared design variables [-]"""
   
-      P_TX = "p_tx"
-      """Transmit power [W]"""
+      Y_1 = "y_1"
+      """Coupling variable from sellar_1 [-]"""
   
-      DUTY_CYCLE = "duty_cycle"
-      """Thruster duty cycle; Drag output consumed by Power [-]"""
+      Y_2 = "y_2"
+      """Coupling variable from sellar_2 [-]"""
   
-      LINK_MARGIN = "link_margin"
-      """Link closure margin; constraint variable [dB]"""
+      OBJ = "obj"
+      """x_1^2 + z_2 + y_1^2 + exp(-y_2) [-]"""
   
-      POWER_MARGIN = "power_margin"
-      """Power balance margin (generated minus consumed); constraint variable [W]"""
+      C_1 = "c_1"
+      """3.16 - y_1^2, feasible when <= 0 [-]"""
   
-      M_TOTAL = "m_total"
-      """Total satellite mass; objective variable [kg]"""
-  
-      D_MIN = "d_min"
-      """Required data volume per ground pass [Gbit]"""
-  
-      M_BUS = "m_bus"
-      """Bus dry mass (excluding solar array) [kg]"""
-  
-      SPECIFIC_MASS_PANEL = "specific_mass_panel"
-      """Solar array areal mass density [kg/m2]"""
-  
-      F_SUN = "f_sun"
-      """Representative sunlit fraction per orbit [-]"""
-  
-      P_PAYLOAD = "p_payload"
-      """Payload power draw [W]"""
-  
-      ETA_PANEL = "eta_panel"
-      """Solar cell efficiency [-]"""
-  
-      I_SOLAR = "i_solar"
-      """Solar irradiance [W/m2]"""
-  
-      CD = "cd"
-      """Satellite drag coefficient [-]"""
-  
-      A_BUS = "a_bus"
-      """Bus frontal area [m2]"""
-  
-      F_THRUSTER = "f_thruster"
-      """Max thruster thrust (5 mN electric propulsion) [N]"""
-  
-      P_THRUSTER = "p_thruster"
-      """Thruster input power at full thrust [W]"""
-  
-      G_RX = "g_rx"
-      """Ground station receive antenna gain [dBi]"""
-  
-      T_SYS = "t_sys"
-      """Ground station system noise temperature [K]"""
-  
-      T_PASS = "t_pass"
-      """Ground station contact time per pass [min]"""
-  
-      F_CARRIER = "f_carrier"
-      """Downlink carrier frequency (Ka-band) [GHz]"""
-  
-      G_TX = "g_tx"
-      """Satellite transmit antenna gain [dBi]"""
-  
-      EB_N0_REQ = "eb_n0_req"
-      """Required Eb/N0 (QPSK with rate-1/2 coding) [dB]"""
+      C_2 = "c_2"
+      """y_2 - 24, feasible when <= 0 [-]"""
   
   '''
 # ---

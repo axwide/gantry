@@ -6,7 +6,7 @@ from typer.testing import CliRunner
 
 runner = CliRunner()
 
-FIXTURES_TOML = Path(__file__).parent.parent.parent / "fixtures" / "vleo.toml"
+FIXTURES_TOML = Path(__file__).parent.parent.parent / "fixtures" / "sellar.toml"
 
 
 def get_app():
@@ -16,11 +16,11 @@ def get_app():
 
 
 def _setup(tmp_path: Path) -> Path:
-    """Copy vleo.toml to tmp_path and pre-build lib/. Returns the toml path."""
+    """Copy sellar.toml to tmp_path and pre-build lib/. Returns the toml path."""
     from gemseo_gantry.generator.lib_generator import generate_lib
     from gemseo_gantry.parser.toml_parser import parse_toml
 
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
     generate_lib(parse_toml(toml_path), tmp_path)
     return toml_path
@@ -36,8 +36,8 @@ def test_scaffold_default_writes_disciplines_and_executor(tmp_path):
 
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
-    assert (tmp_path / "execute_vleo.py").exists()
-    assert (tmp_path / "load_vleo.py").exists()
+    assert (tmp_path / "execute_sellar.py").exists()
+    assert (tmp_path / "load_sellar.py").exists()
 
 
 def test_scaffold_only_disciplines(tmp_path):
@@ -50,8 +50,8 @@ def test_scaffold_only_disciplines(tmp_path):
 
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
-    assert not (tmp_path / "execute_vleo.py").exists()
-    assert not (tmp_path / "load_vleo.py").exists()
+    assert not (tmp_path / "execute_sellar.py").exists()
+    assert not (tmp_path / "load_sellar.py").exists()
 
 
 def test_scaffold_only_disciplines_long_form(tmp_path):
@@ -71,7 +71,7 @@ def test_scaffold_only_disciplines_long_form(tmp_path):
 
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
-    assert not (tmp_path / "execute_vleo.py").exists()
+    assert not (tmp_path / "execute_sellar.py").exists()
 
 
 def test_scaffold_only_executor(tmp_path):
@@ -84,8 +84,8 @@ def test_scaffold_only_executor(tmp_path):
 
     assert result.exit_code == 0
     assert not (tmp_path / "disciplines").exists()
-    assert (tmp_path / "execute_vleo.py").exists()
-    assert not (tmp_path / "load_vleo.py").exists()
+    assert (tmp_path / "execute_sellar.py").exists()
+    assert not (tmp_path / "load_sellar.py").exists()
 
 
 def test_scaffold_only_loader(tmp_path):
@@ -98,8 +98,8 @@ def test_scaffold_only_loader(tmp_path):
 
     assert result.exit_code == 0
     assert not (tmp_path / "disciplines").exists()
-    assert not (tmp_path / "execute_vleo.py").exists()
-    assert (tmp_path / "load_vleo.py").exists()
+    assert not (tmp_path / "execute_sellar.py").exists()
+    assert (tmp_path / "load_sellar.py").exists()
 
 
 def test_scaffold_only_comma_separated(tmp_path):
@@ -112,8 +112,8 @@ def test_scaffold_only_comma_separated(tmp_path):
 
     assert result.exit_code == 0
     assert (tmp_path / "disciplines").is_dir()
-    assert (tmp_path / "execute_vleo.py").exists()
-    assert not (tmp_path / "load_vleo.py").exists()
+    assert (tmp_path / "execute_sellar.py").exists()
+    assert not (tmp_path / "load_sellar.py").exists()
 
 
 def test_scaffold_only_repeated_flags(tmp_path):
@@ -135,8 +135,8 @@ def test_scaffold_only_repeated_flags(tmp_path):
 
     assert result.exit_code == 0
     assert not (tmp_path / "disciplines").exists()
-    assert (tmp_path / "execute_vleo.py").exists()
-    assert (tmp_path / "load_vleo.py").exists()
+    assert (tmp_path / "execute_sellar.py").exists()
+    assert (tmp_path / "load_sellar.py").exists()
 
 
 def test_scaffold_only_invalid_value(tmp_path):
@@ -157,8 +157,8 @@ def test_scaffold_write_once_skips_existing(tmp_path):
         get_app(),
         ["scaffold", str(toml_path), "--import-root", str(tmp_path)],
     )
-    drag_stub = tmp_path / "disciplines" / "drag.py"
-    original_content = drag_stub.read_text(encoding="utf-8")
+    stub = tmp_path / "disciplines" / "sellar_1.py"
+    original_content = stub.read_text(encoding="utf-8")
 
     # Second call - should skip
     result = runner.invoke(
@@ -167,7 +167,7 @@ def test_scaffold_write_once_skips_existing(tmp_path):
     )
 
     assert result.exit_code == 0
-    assert drag_stub.read_text(encoding="utf-8") == original_content
+    assert stub.read_text(encoding="utf-8") == original_content
     assert "skipped" in result.output.lower()
 
 
@@ -177,8 +177,8 @@ def test_scaffold_keeps_edits_and_has_no_force_option(tmp_path):
         get_app(),
         ["scaffold", str(toml_path), "--import-root", str(tmp_path)],
     )
-    drag_stub = tmp_path / "disciplines" / "drag.py"
-    drag_stub.write_text("# modified", encoding="utf-8")
+    stub = tmp_path / "disciplines" / "sellar_1.py"
+    stub.write_text("# modified", encoding="utf-8")
 
     result = runner.invoke(
         get_app(),
@@ -186,7 +186,7 @@ def test_scaffold_keeps_edits_and_has_no_force_option(tmp_path):
     )
 
     assert result.exit_code != 0
-    assert drag_stub.read_text(encoding="utf-8") == "# modified"
+    assert stub.read_text(encoding="utf-8") == "# modified"
 
 
 def test_scaffold_custom_directories(tmp_path):
@@ -345,7 +345,7 @@ def test_warnings_displayed_before_scaffold_success(tmp_path: Path) -> None:
 
 
 def test_scaffold_without_build_fails_with_hint(tmp_path):
-    toml_path = tmp_path / "vleo.toml"
+    toml_path = tmp_path / "sellar.toml"
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(
@@ -358,7 +358,7 @@ def test_scaffold_without_build_fails_with_hint(tmp_path):
     assert "gantry build" in result.output
     assert "--lib-dir" in result.output
     assert not (tmp_path / "disciplines").exists()
-    assert not (tmp_path / "execute_vleo.py").exists()
+    assert not (tmp_path / "execute_sellar.py").exists()
 
 
 def test_scaffold_path_conflict_is_a_usage_error():

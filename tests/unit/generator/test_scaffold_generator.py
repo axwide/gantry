@@ -4,7 +4,7 @@ import pytest
 
 from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus
 
-_TOML_PATH = Path(__file__).parent.parent.parent / "fixtures" / "vleo.toml"
+_TOML_PATH = Path(__file__).parent.parent.parent / "fixtures" / "sellar.toml"
 
 
 def _discipline_modules():

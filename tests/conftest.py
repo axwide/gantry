@@ -23,7 +23,7 @@ PYRIGHT_SUPPRESS_RULES: dict[str, str] = {
     "reportUnusedParameter": "none",
 }
 
-TOML_PATH = Path(__file__).parent / "fixtures" / "vleo.toml"
+TOML_PATH = Path(__file__).parent / "fixtures" / "sellar.toml"
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 
