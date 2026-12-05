@@ -100,7 +100,7 @@ def test_variable_errors_name_the_variable(edit, expected):
     assert errors[0].startswith(expected)
 
 
-def test_equal_bounds_are_left_to_gemseo():
+def test_gemseo_accepts_equal_bounds():
     errors, _ = _check(
         lambda raw: _var(raw, "x").update(lower_bound=1.0, upper_bound=1.0)
     )

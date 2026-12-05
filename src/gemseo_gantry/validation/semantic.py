@@ -366,6 +366,33 @@ def _design_variables(parsed: TomlProblemDefinition):
         yield name, var
 
 
+def check_design_variable_equal_bounds(parsed: TomlProblemDefinition) -> list[str]:
+    """Warn about design variables pinned by equal lower and upper bounds.
+
+    GEMSEO accepts it, but a component with equal bounds is a constant, not
+    something to optimize. Non-design variables may keep such bounds, so that
+    switching a variable to a design variable needs no other edit.
+    """
+    warnings = []
+    for name, var in _design_variables(parsed):
+        if var.lower_bound is None or var.upper_bound is None:
+            continue
+        lowers = _per_component(var.lower_bound, var.dimension)
+        uppers = _per_component(var.upper_bound, var.dimension)
+        if any(lower == upper for lower, upper in zip(lowers, uppers, strict=False)):
+            warnings.append(
+                f"Design variable {name!r}: lower_bound equals upper_bound for at "
+                f"least one component, which makes it a constant; consider removing "
+                f"it from the scenario's design_variables."
+            )
+    return warnings
+
+
+def _per_component(value: float | list[float], dimension: int) -> list[float]:
+    """Broadcast a scalar bound to every component; pass a list through."""
+    return value if isinstance(value, list) else [value] * dimension
+
+
 def check_design_variable_has_default(parsed: TomlProblemDefinition) -> list[str]:
     # A design variable needs a starting point (x0). GEMSEO has no current value
     # for it without a default, so a scenario cannot begin optimizing. Coupling
@@ -503,6 +530,7 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     errors.extend(check_design_variable_not_output(parsed))
     warnings.extend(check_discipline_outputs(parsed))
     warnings.extend(check_missing_units(parsed))
+    warnings.extend(check_design_variable_equal_bounds(parsed))
     return errors, warnings
 
 
