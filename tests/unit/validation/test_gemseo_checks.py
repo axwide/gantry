@@ -117,10 +117,16 @@ def test_gemseo_accepts_equal_bounds():
     assert errors == []
 
 
-def test_scenario_with_a_rejected_design_variable_is_skipped():
-    # Only the variable's own error, nothing about the scenario using it.
-    errors, _ = _check(lambda raw: _var(raw, "x").update(default_value=20.0))
-    assert [e.split(":")[0] for e in errors] == ["Variable 'x'"]
+def test_rejected_design_variable_does_not_hide_scenario_errors():
+    def edit(raw):
+        _var(raw, "x").update(default_value=20.0)
+        _scenario(raw)["constraints"].append({"variable": "x"})
+
+    errors, _ = _check(edit)
+    assert [e.split(":")[0] for e in errors] == [
+        "Variable 'x'",
+        "Scenario 'sellar', constraint 'x'",
+    ]
 
 
 def test_objective_that_is_not_an_output():

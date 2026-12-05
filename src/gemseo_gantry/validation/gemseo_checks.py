@@ -93,6 +93,11 @@ def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpa
             )
         except (ValueError, TypeError) as exc:
             report.errors.append(f"Variable {var.name!r}: {_message(exc)}")
+            # A stand-in without the rejected bounds and default, so the
+            # scenarios using the variable still get built and checked.
+            space.add_variable(
+                var.name, size=var.dimension, type_=_VARIABLE_TYPES[var.data_type]
+            )
     return space
 
 
@@ -132,10 +137,6 @@ class _ScenarioBuilder:
                 members.append(sub)
             elif (disc_key := resolve(self._parsed.disciplines, ref)) is not None:
                 members.append(self._disciplines[disc_key])
-
-        if any(name not in self._space for name in scenario.design_variables):
-            # A design variable GEMSEO rejected is already reported.
-            return None
 
         context = f"Scenario {key!r}"
         try:
