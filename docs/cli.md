@@ -2,6 +2,8 @@
 
 Every command that reads a problem definition takes an optional path to the TOML file; without one, it auto-detects a problem TOML in the current directory. Run `gantry <command> --help` for the full, current option list.
 
+`gantry --version` prints `gantry <version>` and exits. It has no `--json` form.
+
 ## Common options
 
 | Option | Description |
