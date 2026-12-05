@@ -212,9 +212,31 @@ def test_build_refreshes_schema_next_to_toml(tmp_path):
     toml = tmp_path / "problem.toml"
     shutil.copyfile(src, toml)
 
-    result = runner.invoke(get_app(), ["build", str(toml), "--flat"])
+    result = runner.invoke(get_app(), ["build", str(toml)])
     assert result.exit_code == 0
 
     schema_file = tmp_path / "schema" / "problem.schema.json"
     assert schema_file.exists()
     json.loads(schema_file.read_text(encoding="utf-8"))
+
+
+def test_build_writes_no_init_next_to_the_toml(tmp_path):
+    src = Path(__file__).parents[2] / "fixtures" / "vleo.toml"
+    toml = tmp_path / "problem.toml"
+    shutil.copyfile(src, toml)
+
+    result = runner.invoke(get_app(), ["build", str(toml)])
+
+    assert result.exit_code == 0
+    assert not (tmp_path / "__init__.py").exists()
+    assert (tmp_path / "lib" / "__init__.py").exists()
+
+
+def test_build_has_no_flat_option(tmp_path):
+    src = Path(__file__).parents[2] / "fixtures" / "vleo.toml"
+    toml = tmp_path / "problem.toml"
+    shutil.copyfile(src, toml)
+
+    result = runner.invoke(get_app(), ["build", str(toml), "--flat"])
+
+    assert result.exit_code != 0
