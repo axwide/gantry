@@ -17,10 +17,12 @@ from gemseo_gantry.generator.lib_generator import (
 )
 from gemseo_gantry.model.data_model import FormulationType, ProblemDefinition
 from gemseo_gantry.naming import (
+    constructor_name,
     discipline_base_filename,
     discipline_filename,
     discipline_io_filename,
     executor_filename,
+    lib_modules,
     loader_filename,
     results_filename,
     scenario_filename,
@@ -67,6 +69,10 @@ _FORMULATION_SETTINGS: dict[FormulationType, str] = {
 ALL_ARTIFACTS: frozenset[str] = frozenset({"disciplines", "executor", "loader"})
 
 
+class ScaffoldPathConflictError(ValueError):
+    """Raised when two scaffold files, or a scaffold file and lib, share a path."""
+
+
 def required_lib_modules(
     problem: ProblemDefinition, artifacts: frozenset[str]
 ) -> list[str]:
@@ -108,6 +114,61 @@ def _check_lib_built(
         f"The lib at {lib_dir}/ is missing {', '.join(missing)}; it is out of date "
         "or was built from a different problem definition."
     )
+
+
+def _check_paths_distinct(
+    problem: ProblemDefinition,
+    artifacts: frozenset[str],
+    disciplines_into: Path,
+    executor_into: Path,
+    lib_dir: Path,
+) -> None:
+    """Raise unless every scaffold file gets a path of its own.
+
+    Output directories can coincide (``--disciplines-into`` and
+    ``--executor-into``, or either and the lib directory), so a discipline
+    ``ExecuteRoot`` could take the path of scenario ``Root``'s executor. Since an
+    existing file is skipped rather than overwritten, the clash would go unseen.
+
+    Raises:
+        ScaffoldPathConflictError: If two files share a path, or a file would
+            land on one of lib's own files. Checked before anything is written.
+    """
+    planned: list[tuple[Path, str]] = []
+    if "disciplines" in artifacts:
+        planned += [
+            (disciplines_into / discipline_filename(d.module), f"discipline {d.name!r}")
+            for d in problem.disciplines
+        ]
+    if "executor" in artifacts:
+        planned += [
+            (executor_into / executor_filename(s.module), f"executor of {s.name!r}")
+            for s in problem.root_scenarios
+        ]
+    if "loader" in artifacts:
+        planned += [
+            (executor_into / loader_filename(s.module), f"loader of {s.name!r}")
+            for s in problem.root_scenarios
+        ]
+    modules = lib_modules(
+        [(d.name, d.module) for d in problem.disciplines],
+        [(s.name, s.module) for s in problem.scenarios],
+    )
+    lib_files = {(lib_dir / f"{module}.py").resolve() for module, _ in modules}
+    owners: dict[Path, str] = {}
+    for path, owner in planned:
+        resolved = path.resolve()
+        if resolved in lib_files:
+            raise ScaffoldPathConflictError(
+                f"The {owner} would be written to {path}, which is a file of the "
+                "generated lib. Scaffold into a directory other than lib's."
+            )
+        if resolved in owners:
+            raise ScaffoldPathConflictError(
+                f"The {owners[resolved]} and the {owner} would both be written to "
+                f"{path}. Rename one, or scaffold them into different directories."
+            )
+        owners[resolved] = owner
 
 
 def generate_disciplines(
@@ -261,6 +322,7 @@ def generate_scenario_executor(
                 {
                     "name": scenario.name,
                     "module": scenario.module,
+                    "constructor": constructor_name(scenario.module),
                     "var": scenario.module,
                     "is_root": scenario.name == root.name,
                     "plain_disciplines": plain,
@@ -379,6 +441,8 @@ def generate_scaffold(
     Raises:
         FileNotFoundError: If ``lib_dir`` lacks a module the requested seeds
             import. Checked before anything is written.
+        ScaffoldPathConflictError: If two files would share a path, or a file
+            would land on one of lib's. Checked before anything is written.
     """
     lib_dir = Path(lib_dir)
     _check_lib_built(problem, lib_dir, artifacts)
@@ -386,6 +450,13 @@ def generate_scaffold(
         executor_into if executor_into is not None else disciplines_into.parent
     )
     resolved_import_root = import_root if import_root is not None else Path.cwd()
+    _check_paths_distinct(
+        problem,
+        artifacts,
+        Path(disciplines_into),
+        Path(resolved_executor_into),
+        lib_dir,
+    )
 
     out: list[GeneratedArtifact] = []
 

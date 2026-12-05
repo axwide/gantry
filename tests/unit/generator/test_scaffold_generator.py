@@ -582,3 +582,77 @@ def test_required_lib_modules_are_all_generated_by_build(problem_def, tmp_path):
     required = required_lib_modules(problem_def, ALL_ARTIFACTS)
     assert required
     assert set(required) <= built
+
+
+# -- path conflicts --------------------------------------------------------------
+
+
+def _conflict_problem(discipline: str, scenario: str):
+    from gemseo_gantry.model.data_model import (
+        Discipline,
+        Objective,
+        ProblemDefinition,
+        Scenario,
+        Variable,
+    )
+    from gemseo_gantry.parser.utils import snakify
+
+    return ProblemDefinition(
+        variables=[
+            Variable(name="x", data_type="float", dimension=1),
+            Variable(name="y", data_type="float", dimension=1),
+        ],
+        disciplines=[
+            Discipline(
+                name=discipline, module=snakify(discipline), inputs=["x"], outputs=["y"]
+            )
+        ],
+        scenarios=[
+            Scenario(
+                name=scenario,
+                module=snakify(scenario),
+                design_variables=["x"],
+                disciplines=[discipline],
+                formulation_type="MDO",
+                objective=Objective(variable="y"),
+                constraints=[],
+            )
+        ],
+    )
+
+
+def test_scaffold_rejects_discipline_on_executor_path(tmp_path):
+    from gemseo_gantry.generator import generate_scaffold
+    from gemseo_gantry.generator.lib_generator import generate_lib
+    from gemseo_gantry.generator.scaffold_generator import ScaffoldPathConflictError
+
+    problem = _conflict_problem("ExecuteRoot", "Root")
+    generate_lib(problem, tmp_path)
+    with pytest.raises(ScaffoldPathConflictError, match="execute_root.py"):
+        generate_scaffold(
+            problem,
+            disciplines_into=tmp_path,
+            lib_dir=tmp_path / "lib",
+            executor_into=tmp_path,
+            import_root=tmp_path,
+        )
+    assert not (tmp_path / "execute_root.py").exists()
+
+
+def test_scaffold_rejects_discipline_on_lib_file(tmp_path):
+    from gemseo_gantry.generator import generate_scaffold
+    from gemseo_gantry.generator.lib_generator import generate_lib
+    from gemseo_gantry.generator.scaffold_generator import ScaffoldPathConflictError
+
+    problem = _conflict_problem("Variables", "Root")
+    generate_lib(problem, tmp_path)
+    original = (tmp_path / "lib" / "variables.py").read_text(encoding="utf-8")
+    with pytest.raises(ScaffoldPathConflictError, match="file of the generated lib"):
+        generate_scaffold(
+            problem,
+            disciplines_into=tmp_path / "lib",
+            lib_dir=tmp_path / "lib",
+            import_root=tmp_path,
+            artifacts=frozenset({"disciplines"}),
+        )
+    assert (tmp_path / "lib" / "variables.py").read_text(encoding="utf-8") == original

@@ -18,6 +18,7 @@ from gemseo_gantry.validation.semantic import (
     check_discipline_outputs,
     check_double_outputs,
     check_duplicate_variable_names,
+    check_executor_name_collisions,
     check_has_disciplines,
     check_has_variables,
     check_missing_units,
@@ -299,6 +300,26 @@ def test_scenario_missing_discipline():
     assert any("vleo" in v for v in violations)
 
 
+def test_scenario_reference_is_normalized_like_the_parser():
+    # "aB" generates the class "AB", but the parser normalizes a reference "AB"
+    # to "Ab", so accepting "AB" would leave a dangling reference.
+    parsed = _make(
+        disciplines={"aB": _disc(outputs=["y"])},
+        scenarios={"s": _scenario(["AB"])},
+    )
+    assert check_scenario_disciplines(parsed) == [
+        "Scenario 's' references unknown discipline 'AB'"
+    ]
+
+
+def test_scenario_reference_by_class_name_is_accepted():
+    parsed = _make(
+        disciplines={"beam_mass": _disc(outputs=["y"])},
+        scenarios={"s": _scenario(["BeamMass"])},
+    )
+    assert check_scenario_disciplines(parsed) == []
+
+
 def test_scenario_disciplines_ok():
     parsed = _make(
         disciplines={
@@ -526,6 +547,28 @@ def test_distinct_modules_pass():
         scenarios={"Mission": _scenario(["Drag", "Lift"])},
     )
     assert check_module_name_collisions(parsed) == []
+
+
+def test_scenario_variable_hiding_a_constructor_is_rejected():
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"])},
+        scenarios={
+            "Root": _scenario(["ConstructRoot"]),
+            "ConstructRoot": _scenario(["d"]),
+        },
+    )
+    (violation,) = check_executor_name_collisions(parsed)
+    assert "'ConstructRoot'" in violation
+    assert "'Root'" in violation
+    assert "construct_root" in violation
+
+
+def test_distinct_executor_names_pass():
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"])},
+        scenarios={"Root": _scenario(["Sub"]), "Sub": _scenario(["d"])},
+    )
+    assert check_executor_name_collisions(parsed) == []
 
 
 # -- check_normalized_name_collisions -----------------------------------------

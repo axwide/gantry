@@ -12,7 +12,7 @@ import difflib
 from slugify import slugify
 
 from ..model.data_model import BILEVEL_FORMULATIONS, FormulationType
-from ..naming import lib_modules
+from ..naming import constructor_name, executor_variables, lib_modules
 from ..parser.toml_data_model import TomlProblemDefinition
 from ..parser.utils import pascalify, sanitize_identifier, snakify
 
@@ -94,14 +94,15 @@ def check_scenario_disciplines(parsed: TomlProblemDefinition) -> list[str]:
     # Build a set of known discipline/scenario names, including both raw and pascalified versions
     """Check that scenarios only list known disciplines or scenarios."""
     raw_known = set(parsed.disciplines.keys()) | set(parsed.scenarios.keys())
-    pascalified_known = {sanitize_identifier(pascalify(k)) for k in raw_known}
-    all_known = raw_known | pascalified_known
+    # Normalize references exactly as the parser does, so that a reference
+    # accepted here always resolves when the problem is built.
+    known = {sanitize_identifier(pascalify(k)) for k in raw_known}
 
     return [
         f"Scenario {scenario_name!r} references unknown discipline {disc!r}"
         for scenario_name, scenario in parsed.scenarios.items()
         for disc in scenario.disciplines
-        if disc not in all_known
+        if sanitize_identifier(pascalify(disc)) not in known
     ]
 
 
@@ -185,6 +186,25 @@ def check_module_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
         "rename a discipline or scenario so that each file name is unique"
         for module, sources in origins.items()
         if len(set(sources)) > 1
+    ]
+
+
+def check_executor_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that no executor variable hides a scenario's constructor function.
+
+    The executor names a scenario's variables after its module and imports each
+    scenario's ``construct_<module>`` function, so a scenario ``ConstructRoot``
+    next to a scenario ``Root`` would make ``construct_root`` a variable.
+    """
+    modules = {key: sanitize_identifier(snakify(key)) for key in parsed.scenarios}
+    constructors = {constructor_name(m): key for key, m in modules.items()}
+    return [
+        f"Scenarios {key!r} and {constructors[var]!r} clash in the generated "
+        f"executor: the variable {var} would hide the function {var}(); "
+        "rename one of them"
+        for key, module in modules.items()
+        for var in executor_variables(module)
+        if var in constructors
     ]
 
 
@@ -642,6 +662,7 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     errors.extend(check_normalized_name_collisions(parsed))
     errors.extend(check_disjoint_discipline_scenario_names(parsed))
     errors.extend(check_module_name_collisions(parsed))
+    errors.extend(check_executor_name_collisions(parsed))
     errors.extend(check_nesting_formulation(parsed))
     errors.extend(check_root_exists(parsed))
     errors.extend(check_dimension(parsed))

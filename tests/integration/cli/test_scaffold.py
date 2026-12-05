@@ -385,3 +385,12 @@ def test_scaffold_without_build_fails_with_hint(tmp_path):
     assert "--lib-dir" in result.output
     assert not (tmp_path / "disciplines").exists()
     assert not (tmp_path / "execute_vleo.py").exists()
+
+
+def test_scaffold_path_conflict_is_a_usage_error():
+    from gemseo_gantry.cli.scaffold import _scaffold_failure_diagnostic
+    from gemseo_gantry.generator.scaffold_generator import ScaffoldPathConflictError
+
+    diag = _scaffold_failure_diagnostic(ScaffoldPathConflictError("clash"))
+    assert diag.type == "usage"
+    assert diag.message == "clash"

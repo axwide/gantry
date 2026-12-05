@@ -106,6 +106,32 @@ def results_filename(module: str) -> str:
     return f"{module}.h5"
 
 
+def constructor_name(module: str) -> str:
+    """Build the name of the function in lib that constructs a scenario.
+
+    Args:
+        module: The scenario's module name (e.g. 'my_scenario').
+
+    Returns:
+        The function name (e.g. 'construct_my_scenario').
+    """
+    return f"construct_{module}"
+
+
+def executor_variables(module: str) -> list[str]:
+    """List the local variables the executor defines for a scenario.
+
+    These must match the names that ``execute_scaffold.jinja`` assigns.
+
+    Args:
+        module: The scenario's module name (e.g. 'my_scenario').
+
+    Returns:
+        The variable names (e.g. 'my_scenario', 'my_scenario_formulation').
+    """
+    return [module, f"{module}_formulation", f"{module}_algorithm"]
+
+
 def lib_modules(
     disciplines: Iterable[tuple[str, str]], scenarios: Iterable[tuple[str, str]]
 ) -> list[tuple[str, str]]:

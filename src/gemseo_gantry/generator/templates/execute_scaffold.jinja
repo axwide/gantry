@@ -11,7 +11,7 @@ from {{ lib_package }}.{{ sc.module }} import (
 {%- if sc.sub_scenarios %}
     {{ sc.name }}SubScenarios,
 {%- endif %}
-    construct_{{ sc.module }},
+    {{ sc.constructor }},
 )
 {% endfor -%}
 {% for disc in disciplines -%}
@@ -22,7 +22,7 @@ def execute_{{ root_var }}():
 {%- for sc in scenarios %}
     # TODO(gantry): placeholder settings
     {{ sc.var }}_formulation = {{ sc.settings_cls }}()
-    {{ sc.var }} = construct_{{ sc.module }}(
+    {{ sc.var }} = {{ sc.constructor }}(
         disciplines={{ sc.name }}Disciplines(
 {%- for d in sc.plain_disciplines %}
             {{ d }}={{ d }}(),

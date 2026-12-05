@@ -18,6 +18,7 @@ from jinja2 import Environment, FileSystemLoader
 from gemseo_gantry.artifacts import ArtifactKind, GeneratedArtifact
 from gemseo_gantry.model.data_model import DataType, ProblemDefinition
 from gemseo_gantry.naming import (
+    constructor_name,
     discipline_base_filename,
     discipline_grammar_filename,
     discipline_io_filename,
@@ -407,7 +408,7 @@ def generate_scenario(
     for scenario in problem.scenarios:
         context = {
             "scenario_name": scenario.name,
-            "scenario_module": scenario.module,
+            "constructor": constructor_name(scenario.module),
             "scenario_type": scenario.formulation_type,
             "maximize_objective": scenario.objective.maximize,
             "design_variables": sorted(scenario.design_variables),

@@ -62,9 +62,13 @@ def _resolve_only(values: list[str]) -> frozenset[str]:
 def _scaffold_failure_diagnostic(exc: Exception) -> Diagnostic:
     """Map a scaffold-generation failure to its CLI diagnostic.
 
-    A missing or stale lib (``FileNotFoundError``) is a usage error with a fix hint;
-    anything else is internal.
+    A missing or stale lib (``FileNotFoundError``) is a usage error with a fix hint,
+    and so are output paths that clash. Anything else is internal.
     """
+    from gemseo_gantry.generator.scaffold_generator import ScaffoldPathConflictError
+
+    if isinstance(exc, ScaffoldPathConflictError):
+        return Diagnostic("usage", str(exc))
     if isinstance(exc, FileNotFoundError):
         return Diagnostic(
             "usage",
