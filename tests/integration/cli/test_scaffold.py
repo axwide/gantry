@@ -175,7 +175,7 @@ def test_scaffold_json_resolve_error(tmp_wd):
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "no_toml_found"
 
 
 def test_scaffold_json_and_quiet_mutually_exclusive(tmp_path):
@@ -243,12 +243,12 @@ def test_scaffold_without_build_fails_with_hint(tmp_path):
     assert not (tmp_path / "execute_sellar.py").exists()
 
 
-def test_scaffold_path_conflict_is_a_usage_error():
+def test_scaffold_path_conflict_has_its_code():
     from gemseo_gantry.cli.scaffold import _scaffold_failure_diagnostic
     from gemseo_gantry.generator.scaffold_generator import ScaffoldPathConflictError
 
     diag = _scaffold_failure_diagnostic(ScaffoldPathConflictError("clash"))
-    assert diag.type == "usage"
+    assert diag.code == "scaffold_path_conflict"
     assert diag.message == "clash"
 
 
@@ -363,7 +363,7 @@ def test_scaffold_disciplines_outside_import_root_is_a_usage_error(tmp_wd):
 
     assert result.exit_code == 1
     error = json.loads(result.output)["errors"][0]
-    assert error["type"] == "usage"
+    assert error["code"] == "import_path"
     assert "import root" in error["message"]
     assert not (tmp_wd / "disc").exists()
 

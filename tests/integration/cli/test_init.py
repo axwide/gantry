@@ -91,7 +91,7 @@ def test_init_json_file_exists_error(tmp_path):
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "target_exists"
 
 
 def test_init_json_and_quiet_mutually_exclusive(tmp_path):

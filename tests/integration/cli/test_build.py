@@ -144,7 +144,7 @@ def test_build_json_resolve_error(tmp_wd):
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "no_toml_found"
 
 
 def test_build_json_and_quiet_mutually_exclusive(tmp_path):

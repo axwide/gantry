@@ -9,24 +9,14 @@ from gemseo_gantry.cli._result import (
     ArtifactStatus,
     CliResult,
     Diagnostic,
+    DiagnosticCode,
     Invocation,
 )
 
 
-def test_diagnostic_to_dict_no_loc():
-    d = Diagnostic(type="validation", message="field required")
-    assert d.to_dict() == {"type": "validation", "message": "field required"}
-
-
-def test_diagnostic_to_dict_with_loc():
-    d = Diagnostic(
-        type="validation", message="field required", loc="disciplines.Drag.inputs.0"
-    )
-    assert d.to_dict() == {
-        "type": "validation",
-        "message": "field required",
-        "loc": "disciplines.Drag.inputs.0",
-    }
+def test_diagnostic_rejects_unknown_code():
+    with pytest.raises(ValidationError):
+        Diagnostic("bogus", "nope")
 
 
 def test_cli_result_minimal_dump():
@@ -64,7 +54,7 @@ def test_cli_result_with_artifact_and_diagnostics():
                 status=ArtifactStatus.WRITTEN,
             )
         ],
-        warnings=[Diagnostic("validation", "heads up")],
+        warnings=[Diagnostic(DiagnosticCode.VALIDATION_WARNING, "heads up")],
     )
     d = json.loads(r.model_dump_json(exclude_none=True))
     assert d["invocation"]["command"] == ["scaffold"]
@@ -75,17 +65,17 @@ def test_cli_result_with_artifact_and_diagnostics():
             "status": "written",
         }
     ]
-    assert d["warnings"] == [{"type": "validation", "message": "heads up"}]
+    assert d["warnings"] == [{"code": "validation_warning", "message": "heads up"}]
 
 
 def test_diagnostic_loc_omitted_when_none_in_envelope():
     r = CliResult(
         invocation=Invocation(command=["build"]),
         success=False,
-        errors=[Diagnostic("usage", "bad")],
+        errors=[Diagnostic(DiagnosticCode.TARGET_EXISTS, "bad")],
     )
     d = json.loads(r.model_dump_json(exclude_none=True))
-    assert d["errors"] == [{"type": "usage", "message": "bad"}]
+    assert d["errors"] == [{"code": "target_exists", "message": "bad"}]
     assert "loc" not in d["errors"][0]
 
 
@@ -103,3 +93,10 @@ def test_cli_result_schema_generates():
     schema = CliResult.model_json_schema()
     assert schema["additionalProperties"] is False
     assert "invocation" in schema["properties"]
+
+
+def test_every_diagnostic_code_is_documented():
+    from pathlib import Path
+
+    docs = (Path(__file__).parents[3] / "docs" / "cli.md").read_text(encoding="utf-8")
+    assert [c for c in DiagnosticCode if f"| `{c}` |" not in docs] == []

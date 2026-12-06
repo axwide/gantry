@@ -15,8 +15,10 @@ from ._result import (
     Artifact,
     ArtifactKind,
     ArtifactStatus,
+    CliFailure,
     CliResult,
     Diagnostic,
+    DiagnosticCode,
 )
 
 console = Console()
@@ -36,7 +38,9 @@ def schema(
     ] = False,
     quiet: Annotated[
         bool,
-        typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
+        typer.Option(
+            "--quiet", "-q", help="Suppress output on success (conflicts with --json)"
+        ),
     ] = False,
     json_mode: Annotated[
         bool,
@@ -54,23 +58,15 @@ def schema(
     """
     from ..schema import SCHEMA_DIRNAME, SCHEMA_FILENAME, write_schema
 
-    if json_mode and quiet:
-        raise typer.BadParameter("--json and --quiet are mutually exclusive")
-
     project_dir = path or Path.cwd()
     target = project_dir / SCHEMA_DIRNAME / SCHEMA_FILENAME
     if target.exists() and not force:
-        diag = Diagnostic(
-            "usage", f"{target} already exists. Use --force to overwrite."
+        raise CliFailure(
+            Diagnostic(
+                DiagnosticCode.TARGET_EXISTS,
+                f"{target} already exists. Use --force to overwrite.",
+            )
         )
-        envelope = CliResult(
-            invocation=invocation_from_ctx(ctx), success=False, errors=[diag]
-        )
-        if json_mode:
-            emit_json(envelope)
-        else:
-            emit_human(envelope, console)
-        raise typer.Exit(code=1)
 
     written = write_schema(project_dir)
     if not quiet:

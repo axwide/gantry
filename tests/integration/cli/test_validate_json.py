@@ -38,7 +38,7 @@ def test_validate_json_missing_file(tmp_path):
     assert result.exit_code == 1
     data = assert_valid_envelope(result.stdout)
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "file_not_found"
+    assert data["errors"][0]["code"] == "toml_not_found"
 
 
 def test_validate_json_resolve_error(tmp_wd):
@@ -47,4 +47,20 @@ def test_validate_json_resolve_error(tmp_wd):
     data = assert_valid_envelope(result.stdout)
     assert data["invocation"]["command"] == ["validate"]
     assert data["success"] is False
-    assert data["errors"][0]["type"] == "usage"
+    assert data["errors"][0]["code"] == "no_toml_found"
+
+
+def test_validate_json_reports_unsupported_features(tmp_path):
+    from gemseo_gantry.cli.init import _TEMPLATE
+
+    toml = tmp_path / "problem.toml"
+    content = _TEMPLATE.read_text(encoding="utf-8").replace(
+        "[scenarios.my_scenario]\n", '[scenarios.my_scenario]\nformulation = "IDF"\n'
+    )
+    toml.write_text(content, encoding="utf-8")
+    result = runner.invoke(app, ["validate", str(toml), "-j"])
+    assert result.exit_code == 1
+    data = assert_valid_envelope(result.stdout)
+    [error] = data["errors"]
+    assert error["code"] == "unsupported"
+    assert "IDF" in error["message"]
