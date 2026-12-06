@@ -55,12 +55,13 @@ def _problem():
 
 
 def test_only_root_gets_executor(tmp_path: Path):
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "__init__.py").touch()
     out = generate_scenario_executor(
         _problem(),
         tmp_path,
         lib_dir=tmp_path / "lib",
         disciplines_dir=tmp_path / "lib",
-        import_root=tmp_path,
     )
     written = {p.path.name for p in out}
     assert "execute_root.py" in written
@@ -68,12 +69,13 @@ def test_only_root_gets_executor(tmp_path: Path):
 
 
 def test_executor_wires_subscenarios(tmp_path: Path):
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "__init__.py").touch()
     generate_scenario_executor(
         _problem(),
         tmp_path,
         lib_dir=tmp_path / "lib",
         disciplines_dir=tmp_path / "lib",
-        import_root=tmp_path,
     )
     src = (tmp_path / "execute_root.py").read_text()
     # sub-scenario constructed first, with MDF default + set_algorithm

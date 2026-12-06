@@ -55,13 +55,6 @@ def build(
         str,
         typer.Option("--lib-name", help="Name of the generated lib package directory"),
     ] = "lib",
-    flat: Annotated[
-        bool,
-        typer.Option(
-            "--flat",
-            help="Use when generating directly into your source root (e.g. src/ or the project root). Prevents a spurious __init__.py that breaks type-checker import resolution.",
-        ),
-    ] = False,
     quiet: Annotated[
         bool,
         typer.Option("--quiet", "-q", help="Suppress output (conflicts with --json)"),
@@ -138,7 +131,7 @@ def build(
     try:
         with make_spinner(console, "Building…", quiet=quiet, json_mode=json_mode):
             lib_artifacts = _gantry.generate_lib(
-                val_result.problem, out_dir, lib_name=lib_name, is_import_root=flat
+                val_result.problem, out_dir, lib_name=lib_name
             )
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001
