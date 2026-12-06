@@ -17,9 +17,10 @@ permissions:
 jobs:
   # Install the wheel exactly as a user would and drive the CLI. This resolves
   # without the dev group and lets uv choose the interpreter from
-  # `requires-python`. Then run the generated code the way the README says, in
-  # its own project with the newest GEMSEO 7, so a new GEMSEO release that
-  # breaks generated code shows up here. While gantry pins an exact GEMSEO
+  # `requires-python`. Then fill in the scaffold with a solved fixture's real
+  # disciplines and run it the way the README says, in its own project with the
+  # newest GEMSEO 7, so a new GEMSEO release that breaks generated code, or
+  # changes what it solves, shows up here. While gantry pins an exact GEMSEO
   # release candidate, the install step can't see anything newer, but the
   # generated project's `>=7.0.0rc0` (a prerelease specifier, so uv allows
   # prereleases) picks up later release candidates and 7.0.0 itself.
@@ -33,41 +34,14 @@ jobs:
       - run: uv build --wheel
       - run: uv tool install dist/*.whl
       - run: uv tool list --show-paths
-      # Two test fixtures that the end-to-end pytest also runs: a bilevel problem
-      # with nested scenarios (sobieski) and a single-level MDF one (vleo).
-      - name: Generate the fixture projects
-        working-directory: ${{ runner.temp }}
-        run: |
-          for fixture in sobieski vleo; do
-            (
-              mkdir "$fixture" && cd "$fixture"
-              cp "$GITHUB_WORKSPACE/tests/fixtures/$fixture.toml" .
-              gantry validate --json "$fixture.toml" | jq -e .success
-              gantry build --json "$fixture.toml" | jq -e .success
-              gantry scaffold --runnable --json "$fixture.toml" | jq -e .success
-            )
-          done
-      # Follows "Running the generated code" in the README, minus its <8 cap:
-      # this job is the early warning, so it takes the newest GEMSEO there is.
-      # The stubs return placeholder outputs, so this checks that generated
-      # code runs on GEMSEO, not the numbers.
-      - name: Run the generated code
-        working-directory: ${{ runner.temp }}
-        run: |
-          for fixture in sobieski vleo; do
-            (
-              cd "$fixture"
-              uv init --bare
-              uv add "gemseo>=7.0.0rc0"
-              uv pip list | grep -i '^gemseo '
-              for script in execute_*.py load_*.py; do uv run "$script"; done
-            )
-          done
-      # The steps above only show that generated code runs. The solved fixture
-      # projects (real disciplines, the ones the numeric end-to-end pytest
-      # uses) show it still computes the right thing: a GEMSEO release that
-      # changes what a generated scenario solves moves the optimum, and
-      # check_optimum.py fails against the fixture's reference.toml.
+      # The solved fixture projects are the ones the numeric end-to-end pytest
+      # uses: a single-level MDF problem (sellar) and a bilevel one with nested
+      # scenarios (sobieski). fill_in.py edits the scaffolded stubs and executor
+      # where a user would, so what runs is still gantry's generated code. The
+      # README's install line caps GEMSEO below 8; this job is the early warning,
+      # so it takes the newest GEMSEO there is. A release that changes what a
+      # generated scenario solves moves the optimum, and check_optimum.py fails
+      # against the fixture's reference.toml.
       - name: Solve the fixture problems and check the optima
         working-directory: ${{ runner.temp }}
         run: |
@@ -76,6 +50,7 @@ jobs:
               solved="$GITHUB_WORKSPACE/tests/fixtures/solved/$fixture"
               mkdir "solved-$fixture" && cd "solved-$fixture"
               cp "$GITHUB_WORKSPACE/tests/fixtures/$fixture.toml" .
+              gantry validate --json "$fixture.toml" | jq -e .success
               gantry build --json "$fixture.toml" | jq -e .success
               gantry scaffold --json "$fixture.toml" | jq -e .success
               uv init --bare

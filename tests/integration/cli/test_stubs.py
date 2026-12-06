@@ -5,7 +5,7 @@ from typer.testing import CliRunner
 
 runner = CliRunner()
 
-FIXTURES_TOML = Path(__file__).parent.parent.parent / "fixtures" / "vleo.toml"
+FIXTURES_TOML = Path(__file__).parent.parent.parent / "fixtures" / "sellar.toml"
 
 
 def get_app():
