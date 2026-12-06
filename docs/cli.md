@@ -63,7 +63,7 @@ Writes an annotated starter problem definition (default `./problem.toml`) with a
 gantry validate [TOML] [--watch]
 ```
 
-Runs structural and semantic validation and reports any errors and warnings. Once gantry's own checks pass, it also builds the problem in GEMSEO from placeholder disciplines, without running anything, and reports what GEMSEO rejects (bounds, default values, objectives and constraints that aren't outputs, and so on) with the TOML entry each error comes from. That build uses GEMSEO's default formulation settings, since yours live in your code, so a bilevel constraint GEMSEO can't place is a warning rather than an error. `--watch`/`-w` re-validates on every save (q/Esc to stop).
+Runs structural and semantic validation and reports any errors and warnings. Once gantry's own checks pass, it also builds the problem in GEMSEO from placeholder disciplines, without running anything, and reports what GEMSEO rejects (bounds, default values, objectives and constraints that aren't outputs, and so on) with the TOML entry each error comes from. That build uses GEMSEO's default formulation settings, since yours live in your code. `--watch`/`-w` re-validates on every save (q/Esc to stop).
 
 ### `build`
 
