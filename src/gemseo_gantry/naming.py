@@ -129,7 +129,12 @@ def executor_variables(module: str) -> list[str]:
     Returns:
         The variable names (e.g. 'my_scenario', 'my_scenario_formulation').
     """
-    return [module, f"{module}_formulation", f"{module}_algorithm"]
+    return [
+        module,
+        f"{module}_formulation",
+        f"{module}_disciplines",
+        f"{module}_algorithm",
+    ]
 
 
 def lib_modules(

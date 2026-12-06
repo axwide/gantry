@@ -84,5 +84,9 @@ def test_executor_wires_subscenarios(tmp_path: Path):
     assert "construct_root(" in src
     assert "BiLevelBCD_Settings()" in src
     assert "RootSubScenarios(" in src
+    # every plain discipline approximates its own Jacobian, sub-scenarios included
+    assert "sub_disciplines.DiscA.set_jacobian_approximation()" in src
+    assert "root_disciplines.DiscB.set_jacobian_approximation()" in src
+    assert "set_differentiation_method" not in src
     # only the root is executed
     assert ".execute(" in src
