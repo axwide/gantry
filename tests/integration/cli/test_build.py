@@ -220,6 +220,22 @@ def test_build_refreshes_schema_next_to_toml(tmp_path):
     json.loads(schema_file.read_text(encoding="utf-8"))
 
 
+def test_build_dry_run_says_so_and_writes_nothing(tmp_wd):
+    from gemseo_gantry.cli.init import _TEMPLATE
+    from gemseo_gantry.cli.main import app
+
+    (tmp_wd / "problem.toml").write_text(
+        _TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+
+    result = runner.invoke(app, ["build", "problem.toml", "--dry-run"])
+
+    assert result.exit_code == 0
+    assert "gantry build (dry run)" in result.output
+    assert "Files that would be created" in result.output
+    assert [p.name for p in tmp_wd.iterdir()] == ["problem.toml"]
+
+
 def test_build_writes_no_init_next_to_the_toml(tmp_path):
     src = Path(__file__).parents[2] / "fixtures" / "sellar.toml"
     toml = tmp_path / "problem.toml"

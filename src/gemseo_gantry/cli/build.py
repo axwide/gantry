@@ -55,6 +55,13 @@ def build(
         str,
         typer.Option("--lib-name", help="Name of the generated lib package directory"),
     ] = "lib",
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Report what would be written, and write nothing",
+        ),
+    ] = False,
     quiet: Annotated[
         bool,
         typer.Option(
@@ -101,11 +108,15 @@ def build(
 
     out_dir = out or toml_path.parent
 
+    from ..schema import write_schema
+
     try:
         with make_spinner(console, "Building…", quiet=quiet, json_mode=json_mode):
             lib_artifacts = _gantry.generate_lib(
-                val_result.problem, out_dir, lib_name=lib_name
+                val_result.problem, out_dir, lib_name=lib_name, dry_run=dry_run
             )
+            # Intentionally beside the TOML, not lib/ (--out doesn't affect this).
+            schema_path = write_schema(toml_path.parent, dry_run=dry_run)
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001
         raise CliFailure(
@@ -115,11 +126,6 @@ def build(
         ) from None
 
     lib_arts_sorted = sorted(lib_artifacts, key=lambda a: a.path.name)
-    from ..schema import write_schema
-
-    schema_path = write_schema(
-        toml_path.parent
-    )  # intentionally beside the TOML, not lib/ (--out doesn't affect this)
     if not quiet:
         artifacts = [
             Artifact(path=rel_to_cwd(a.path), kind=a.kind, status=a.status)

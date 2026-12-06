@@ -246,6 +246,18 @@ def test_scaffold_path_conflict_has_its_code():
     assert diag.message == "clash"
 
 
+def test_scaffold_dry_run_says_so_and_writes_nothing(tmp_wd):
+    toml_path = _setup(tmp_wd)
+    before = sorted(tmp_wd.rglob("*"))
+
+    result = runner.invoke(get_app(), ["scaffold", toml_path.name, "--dry-run"])
+
+    assert result.exit_code == 0
+    assert "gantry scaffold (dry run)" in result.output
+    assert "Files that would be written" in result.output
+    assert sorted(tmp_wd.rglob("*")) == before
+
+
 # -- import root and next steps ------------------------------------------------
 
 
