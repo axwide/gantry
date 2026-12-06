@@ -295,7 +295,7 @@ def test_generated_lib_basedpyright_clean(tmp_path):
     consumers of its API: the discipline stubs pass GEMSEO's ``input_data`` (a
     ``StrKeyMapping``) to ``<Discipline>Inputs.from_dict``, so a too-narrow parameter
     type there shows up as an error in every freshly scaffolded discipline. The
-    executor and loader call GEMSEO's scenario API directly, so a GEMSEO signature
+    executor and post-processing script call GEMSEO's scenario API directly, so a GEMSEO signature
     change (such as ``set_differentiation_method`` taking an enum in GEMSEO 7)
     shows up there first.
 
@@ -345,7 +345,7 @@ def test_generated_lib_basedpyright_clean(tmp_path):
         )
         project_dirs.append(project_dir)
         # The most specific root comes first: basedpyright uses the first match, and
-        # the project root holding the executor and loader contains the other two.
+        # the project root holding the executor and post-processing script contains the other two.
         environments += [
             {"root": str(project_dir / "lib")},
             {

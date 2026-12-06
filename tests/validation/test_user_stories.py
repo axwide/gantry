@@ -54,7 +54,7 @@ def test_greenfield_workflow(tmp_path):
     assert (lib_dir / "variables.py").exists()
     assert (lib_dir / "design_space.csv").exists()
 
-    # 3. scaffold -> disciplines/ + execute/load scripts in tmp_path
+    # 3. scaffold -> disciplines/ + execute/post-processing scripts in tmp_path
     result = _cli_runner.invoke(
         app,
         [
@@ -84,9 +84,9 @@ def test_greenfield_workflow(tmp_path):
     assert proc.returncode == 0, f"fill_in.py failed:\n{proc.stderr}"
 
     execute_script = next(tmp_path.glob("execute_*.py"), None)
-    load_script = next(tmp_path.glob("load_*.py"), None)
+    postprocess_script = next(tmp_path.glob("postprocess_*.py"), None)
     assert execute_script is not None, "No execute_*.py was generated"
-    assert load_script is not None, "No load_*.py was generated"
+    assert postprocess_script is not None, "No postprocess_*.py was generated"
 
     # 5. run execute script -> exit 0 + HDF5 produced
     proc = subprocess.run(
@@ -102,9 +102,9 @@ def test_greenfield_workflow(tmp_path):
     )
     assert list(tmp_path.glob("*.h5")), "execute script did not produce an HDF5 file"
 
-    # 6. run load script -> exit 0 + non-empty stdout
+    # 6. run post-processing script -> exit 0 + non-empty stdout
     proc = subprocess.run(
-        [sys.executable, str(load_script)],
+        [sys.executable, str(postprocess_script)],
         check=False,
         cwd=tmp_path,
         capture_output=True,
@@ -112,9 +112,9 @@ def test_greenfield_workflow(tmp_path):
         env=env,
     )
     assert proc.returncode == 0, (
-        f"load script failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
+        f"post-processing script failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
     )
-    assert proc.stdout.strip(), "load script produced no output"
+    assert proc.stdout.strip(), "post-processing script produced no output"
 
 
 _SPLIT_V1_TOML = """\

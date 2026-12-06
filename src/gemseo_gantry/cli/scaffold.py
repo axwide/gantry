@@ -62,7 +62,7 @@ def _scaffold_failure_diagnostic(exc: Exception) -> Diagnostic:
 def _next_steps(
     output: list[Any], lib_dir: Path
 ) -> tuple[list[NextStep], list[Diagnostic]]:
-    """Build the commands that run the generated executors and loaders.
+    """Build the commands that run the generated executors and post-processing scripts.
 
     Args:
         output: The artifacts ``generate_scaffold`` returned, written or skipped.
@@ -93,10 +93,10 @@ def _next_steps(
             warnings.append(Diagnostic(DiagnosticCode.IMPORT_PATH, str(exc)))
             continue
         steps.append(NextStep(description=f"Run {artifact.path.name}", command=command))
-    # Loaders import nothing of the user's, so they always run by path.
+    # Post-processing scripts import nothing of the user's, so they always run by path.
     steps += [
         NextStep(
-            description=f"Load results with {a.path.name}",
+            description=f"Post-process results with {a.path.name}",
             command=script_command(a.path, import_root, cwd),
         )
         for a in output
@@ -122,14 +122,6 @@ def scaffold(
             show_default="<toml-dir>/disciplines",
         ),
     ] = None,
-    executor_into: Annotated[
-        Path | None,
-        typer.Option(
-            "--executor-into",
-            help="Directory for scenario executor file",
-            show_default="<toml-dir>",
-        ),
-    ] = None,
     lib_dir: Annotated[
         Path | None,
         typer.Option(
@@ -153,7 +145,10 @@ def scaffold(
         ),
     ] = False,
 ) -> None:
-    """Generate discipline stubs and scenario executor from a problem definition TOML."""
+    """Generate discipline stubs, executors and post-processing scripts from a TOML.
+
+    The executor and post-processing scripts go next to the TOML.
+    """
     toml_path = resolve_toml(toml)
 
     val_result = run_validate(toml_path)
@@ -170,7 +165,6 @@ def scaffold(
 
     toml_dir = toml_path.parent
     resolved_disciplines_into = disciplines_into or (toml_dir / "disciplines")
-    resolved_executor_into = executor_into or toml_dir
     # CWD-relative (same location) so error messages show the path as other output does.
     resolved_lib_dir = Path(rel_to_cwd(lib_dir or (toml_dir / "lib")))
 
@@ -180,7 +174,7 @@ def scaffold(
                 val_result.problem,
                 disciplines_into=resolved_disciplines_into,
                 lib_dir=resolved_lib_dir,
-                executor_into=resolved_executor_into,
+                scripts_dir=toml_dir,
             )
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001
