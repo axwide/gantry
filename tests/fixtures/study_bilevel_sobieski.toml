@@ -17,7 +17,6 @@ outputs = ["y_4"]
 [scenarios.scenario_structure]
 design_variables = ["x_1"]
 disciplines = ["sobieski_structure", "sobieski_mission"]
-scenario_type = "MDO"
 
 [scenarios.scenario_structure.objective]
 variable = "y_4"
@@ -30,7 +29,6 @@ value = 0.0
 [scenarios.scenario_propulsion]
 design_variables = ["x_3"]
 disciplines = ["sobieski_propulsion", "sobieski_mission"]
-scenario_type = "MDO"
 
 [scenarios.scenario_propulsion.objective]
 variable = "y_4"
@@ -43,7 +41,6 @@ value = 0.0
 [scenarios.scenario_aero]
 design_variables = ["x_2"]
 disciplines = ["sobieski_aerodynamics", "sobieski_mission"]
-scenario_type = "MDO"
 
 [scenarios.scenario_aero.objective]
 variable = "y_4"
@@ -56,7 +53,6 @@ value = 0.0
 [scenarios.scenario_system]
 design_variables = ["x_shared"]
 disciplines = ["scenario_aero", "scenario_structure", "scenario_propulsion", "sobieski_mission"]
-scenario_type = "MDO"
 
 [scenarios.scenario_system.objective]
 variable = "y_4"

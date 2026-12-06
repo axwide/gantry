@@ -366,7 +366,6 @@ def generate_scenario_executor(
 
         content = template.render(
             root_var=root.module,
-            root_is_doe=root.formulation_type == "DOE",
             root_has_sub_scenarios=bool(problem.sub_scenario_names_of(root)),
             scenarios=scenarios_ctx,
             disciplines=[

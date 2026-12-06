@@ -17,7 +17,6 @@ outputs = ["M_total"]
 [scenarios.vleo]
 design_variables = ["h", "A_panel", "P_tx"]
 disciplines      = ["drag", "link", "power", "mass"]
-scenario_type    = "MDO"
 
 [scenarios.vleo.objective]
 variable = "M_total"

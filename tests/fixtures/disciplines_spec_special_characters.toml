@@ -9,7 +9,6 @@ outputs = ["a", "b", "f"]
 [scenarios.scenario]
 design_variables = ["b", "x"]
 disciplines = ["Discipline1 {$%}", "Discipline2 & Cie"]
-scenario_type = "MDO"
 
 [scenarios.scenario.objective]
 variable = "f"
