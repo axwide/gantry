@@ -1,6 +1,8 @@
 # serializer version: 1
 # name: test_generate_disciplines[sellar_1]
   '''
+  from collections.abc import Iterable
+  
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
@@ -9,6 +11,7 @@
       Sellar1Inputs,
       Sellar1Outputs,
   )
+  from generated.lib.variables import Var
   
   
   class Sellar1(Sellar1Base):
@@ -32,10 +35,36 @@
           # TODO(gantry): end compute
           return outputs
   
+      def _compute_jacobian(
+          self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
+      ) -> None:
+          inputs = Sellar1Inputs.from_dict(self.io.input_data)
+          _ = self._init_jacobian(input_names, output_names)
+  
+          # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
+          # GEMSEO only calls this when the Jacobian isn't approximated by finite
+          # differences.
+          # Access input variables via the 'inputs' object, e.g.:
+          _ = inputs.x_1
+          _ = inputs.y_2
+          _ = inputs.z
+  
+          # One block per (output, input) pair, shaped (output size, input size).
+          # d y_1 / d x_1
+          self.jac[Var.Y_1][Var.X_1] = np.zeros((1, 1))
+          # d y_1 / d y_2
+          self.jac[Var.Y_1][Var.Y_2] = np.zeros((1, 1))
+          # d y_1 / d z
+          self.jac[Var.Y_1][Var.Z] = np.zeros((1, 2))
+          raise NotImplementedError
+          # TODO(gantry): end jacobian
+  
   '''
 # ---
 # name: test_generate_disciplines[sellar_2]
   '''
+  from collections.abc import Iterable
+  
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
@@ -44,6 +73,7 @@
       Sellar2Inputs,
       Sellar2Outputs,
   )
+  from generated.lib.variables import Var
   
   
   class Sellar2(Sellar2Base):
@@ -66,10 +96,33 @@
           # TODO(gantry): end compute
           return outputs
   
+      def _compute_jacobian(
+          self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
+      ) -> None:
+          inputs = Sellar2Inputs.from_dict(self.io.input_data)
+          _ = self._init_jacobian(input_names, output_names)
+  
+          # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
+          # GEMSEO only calls this when the Jacobian isn't approximated by finite
+          # differences.
+          # Access input variables via the 'inputs' object, e.g.:
+          _ = inputs.y_1
+          _ = inputs.z
+  
+          # One block per (output, input) pair, shaped (output size, input size).
+          # d y_2 / d y_1
+          self.jac[Var.Y_2][Var.Y_1] = np.zeros((1, 1))
+          # d y_2 / d z
+          self.jac[Var.Y_2][Var.Z] = np.zeros((1, 2))
+          raise NotImplementedError
+          # TODO(gantry): end jacobian
+  
   '''
 # ---
 # name: test_generate_disciplines[sellar_system]
   '''
+  from collections.abc import Iterable
+  
   import numpy as np
   from gemseo.util.typing import StrKeyMapping
   
@@ -78,6 +131,7 @@
       SellarSystemInputs,
       SellarSystemOutputs,
   )
+  from generated.lib.variables import Var
   
   
   class SellarSystem(SellarSystemBase):
@@ -105,6 +159,49 @@
           raise NotImplementedError
           # TODO(gantry): end compute
           return outputs
+  
+      def _compute_jacobian(
+          self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
+      ) -> None:
+          inputs = SellarSystemInputs.from_dict(self.io.input_data)
+          _ = self._init_jacobian(input_names, output_names)
+  
+          # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
+          # GEMSEO only calls this when the Jacobian isn't approximated by finite
+          # differences.
+          # Access input variables via the 'inputs' object, e.g.:
+          _ = inputs.x_1
+          _ = inputs.y_1
+          _ = inputs.y_2
+          _ = inputs.z
+  
+          # One block per (output, input) pair, shaped (output size, input size).
+          # d c_1 / d x_1
+          self.jac[Var.C_1][Var.X_1] = np.zeros((1, 1))
+          # d c_1 / d y_1
+          self.jac[Var.C_1][Var.Y_1] = np.zeros((1, 1))
+          # d c_1 / d y_2
+          self.jac[Var.C_1][Var.Y_2] = np.zeros((1, 1))
+          # d c_1 / d z
+          self.jac[Var.C_1][Var.Z] = np.zeros((1, 2))
+          # d c_2 / d x_1
+          self.jac[Var.C_2][Var.X_1] = np.zeros((1, 1))
+          # d c_2 / d y_1
+          self.jac[Var.C_2][Var.Y_1] = np.zeros((1, 1))
+          # d c_2 / d y_2
+          self.jac[Var.C_2][Var.Y_2] = np.zeros((1, 1))
+          # d c_2 / d z
+          self.jac[Var.C_2][Var.Z] = np.zeros((1, 2))
+          # d obj / d x_1
+          self.jac[Var.OBJ][Var.X_1] = np.zeros((1, 1))
+          # d obj / d y_1
+          self.jac[Var.OBJ][Var.Y_1] = np.zeros((1, 1))
+          # d obj / d y_2
+          self.jac[Var.OBJ][Var.Y_2] = np.zeros((1, 1))
+          # d obj / d z
+          self.jac[Var.OBJ][Var.Z] = np.zeros((1, 2))
+          raise NotImplementedError
+          # TODO(gantry): end jacobian
   
   '''
 # ---
