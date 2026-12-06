@@ -65,6 +65,10 @@ reviews:
       requirements: |
         Must follow Conventional Commits, like the commit messages, e.g.
         `feat: support vector objectives` or `fix(cli): handle missing lib dir`.
+        The title becomes the squash commit and a changelog line, so it must
+        say plainly what changed for a reader of the changelog, without
+        internal shorthand or issue numbers. Flag a title that no longer
+        covers the whole diff.
 
 knowledge_base:
   code_guidelines:
