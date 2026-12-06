@@ -29,6 +29,16 @@ Do new work on the `claude/...` branch the session gives you. It's exempt from t
 
 Since the branch name doesn't carry the issue number, put the reference in the PR title or body, e.g. `Refs axwide/gantry-internal#53`.
 
+## Pull request titles
+
+Each PR is squash-merged with its title as the commit message, and release-please turns that commit into a line in the changelog. So write the title as that changelog line, and judge titles by it when reviewing a PR.
+
+- Use a Conventional Commit, e.g. `feat!: remove scaffold --only, since a rerun already writes only the missing files`.
+- Say what changed, matter-of-fact, for someone reading the changelog: the user-facing behaviour, not how it was built.
+- No internal shorthand, issue numbers or branch names. A reader who never saw the PR should understand it.
+
+Retitle a PR when its scope changes, so the title still describes the whole diff when it merges.
+
 ## CodeRabbit
 
 CodeRabbit reviews PRs here, configured in `.coderabbit.yaml`. It doesn't review automatically (the repo is under its star threshold), so trigger a review with an `@coderabbitai review` PR comment. When its feedback shows a pattern that better instructions would fix, such as repeated noise on something that's intentional or a miss on one of our conventions, propose a change to `.coderabbit.yaml` (path instructions, path filters) instead of only answering the comment.
