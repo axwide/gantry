@@ -406,10 +406,10 @@ def _with_explicit_examples(test):
 # Generated code that warns on import (pydantic's field-name warnings) counts as
 # broken too.
 @pytest.mark.filterwarnings("error")
-# A fixed seed, so a CI run never fails on a draw that an earlier run didn't
-# make. Raise max_examples rather than reseed when the search needs to go wider.
+# No seed of our own: Hypothesis's built-in `ci` profile (active when `CI` is
+# set) already runs derandomized and prints a `@reproduce_failure` blob, while
+# local runs draw fresh examples each time.
 @settings(
-    derandomize=True,
     max_examples=300,
     deadline=None,
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much],
