@@ -1,0 +1,225 @@
+import copy
+
+import pytest
+
+from gemseo_gantry.parser.toml_data_model import TomlProblemDefinition
+from gemseo_gantry.validation.gemseo_checks import run_all
+
+# Sellar-like: two coupled disciplines and a system discipline.
+_BASE = {
+    "disciplines": {
+        "d1": {"inputs": ["x", "z", "y2"], "outputs": ["y1"]},
+        "d2": {"inputs": ["z", "y1"], "outputs": ["y2"]},
+        "system": {"inputs": ["x", "z", "y1", "y2"], "outputs": ["obj", "c"]},
+    },
+    "variables": [
+        {
+            "name": "x",
+            "data_type": "float",
+            "dimension": 1,
+            "lower_bound": 0.0,
+            "upper_bound": 10.0,
+            "default_value": 1.0,
+        },
+        {
+            "name": "z",
+            "data_type": "float",
+            "dimension": 2,
+            "lower_bound": [-10.0, 0.0],
+            "upper_bound": 10.0,
+            "default_value": [4.0, 3.0],
+        },
+        {"name": "y1", "data_type": "float", "dimension": 1},
+        {"name": "y2", "data_type": "float", "dimension": 1},
+        {"name": "obj", "data_type": "float", "dimension": 1},
+        {"name": "c", "data_type": "float", "dimension": 1},
+    ],
+    "scenarios": {
+        "sellar": {
+            "design_variables": ["x", "z"],
+            "disciplines": ["d1", "d2", "system"],
+            "objective": {"variable": "obj"},
+            "constraints": [{"variable": "c"}],
+        }
+    },
+}
+
+
+_NOT_AN_OUTPUT = "No discipline known by formulation MDF has all outputs named ['x']."
+
+
+def _check(edit=None):
+    raw = copy.deepcopy(_BASE)
+    if edit is not None:
+        edit(raw)
+    return run_all(TomlProblemDefinition.model_validate(raw))
+
+
+def _var(raw, name):
+    return next(v for v in raw["variables"] if v["name"] == name)
+
+
+def _scenario(raw):
+    return raw["scenarios"]["sellar"]
+
+
+def test_valid_problem_passes():
+    assert _check() == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("edit", "expected"),
+    [
+        pytest.param(
+            lambda raw: _var(raw, "x").update(lower_bound=5.0, upper_bound=1.0),
+            "Variable 'x': The upper bounds must be greater than or equal to the lower bounds.",
+            id="lower above upper",
+        ),
+        pytest.param(
+            lambda raw: _var(raw, "x").update(default_value=20.0),
+            "Variable 'x': The current value of variable 'x' (20.0) is not between",
+            id="default out of bounds",
+        ),
+        pytest.param(
+            lambda raw: _var(raw, "z").update(lower_bound=[0.0, 0.0, 0.0]),
+            "Variable 'z': The lower bound should be of size 2.",
+            id="bound of wrong length",
+        ),
+        pytest.param(
+            lambda raw: _var(raw, "y1").update(
+                lower_bound=0.0, upper_bound=1.0, default_value=5.0
+            ),
+            "Variable 'y1': The current value of variable 'y1' (5.0) is not between",
+            id="non-design variable checked too",
+        ),
+    ],
+)
+def test_variable_errors_name_the_variable(edit, expected):
+    errors, _ = _check(edit)
+    assert len(errors) == 1
+    assert errors[0].startswith(expected)
+
+
+def test_one_element_default_is_broadcast():
+    assert _check(lambda raw: _var(raw, "z").update(default_value=[4.0])) == ([], [])
+
+
+def test_default_of_wrong_length_is_rejected():
+    errors, _ = _check(lambda raw: _var(raw, "z").update(default_value=[4.0, 3.0, 2.0]))
+    assert len(errors) == 1
+    assert errors[0].startswith("Variable 'z': ")
+
+
+def test_gemseo_accepts_equal_bounds():
+    errors, _ = _check(
+        lambda raw: _var(raw, "x").update(lower_bound=1.0, upper_bound=1.0)
+    )
+    assert errors == []
+
+
+def test_rejected_design_variable_does_not_hide_scenario_errors():
+    def edit(raw):
+        _var(raw, "x").update(default_value=20.0)
+        _scenario(raw)["constraints"].append({"variable": "x"})
+
+    errors, _ = _check(edit)
+    assert [e.split(":")[0] for e in errors] == [
+        "Variable 'x'",
+        "Scenario 'sellar', constraint 'x'",
+    ]
+
+
+def test_objective_that_is_not_an_output():
+    errors, _ = _check(lambda raw: _scenario(raw)["objective"].update(variable="x"))
+    assert errors == [f"Scenario 'sellar': {_NOT_AN_OUTPUT}"]
+
+
+def test_constraint_that_is_not_an_output():
+    errors, _ = _check(
+        lambda raw: _scenario(raw)["constraints"].append({"variable": "x"})
+    )
+    assert errors == [f"Scenario 'sellar', constraint 'x': {_NOT_AN_OUTPUT}"]
+
+
+def test_observable_that_is_not_an_output():
+    errors, _ = _check(lambda raw: _scenario(raw).update(observables=["x"]))
+    assert errors == [f"Scenario 'sellar', observable 'x': {_NOT_AN_OUTPUT}"]
+
+
+def test_duplicate_constraint():
+    errors, _ = _check(
+        lambda raw: _scenario(raw)["constraints"].append({"variable": "c"})
+    )
+    assert errors == [
+        (
+            "Scenario 'sellar', constraint 'c': The function name 'c' is already used "
+            "by another function. Duplicated function names produce unpredictable "
+            "behavior."
+        )
+    ]
+
+
+def test_objective_reused_as_observable():
+    errors, _ = _check(lambda raw: _scenario(raw).update(observables=["obj"]))
+    assert len(errors) == 1
+    assert errors[0].startswith("Scenario 'sellar', observable 'obj': ")
+
+
+def test_design_variable_listed_twice():
+    errors, _ = _check(lambda raw: _scenario(raw)["design_variables"].append("z"))
+    assert errors == ["Scenario 'sellar': The variable 'z' already exists."]
+
+
+def _nested(raw):
+    raw["scenarios"] = {
+        "sub": {
+            "design_variables": ["x"],
+            "disciplines": ["d1", "d2", "system"],
+            "objective": {"variable": "obj"},
+        },
+        "root": {
+            "design_variables": ["z"],
+            "disciplines": ["sub"],
+            "objective": {"variable": "obj"},
+        },
+    }
+
+
+def test_nested_problem_passes():
+    assert _check(_nested) == ([], [])
+
+
+def test_failed_sub_scenario_is_reported_once():
+    def edit(raw):
+        _nested(raw)
+        raw["scenarios"]["sub"]["objective"]["variable"] = "x"
+
+    errors, _ = _check(edit)
+    assert len(errors) == 1
+    assert errors[0].startswith("Scenario 'sub': ")
+
+
+def test_bilevel_constraint_failure_is_a_warning():
+    # The sub-scenario can't compute "y2" on its own, so GEMSEO's default
+    # BiLevel settings can't place the constraint; the user's settings might.
+    def edit(raw):
+        _nested(raw)
+        raw["disciplines"]["d3"] = {"inputs": ["z"], "outputs": ["c"]}
+        raw["disciplines"]["system"]["outputs"] = ["obj"]
+        raw["scenarios"]["root"]["disciplines"].append("d3")
+        raw["scenarios"]["root"]["constraints"] = [{"variable": "c"}]
+
+    errors, warnings = _check(edit)
+    assert errors == []
+    assert len(warnings) == 1
+    assert warnings[0].startswith("Scenario 'root', constraint 'c': ")
+    assert "default formulation settings" in warnings[0]
+
+
+def test_gemseo_log_level_is_restored():
+    import logging
+
+    logger = logging.getLogger("gemseo")
+    before = logger.level
+    _check()
+    assert logger.level == before

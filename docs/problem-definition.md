@@ -78,10 +78,10 @@ Every variable referenced by a discipline or scenario must be declared.
 | `dimension` | yes | Number of components. |
 | `unit` | no | Physical unit (a warning is reported if missing). |
 | `description` | no | Human-readable description, carried into generated docstrings. |
-| `lower_bound`, `upper_bound` | no | Bounds for design variables. Omitted bounds mean -inf / +inf. |
+| `lower_bound`, `upper_bound` | no | Bounds, used when the variable is a design variable. Any variable may set them, so switching a variable to or from a design variable needs no other edit. Equal bounds give a warning, since they pin the variable to a constant. Omitted bounds mean -inf / +inf. |
 | `default_value` | for design variables | Starting point. Required for design variables; optional for everything else. |
 
-Bounds and defaults take a scalar, which is broadcast across the variable's `dimension`, or a list giving per-component values.
+Bounds and defaults take a scalar, which is broadcast across the variable's `dimension`, or a list giving per-component values. A one-element `default_value` list is broadcast too, as GEMSEO does, but a bound list must have exactly `dimension` elements.
 
 ## Editor validation
 
