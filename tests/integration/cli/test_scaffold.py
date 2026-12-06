@@ -40,112 +40,6 @@ def test_scaffold_default_writes_disciplines_and_executor(tmp_path):
     assert (tmp_path / "load_sellar.py").exists()
 
 
-def test_scaffold_only_disciplines(tmp_path):
-    toml_path = _setup(tmp_path)
-
-    result = runner.invoke(
-        get_app(),
-        ["scaffold", str(toml_path), "--only", "d"],
-    )
-
-    assert result.exit_code == 0
-    assert (tmp_path / "disciplines").is_dir()
-    assert not (tmp_path / "execute_sellar.py").exists()
-    assert not (tmp_path / "load_sellar.py").exists()
-
-
-def test_scaffold_only_disciplines_long_form(tmp_path):
-    toml_path = _setup(tmp_path)
-
-    result = runner.invoke(
-        get_app(),
-        [
-            "scaffold",
-            str(toml_path),
-            "--only",
-            "disciplines",
-        ],
-    )
-
-    assert result.exit_code == 0
-    assert (tmp_path / "disciplines").is_dir()
-    assert not (tmp_path / "execute_sellar.py").exists()
-
-
-def test_scaffold_only_executor(tmp_path):
-    toml_path = _setup(tmp_path)
-
-    result = runner.invoke(
-        get_app(),
-        ["scaffold", str(toml_path), "--only", "e"],
-    )
-
-    assert result.exit_code == 0
-    assert not (tmp_path / "disciplines").exists()
-    assert (tmp_path / "execute_sellar.py").exists()
-    assert not (tmp_path / "load_sellar.py").exists()
-
-
-def test_scaffold_only_loader(tmp_path):
-    toml_path = _setup(tmp_path)
-
-    result = runner.invoke(
-        get_app(),
-        ["scaffold", str(toml_path), "--only", "l"],
-    )
-
-    assert result.exit_code == 0
-    assert not (tmp_path / "disciplines").exists()
-    assert not (tmp_path / "execute_sellar.py").exists()
-    assert (tmp_path / "load_sellar.py").exists()
-
-
-def test_scaffold_only_comma_separated(tmp_path):
-    toml_path = _setup(tmp_path)
-
-    result = runner.invoke(
-        get_app(),
-        ["scaffold", str(toml_path), "--only", "d,e"],
-    )
-
-    assert result.exit_code == 0
-    assert (tmp_path / "disciplines").is_dir()
-    assert (tmp_path / "execute_sellar.py").exists()
-    assert not (tmp_path / "load_sellar.py").exists()
-
-
-def test_scaffold_only_repeated_flags(tmp_path):
-    toml_path = _setup(tmp_path)
-
-    result = runner.invoke(
-        get_app(),
-        [
-            "scaffold",
-            str(toml_path),
-            "--only",
-            "e",
-            "--only",
-            "l",
-        ],
-    )
-
-    assert result.exit_code == 0
-    assert not (tmp_path / "disciplines").exists()
-    assert (tmp_path / "execute_sellar.py").exists()
-    assert (tmp_path / "load_sellar.py").exists()
-
-
-def test_scaffold_only_invalid_value(tmp_path):
-    toml_path = _setup(tmp_path)
-
-    result = runner.invoke(
-        get_app(),
-        ["scaffold", str(toml_path), "--only", "unknown"],
-    )
-
-    assert result.exit_code != 0
-
-
 def test_scaffold_write_once_skips_existing(tmp_path):
     toml_path = _setup(tmp_path)
     # First call - writes
@@ -381,12 +275,12 @@ def _scaffold_json(*args: str) -> dict:
 
 def test_scaffold_imports_do_not_depend_on_the_cwd(tmp_wd, monkeypatch):
     toml = _setup_in(tmp_wd, tmp_wd / "mdo")
-    _scaffold_json(str(toml), "--only", "e")
+    _scaffold_json(str(toml))
     from_root = (tmp_wd / "mdo" / "execute_sellar.py").read_text(encoding="utf-8")
     (tmp_wd / "mdo" / "execute_sellar.py").unlink()
 
     monkeypatch.chdir(tmp_wd / "mdo")
-    _scaffold_json("sellar.toml", "--only", "e")
+    _scaffold_json("sellar.toml")
     from_mdo = (tmp_wd / "mdo" / "execute_sellar.py").read_text(encoding="utf-8")
 
     assert from_root == from_mdo

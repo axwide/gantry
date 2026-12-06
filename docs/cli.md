@@ -55,17 +55,16 @@ Validates, then rebuilds the generated package. Only the generated package direc
 ### `scaffold`
 
 ```bash
-gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR] [--only ARTIFACTS]
+gantry scaffold [TOML] [--disciplines-into DIR] [--executor-into DIR] [--lib-dir DIR]
 ```
 
-Writes seed files that you own, then never touches them again. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again.
+Writes seed files that you own, then never touches them again. A file that already exists is skipped and reported as such, never overwritten or deleted. To get a fresh copy of a seed, delete or rename yours and run `scaffold` again. Scaffold always writes every seed that is missing, so a seed you delete because you don't need it comes back on the next run.
 
 | Option | Description |
 |---|---|
 | `--disciplines-into` | Directory for discipline stubs (default: `<toml-dir>/disciplines`). |
 | `--executor-into` | Directory for the scenario executor (default: the TOML's directory). |
 | `--lib-dir` | The `lib` directory produced by `gantry build` (default: `<toml-dir>/lib`). Set this when you built with `--out` or `--lib-name`. Scaffold fails without writing anything if this directory lacks a module the seeds import, e.g. because `build` hasn't been run or is out of date. |
-| `--only` | Generate only some artifacts: `d`/`disciplines`, `e`/`executor`, `l`/`loader`. Repeat or comma-separate, e.g. `--only d,e`. |
 
 The seeds import `lib` and your disciplines by absolute paths, measured from the *import root*: going up from `lib/`, the first folder without an `__init__.py`. That's the same rule pytest and mypy use, and it doesn't depend on the directory you run `scaffold` from. The discipline stubs have to live under the import root, or `scaffold` stops before writing anything. An executor outside it is still written, but its imports only resolve when the import root is the `src/` folder of a project uv installs, so otherwise `scaffold` warns and suggests no command for it.
 

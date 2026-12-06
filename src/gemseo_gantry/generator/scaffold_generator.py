@@ -65,45 +65,35 @@ _FORMULATION_SETTINGS: dict[FormulationType, str] = {
 }
 
 
-ALL_ARTIFACTS: frozenset[str] = frozenset({"disciplines", "executor", "loader"})
-
-
 class ScaffoldPathConflictError(ValueError):
     """Raised when two scaffold files, or a scaffold file and lib, share a path."""
 
 
-def required_lib_modules(
-    problem: ProblemDefinition, artifacts: frozenset[str]
-) -> list[str]:
-    """List the lib modules that the requested seeds import.
+def required_lib_modules(problem: ProblemDefinition) -> list[str]:
+    """List the lib modules that the scaffold files import.
 
     Args:
         problem: The parsed problem definition.
-        artifacts: Which artifacts will be generated (see :data:`ALL_ARTIFACTS`).
 
     Returns:
         Module filenames relative to the lib directory, deduplicated, in order of
         first use. The loader imports nothing from lib, so it contributes none.
     """
     names: list[str] = []
-    if "disciplines" in artifacts:
-        for discipline in problem.disciplines:
-            names.append(discipline_base_filename(discipline.module))
-            names.append(discipline_io_filename(discipline.module))
-    if "executor" in artifacts:
-        for root in problem.root_scenarios:
-            names.extend(
-                scenario_filename(scenario.module)
-                for scenario in problem.construction_order(root)
-            )
+    for discipline in problem.disciplines:
+        names.append(discipline_base_filename(discipline.module))
+        names.append(discipline_io_filename(discipline.module))
+    for root in problem.root_scenarios:
+        names.extend(
+            scenario_filename(scenario.module)
+            for scenario in problem.construction_order(root)
+        )
     return list(dict.fromkeys(names))
 
 
-def _check_lib_built(
-    problem: ProblemDefinition, lib_dir: Path, artifacts: frozenset[str]
-) -> None:
+def _check_lib_built(problem: ProblemDefinition, lib_dir: Path) -> None:
     """Raise ``FileNotFoundError`` unless ``lib_dir`` has every required module."""
-    required = required_lib_modules(problem, artifacts)
+    required = required_lib_modules(problem)
     missing = sorted(name for name in required if not (lib_dir / name).is_file())
     if not missing:
         return
@@ -117,7 +107,6 @@ def _check_lib_built(
 
 def _check_paths_distinct(
     problem: ProblemDefinition,
-    artifacts: frozenset[str],
     disciplines_into: Path,
     executor_into: Path,
     lib_dir: Path,
@@ -135,22 +124,18 @@ def _check_paths_distinct(
             one of lib's own files, or a file would hide another module. Checked
             before anything is written.
     """
-    planned: list[tuple[Path, str]] = []
-    if "disciplines" in artifacts:
-        planned += [
-            (disciplines_into / discipline_filename(d.module), f"discipline {d.name!r}")
-            for d in problem.disciplines
-        ]
-    if "executor" in artifacts:
-        planned += [
-            (executor_into / executor_filename(s.module), f"executor of {s.name!r}")
-            for s in problem.root_scenarios
-        ]
-    if "loader" in artifacts:
-        planned += [
-            (executor_into / loader_filename(s.module), f"loader of {s.name!r}")
-            for s in problem.root_scenarios
-        ]
+    planned: list[tuple[Path, str]] = [
+        (disciplines_into / discipline_filename(d.module), f"discipline {d.name!r}")
+        for d in problem.disciplines
+    ]
+    planned += [
+        (executor_into / executor_filename(s.module), f"executor of {s.name!r}")
+        for s in problem.root_scenarios
+    ]
+    planned += [
+        (executor_into / loader_filename(s.module), f"loader of {s.name!r}")
+        for s in problem.root_scenarios
+    ]
     modules = lib_modules(
         [(d.name, d.module) for d in problem.disciplines],
         [(s.name, s.module) for s in problem.scenarios],
@@ -440,7 +425,6 @@ def generate_scaffold(
     disciplines_into: Path,
     lib_dir: Path,
     executor_into: Path | None = None,
-    artifacts: frozenset[str] = ALL_ARTIFACTS,
 ) -> list[GeneratedArtifact]:
     """Generate discipline stubs and scenario executor/loader files.
 
@@ -450,15 +434,13 @@ def generate_scaffold(
         lib_dir: Path to the generated lib/ directory (output of :func:`generate_lib`).
         executor_into: Directory for executor and loader files. Defaults to
             ``disciplines_into.parent`` when ``None``.
-        artifacts: Which artifacts to generate. Defaults to all three:
-            ``frozenset({"disciplines", "executor", "loader"})``.
 
     Returns:
         Flat list of :class:`~gemseo_gantry.artifacts.GeneratedArtifact` in order:
         disciplines, executor, loader.
 
     Raises:
-        FileNotFoundError: If ``lib_dir`` lacks a module the requested seeds
+        FileNotFoundError: If ``lib_dir`` lacks a module the scaffold files
             import. Checked before anything is written.
         ScaffoldPathConflictError: If two files would share a path, a file would
             land on one of lib's, or a file would hide another module. Checked
@@ -467,43 +449,28 @@ def generate_scaffold(
             import root. Checked before anything is written.
     """
     lib_dir = Path(lib_dir)
-    _check_lib_built(problem, lib_dir, artifacts)
+    _check_lib_built(problem, lib_dir)
     resolved_executor_into = (
         executor_into if executor_into is not None else disciplines_into.parent
     )
     import_root = find_import_root(lib_dir)
-    if artifacts & {"disciplines", "executor"}:
-        dotted_name(lib_dir, import_root)
-        if "executor" in artifacts:
-            dotted_name(disciplines_into, import_root)
+    dotted_name(lib_dir, import_root)
+    dotted_name(disciplines_into, import_root)
     _check_paths_distinct(
         problem,
-        artifacts,
         Path(disciplines_into),
         Path(resolved_executor_into),
         lib_dir,
         import_root,
     )
 
-    out: list[GeneratedArtifact] = []
-
-    if "disciplines" in artifacts:
-        out += generate_disciplines(
-            problem,
-            disciplines_into,
-            lib_dir,
-        )
-    if "executor" in artifacts:
-        out += generate_scenario_executor(
+    return [
+        *generate_disciplines(problem, disciplines_into, lib_dir),
+        *generate_scenario_executor(
             problem,
             resolved_executor_into,
             lib_dir,
             disciplines_into,
-        )
-    if "loader" in artifacts:
-        out += generate_scenario_loader(
-            problem,
-            resolved_executor_into,
-        )
-
-    return out
+        ),
+        *generate_scenario_loader(problem, resolved_executor_into),
+    ]
