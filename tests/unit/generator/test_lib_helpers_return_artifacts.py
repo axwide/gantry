@@ -14,7 +14,7 @@ def test_helpers_return_written_artifacts(problem_def, tmp_path):
         GeneratedArtifact(tmp_path / "variables.py", ArtifactKind.VARIABLES)
     ]
     assert generate_design_space(problem_def, tmp_path) == [
-        GeneratedArtifact(tmp_path / "design_space.csv", ArtifactKind.DESIGN_SPACE)
+        GeneratedArtifact(tmp_path / "design_space.py", ArtifactKind.DESIGN_SPACE)
     ]
 
     grammars = generate_discipline_grammars(problem_def, tmp_path)

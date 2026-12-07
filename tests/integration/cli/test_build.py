@@ -25,7 +25,7 @@ def test_build_generates_lib_next_to_toml(tmp_path):
     assert result.exit_code == 0
     assert (tmp_path / "lib").is_dir()
     assert (tmp_path / "lib" / "variables.py").exists()
-    assert (tmp_path / "lib" / "design_space.csv").exists()
+    assert (tmp_path / "lib" / "design_space.py").exists()
 
 
 def test_build_custom_out(tmp_path):
