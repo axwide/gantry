@@ -78,9 +78,9 @@ def _two_objective_problem():
     )
     return ProblemDefinition(
         variables=[
-            Variable(name="x", data_type="float", dimension=1),
-            Variable(name="f1", data_type="float", dimension=1),
-            Variable(name="f2", data_type="float", dimension=1),
+            Variable(name="x", data_type="real", dimension=1),
+            Variable(name="f1", data_type="real", dimension=1),
+            Variable(name="f2", data_type="real", dimension=1),
         ],
         disciplines=[
             Discipline(name="DiscA", module="disc_a", inputs=["x"], outputs=["f1"]),

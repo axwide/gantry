@@ -99,14 +99,14 @@ def _single_level(*objectives):
         variables=[
             Variable(
                 name="x",
-                data_type="float",
+                data_type="real",
                 dimension=1,
                 lower_bound=0.0,
                 upper_bound=1.0,
                 default_value=0.5,
             ),
-            Variable(name="f1", data_type="float", dimension=1),
-            Variable(name="f2", data_type="float", dimension=1),
+            Variable(name="f1", data_type="real", dimension=1),
+            Variable(name="f2", data_type="real", dimension=1),
         ],
         disciplines=[
             Discipline(name="DiscA", module="disc_a", inputs=["x"], outputs=["f1"]),

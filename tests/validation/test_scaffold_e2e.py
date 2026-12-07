@@ -105,7 +105,7 @@ objectives = [{ variable = "f1" }, { variable = "f2", maximize = true }]
 [[variables]]
 name = "x"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 lower_bound = 0.0
 upper_bound = 1.0
@@ -114,13 +114,13 @@ default_value = 0.5
 [[variables]]
 name = "f1"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "f2"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """
 
