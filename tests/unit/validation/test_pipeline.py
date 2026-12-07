@@ -40,11 +40,11 @@ inputs = ["h"]
 outputs = ["duty_cycle"]
 
 [[variables]]
-name = "h"
-# unit, data_type, dimension missing
+unit = "m"
+# name missing
 """,
     )
-    with pytest.raises(ValueError, match="unit|data_type|dimension"):
+    with pytest.raises(ValueError, match="name"):
         validate_toml(p)
 
 
@@ -121,7 +121,7 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 unknown_key = "oops"
 """,
@@ -208,7 +208,7 @@ outputs = ["y"]
 [[variables]]
 name = "x"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [scenarios.s1]
@@ -244,14 +244,14 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 1.0
 
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """,
     )
@@ -281,14 +281,14 @@ variable = "duty_cycle"
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 1.0
 
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """,
     )
@@ -321,13 +321,13 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """,
     )
@@ -351,13 +351,13 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """,
     )
@@ -379,7 +379,7 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 lower_bound = {lower}
 upper_bound = 1.0
@@ -388,7 +388,7 @@ default_value = {default}
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 {extra}
 """
@@ -405,7 +405,7 @@ def test_gemseo_stage_is_skipped_after_semantic_errors(tmp_path):
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """
     p = _write(

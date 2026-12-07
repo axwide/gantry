@@ -41,7 +41,7 @@ def test_top_level_only_constraint_stays_at_the_system_level(tmp_path: Path):
     # own mission discipline, so no sub-scenario could take it.
     text = SOBIESKI.read_text().replace('outputs = ["y_4"]', 'outputs = ["y_4", "g_4"]')
     text += (
-        '\n[[variables]]\nname = "g_4"\nunit = "-"\ndata_type = "float"\n'
+        '\n[[variables]]\nname = "g_4"\nunit = "-"\ndata_type = "real"\n'
         "dimension = 1\n"
         "\n[[scenarios.system_scenario.constraints]]\n"
         'variable = "g_4"\noperator = "<"\nvalue = 0.0\n'

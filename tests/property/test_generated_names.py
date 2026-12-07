@@ -135,7 +135,7 @@ def _problem(
         *(
             {
                 "name": design_var,
-                "data_type": "float",
+                "data_type": "real",
                 "dimension": 1,
                 "lower_bound": 0.0,
                 "upper_bound": 1.0,
@@ -143,7 +143,7 @@ def _problem(
             }
             for design_var in design_vars
         ),
-        *({"name": out, "data_type": "float", "dimension": 1} for out in outputs),
+        *({"name": out, "data_type": "real", "dimension": 1} for out in outputs),
     ]
     disciplines = {
         name: {"inputs": design_vars, "outputs": [out]}

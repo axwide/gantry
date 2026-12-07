@@ -14,13 +14,13 @@ def _base():
         "variables": [
             {
                 "name": "x",
-                "data_type": "float",
+                "data_type": "real",
                 "dimension": 1,
                 "lower_bound": 0.0,
                 "upper_bound": 1.0,
                 "default_value": 0.5,
             },
-            {"name": "obj", "data_type": "float", "dimension": 1},
+            {"name": "obj", "data_type": "real", "dimension": 1},
         ],
         "scenarios": {
             "main": {
@@ -53,7 +53,7 @@ def test_disjoint_names_ok_when_distinct():
 def test_nesting_without_bilevel_is_flagged():
     data = _base()
     data["disciplines"]["disc_b"] = {"inputs": ["x"], "outputs": ["obj2"]}
-    data["variables"].append({"name": "obj2", "data_type": "float", "dimension": 1})
+    data["variables"].append({"name": "obj2", "data_type": "real", "dimension": 1})
     data["scenarios"]["sub"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_a"],
@@ -79,7 +79,7 @@ def test_bilevel_without_subscenarios_is_flagged():
 def test_nesting_with_default_bilevel_bcd_ok():
     data = _base()
     data["disciplines"]["disc_b"] = {"inputs": ["x"], "outputs": ["obj2"]}
-    data["variables"].append({"name": "obj2", "data_type": "float", "dimension": 1})
+    data["variables"].append({"name": "obj2", "data_type": "real", "dimension": 1})
     data["scenarios"]["sub"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_a"],
@@ -103,7 +103,7 @@ def test_idf_raises_not_implemented():
 def test_multiple_roots_raises_not_implemented():
     data = _base()
     data["disciplines"]["disc_b"] = {"inputs": ["x"], "outputs": ["obj2"]}
-    data["variables"].append({"name": "obj2", "data_type": "float", "dimension": 1})
+    data["variables"].append({"name": "obj2", "data_type": "real", "dimension": 1})
     data["scenarios"]["second"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_b"],
@@ -115,7 +115,7 @@ def test_multiple_roots_raises_not_implemented():
 
 def test_discipline_reused_across_scenarios_raises_not_implemented():
     data = _base()
-    data["variables"].append({"name": "obj2", "data_type": "float", "dimension": 1})
+    data["variables"].append({"name": "obj2", "data_type": "real", "dimension": 1})
     data["disciplines"]["disc_a"] = {"inputs": ["x"], "outputs": ["obj", "obj2"]}
     # disc_a is used by both the sub-scenario and the root.
     data["scenarios"]["sub"] = {
@@ -143,7 +143,7 @@ def test_cycle_has_no_root():
     data = _base()
     # two scenarios each nested under the other -> no root
     data["disciplines"]["disc_b"] = {"inputs": ["x"], "outputs": ["obj2"]}
-    data["variables"].append({"name": "obj2", "data_type": "float", "dimension": 1})
+    data["variables"].append({"name": "obj2", "data_type": "real", "dimension": 1})
     data["scenarios"]["main"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_a", "Second"],
