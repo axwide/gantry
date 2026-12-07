@@ -25,8 +25,6 @@ value    = 0.0
 [[variables]]
 name          = "x_1"
 unit          = "-"
-data_type     = "float"
-dimension     = 1
 description   = "Local design variable"
 lower_bound   = 0.0
 upper_bound   = 10.0
@@ -74,8 +72,8 @@ Every variable referenced by a discipline or scenario must be declared.
 | Key | Required | Description |
 |---|---|---|
 | `name` | yes | Variable name, used in grammars and the `Var` enum. |
-| `data_type` | yes | `"float"` or `"integer"`. |
-| `dimension` | yes | Number of components. |
+| `data_type` | no | `"real"` (default) or `"integer"`, as in GEMSEO's design space. |
+| `dimension` | no | Number of components. Defaults to 1. |
 | `unit` | no | Physical unit (a warning is reported if missing). |
 | `description` | no | Human-readable description, carried into generated docstrings. |
 | `lower_bound`, `upper_bound` | no | Bounds, used when the variable is a design variable. Any variable may set them, so switching a variable to or from a design variable needs no other edit. Equal bounds give a warning, since they pin the variable to a constant. Omitted bounds mean -inf / +inf. |

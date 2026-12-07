@@ -16,7 +16,7 @@ _BASE = {
     "variables": [
         {
             "name": "x",
-            "data_type": "float",
+            "data_type": "real",
             "dimension": 1,
             "lower_bound": 0.0,
             "upper_bound": 10.0,
@@ -24,16 +24,16 @@ _BASE = {
         },
         {
             "name": "z",
-            "data_type": "float",
+            "data_type": "real",
             "dimension": 2,
             "lower_bound": [-10.0, 0.0],
             "upper_bound": 10.0,
             "default_value": [4.0, 3.0],
         },
-        {"name": "y1", "data_type": "float", "dimension": 1},
-        {"name": "y2", "data_type": "float", "dimension": 1},
-        {"name": "obj", "data_type": "float", "dimension": 1},
-        {"name": "c", "data_type": "float", "dimension": 1},
+        {"name": "y1", "data_type": "real", "dimension": 1},
+        {"name": "y2", "data_type": "real", "dimension": 1},
+        {"name": "obj", "data_type": "real", "dimension": 1},
+        {"name": "c", "data_type": "real", "dimension": 1},
     ],
     "scenarios": {
         "sellar": {

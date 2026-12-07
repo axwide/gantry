@@ -204,7 +204,7 @@ def test_design_space_missing_bounds_round_trip_to_infinity(temp_generated_dir):
             Variable(
                 name="x",
                 unit="m",
-                data_type=DataType.FLOAT,
+                data_type=DataType.REAL,
                 dimension=1,
                 default_value=5.0,
                 is_design_variable=True,

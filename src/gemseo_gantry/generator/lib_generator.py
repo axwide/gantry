@@ -204,7 +204,7 @@ def generate_discipline_grammars(
                 else None,
                 "grammar_type": _grammar_type(var_map[var_name].data_type)
                 if var_name in var_map
-                else _grammar_type(DataType.FLOAT),
+                else _grammar_type(DataType.REAL),
             }
             for var_name in sorted(discipline.inputs)
         ]
@@ -218,7 +218,7 @@ def generate_discipline_grammars(
                 else None,
                 "grammar_type": _grammar_type(var_map[var_name].data_type)
                 if var_name in var_map
-                else _grammar_type(DataType.FLOAT),
+                else _grammar_type(DataType.REAL),
             }
             for var_name in sorted(discipline.outputs)
         ]
@@ -278,7 +278,7 @@ def generate_discipline_io(
                 "name": name,
                 "np_type": _io_field_type(var_map[name].data_type)
                 if name in var_map
-                else _io_field_type(DataType.FLOAT),
+                else _io_field_type(DataType.REAL),
             }
             for name in discipline.inputs
         ]
@@ -287,19 +287,19 @@ def generate_discipline_io(
                 "name": name,
                 "np_type": _io_field_type(var_map[name].data_type)
                 if name in var_map
-                else _io_field_type(DataType.FLOAT),
+                else _io_field_type(DataType.REAL),
             }
             for name in discipline.outputs
         ]
         inputs_dict_type = _io_common_type(
             [
-                var_map[name].data_type if name in var_map else DataType.FLOAT
+                var_map[name].data_type if name in var_map else DataType.REAL
                 for name in discipline.inputs
             ]
         )
         outputs_dict_type = _io_common_type(
             [
-                var_map[name].data_type if name in var_map else DataType.FLOAT
+                var_map[name].data_type if name in var_map else DataType.REAL
                 for name in discipline.outputs
             ]
         )

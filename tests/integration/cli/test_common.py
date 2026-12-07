@@ -17,8 +17,8 @@ def test_run_validate_valid_file(tmp_path: Path) -> None:
     toml = tmp_path / "problem.toml"
     toml.write_text(
         '[disciplines.drag]\ninputs = ["h"]\noutputs = ["duty_cycle"]\n\n'
-        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "float"\ndimension = 1\n\n'
-        '[[variables]]\nname = "duty_cycle"\nunit = "-"\ndata_type = "float"\ndimension = 1\n'
+        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+        '[[variables]]\nname = "duty_cycle"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
     )
     result = run_validate(toml)
     assert result.valid is True
@@ -50,13 +50,12 @@ def test_run_validate_schema_error(tmp_path: Path) -> None:
         'inputs = ["h"]\n'
         'outputs = ["duty_cycle"]\n'
         "\n[[variables]]\n"
-        'name = "h"\n'
+        'unit = "m"\n'
     )
     result = run_validate(toml)
     assert result.valid is False
     assert [(e.code, e.loc) for e in result.errors] == [
-        ("missing_field", "variables[0].data_type"),
-        ("missing_field", "variables[0].dimension"),
+        ("missing_field", "variables[0].name"),
     ]
 
 
@@ -69,8 +68,8 @@ def test_run_validate_semantic_error(tmp_path: Path) -> None:
         "[disciplines.power]\n"
         'inputs = ["h"]\n'
         'outputs = ["duty_cycle"]\n'
-        "[[variables]]\nname = 'h'\nunit = 'm'\ndata_type = 'float'\ndimension = 1\n"
-        "[[variables]]\nname = 'duty_cycle'\nunit = '-'\ndata_type = 'float'\n"
+        "[[variables]]\nname = 'h'\nunit = 'm'\ndata_type = 'real'\ndimension = 1\n"
+        "[[variables]]\nname = 'duty_cycle'\nunit = '-'\ndata_type = 'real'\n"
         "dimension = 1\n"
     )
     result = run_validate(toml)
@@ -83,8 +82,8 @@ def test_run_validate_sets_file_name(tmp_path: Path) -> None:
     toml = tmp_path / "my_problem.toml"
     toml.write_text(
         '[disciplines.drag]\ninputs = ["h"]\noutputs = ["f"]\n\n'
-        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "float"\ndimension = 1\n\n'
-        '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "float"\ndimension = 1\n'
+        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+        '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
     )
     result = run_validate(toml)
     assert result.file == "my_problem.toml"
@@ -96,8 +95,8 @@ def test_run_validate_propagates_warnings_as_diagnostics(tmp_path: Path) -> None
     toml.write_text(
         '[disciplines.drag]\ninputs = ["h"]\noutputs = ["f"]\n\n'
         '[disciplines.sink]\ninputs = ["f"]\noutputs = []\n\n'
-        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "float"\ndimension = 1\n\n'
-        '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "float"\ndimension = 1\n'
+        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+        '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
     )
     result = run_validate(toml)
     assert result.valid is True
@@ -116,8 +115,8 @@ def test_run_validate_surfaces_warnings_even_when_invalid(tmp_path: Path) -> Non
         '[disciplines.drag]\ninputs = ["h"]\noutputs = ["dup"]\n\n'
         '[disciplines.power]\ninputs = ["h"]\noutputs = ["dup"]\n\n'
         '[disciplines.sink]\ninputs = ["dup"]\noutputs = []\n\n'
-        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "float"\ndimension = 1\n\n'
-        '[[variables]]\nname = "dup"\nunit = "-"\ndata_type = "float"\ndimension = 1\n'
+        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+        '[[variables]]\nname = "dup"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
     )
     result = run_validate(toml)
     assert result.valid is False

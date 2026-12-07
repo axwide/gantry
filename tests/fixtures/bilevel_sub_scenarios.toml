@@ -34,25 +34,25 @@ variable = "w"
 [[variables]]
 name = "x"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 1.0
 
 [[variables]]
 name = "y"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "z"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 1.0
 
 [[variables]]
 name = "w"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1

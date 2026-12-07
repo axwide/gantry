@@ -41,11 +41,11 @@ inputs = ["h"]
 outputs = ["duty_cycle"]
 
 [[variables]]
-name = "h"
-# unit, data_type, dimension missing
+unit = "m"
+# name missing
 """,
     )
-    with pytest.raises(ValueError, match="unit|data_type|dimension"):
+    with pytest.raises(ValueError, match="name"):
         validate_toml(p)
 
 
@@ -95,13 +95,9 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
-dimension = 1
 
 [[variables]]
-name = "duty_cycle"
 unit = "-"
-data_type = "float"
 {field}
 """
 
@@ -109,29 +105,35 @@ data_type = "float"
 @pytest.mark.parametrize(
     ("field", "code", "loc"),
     [
-        pytest.param("", DiagnosticCode.MISSING_FIELD, "variables[1].dimension"),
+        pytest.param("", DiagnosticCode.MISSING_FIELD, "variables[1].name"),
         pytest.param(
-            "dimension = 1\ncolour = 'red'",
+            "name = 'duty_cycle'\ndimension = 1\ncolour = 'red'",
             DiagnosticCode.UNKNOWN_FIELD,
             "variables[1].colour",
         ),
         pytest.param(
-            "dimension = 'one'", DiagnosticCode.WRONG_TYPE, "variables[1].dimension"
+            "name = 'duty_cycle'\ndimension = 'one'",
+            DiagnosticCode.WRONG_TYPE,
+            "variables[1].dimension",
         ),
         pytest.param(
-            "dimension = 0", DiagnosticCode.INVALID_VALUE, "variables[1].dimension"
+            "name = 'duty_cycle'\ndimension = 0",
+            DiagnosticCode.INVALID_VALUE,
+            "variables[1].dimension",
         ),
         pytest.param(
-            "dimension = 1.5", DiagnosticCode.WRONG_TYPE, "variables[1].dimension"
+            "name = 'duty_cycle'\ndimension = 1.5",
+            DiagnosticCode.WRONG_TYPE,
+            "variables[1].dimension",
         ),
         pytest.param(
-            "dimension = 1\nlower_bound = 'abc'",
+            "name = 'duty_cycle'\ndimension = 1\nlower_bound = 'abc'",
             DiagnosticCode.WRONG_TYPE,
             "variables[1].lower_bound",
             id="value fitting no member of a union",
         ),
         pytest.param(
-            "dimension = 2\ndefault_value = [1.0, 'a']",
+            "name = 'duty_cycle'\ndimension = 2\ndefault_value = [1.0, 'a']",
             DiagnosticCode.WRONG_TYPE,
             "variables[1].default_value[1]",
             id="bad item in the list member of a union",
@@ -156,13 +158,18 @@ unknown_key = "oops"
 
 [[variables]]
 name = "h"
+dimension = 0
+
+[[variables]]
+unit = "-"
 """,
     )
     with pytest.raises(InvalidProblemError) as excinfo:
         validate_toml(p)
     locs = [e.loc for e in excinfo.value.errors]
     assert 'disciplines."My Drag".unknown_key' in locs
-    assert "variables[0].data_type" in locs
+    assert "variables[0].dimension" in locs
+    assert "variables[1].name" in locs
     assert len(locs) == len(set(locs)) > 2
 
 
@@ -199,7 +206,7 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 unknown_key = "oops"
 """,
@@ -286,7 +293,7 @@ outputs = ["y"]
 [[variables]]
 name = "x"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [scenarios.s1]
@@ -322,14 +329,14 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 1.0
 
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """,
     )
@@ -359,14 +366,14 @@ variable = "duty_cycle"
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 1.0
 
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """,
     )
@@ -399,13 +406,13 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """,
     )
@@ -429,13 +436,13 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """,
     )
@@ -457,7 +464,7 @@ outputs = ["duty_cycle"]
 [[variables]]
 name = "h"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 lower_bound = {lower}
 upper_bound = 1.0
@@ -466,7 +473,7 @@ default_value = {default}
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 {extra}
 """
@@ -483,7 +490,7 @@ def test_gemseo_stage_is_skipped_after_semantic_errors(tmp_path):
 [[variables]]
 name = "duty_cycle"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """
     p = _write(
