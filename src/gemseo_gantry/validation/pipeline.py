@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 
 from .. import validation
+from ..diagnostics import Diagnostic, DiagnosticCode, toml_path
 from ..model.data_model import ProblemDefinition
 from ..parser.toml_data_model import TomlProblemDefinition
 from ..parser.toml_parser import build_problem_definition
@@ -30,34 +31,51 @@ class ValidationResult:
     """
 
     problem: ProblemDefinition
-    warnings: list[str]
+    warnings: list[Diagnostic]
 
 
-class SemanticValidationError(ValueError):
-    """Raised when semantic checks fail.
+class InvalidProblemError(ValueError):
+    """Raised when the problem's structure or semantics are invalid.
 
-    Carries the warnings gathered in the same pass so callers can still surface
-    them alongside the errors instead of discarding them.
+    Carries one diagnostic per error, and the warnings gathered in the same pass
+    so callers can still surface them alongside the errors.
     """
 
-    def __init__(self, errors: list[str], warnings: list[str]) -> None:
+    def __init__(
+        self, errors: list[Diagnostic], warnings: list[Diagnostic] | None = None
+    ) -> None:
         """Initialize the error.
 
         Args:
-            errors: The semantic errors, joined into the message.
+            errors: The errors, whose messages make up the exception's message.
             warnings: The warnings found in the same pass.
         """
-        super().__init__("\n".join(errors))
-        self.warnings = warnings
+        super().__init__("\n".join(e.message for e in errors))
+        self.errors = errors
+        self.warnings = warnings or []
 
 
-def _fmt_pydantic_error(error: ErrorDetails) -> str:
+def _structural_code(error_type: str) -> DiagnosticCode:
+    """Return gantry's code for a pydantic error type."""
+    if error_type == "missing":
+        return DiagnosticCode.MISSING_FIELD
+    if error_type == "extra_forbidden":
+        return DiagnosticCode.UNKNOWN_FIELD
+    # Pydantic names its type errors `<type>_type`, or `<type>_parsing` when a
+    # value of another type can't be converted.
+    if error_type.endswith(("_type", "_parsing")):
+        return DiagnosticCode.WRONG_TYPE
+    return DiagnosticCode.INVALID_VALUE
+
+
+def _structural_diagnostic(error: ErrorDetails) -> Diagnostic:
     loc = error.get("loc", ())
     msg = error["msg"].removeprefix("Value error, ")
-    if loc:
-        loc_str = " -> ".join(str(p) for p in loc)
-        return f"{loc_str}: {msg}"
-    return msg
+    return Diagnostic(
+        _structural_code(error["type"]),
+        f"{' -> '.join(str(p) for p in loc)}: {msg}" if loc else msg,
+        loc=toml_path(*loc) if loc else None,
+    )
 
 
 def validate_toml(path: Path) -> ValidationResult:
@@ -71,8 +89,8 @@ def validate_toml(path: Path) -> ValidationResult:
 
     Raises:
         tomllib.TOMLDecodeError: If the file isn't valid TOML.
-        ValueError: If the structure doesn't match the schema.
-        SemanticValidationError: If a semantic check fails.
+        InvalidProblemError: If the structure doesn't match the schema, or a
+            semantic check fails.
         NotImplementedError: If the problem uses a feature gantry doesn't support yet.
     """
     with path.open("rb") as f:
@@ -81,8 +99,8 @@ def validate_toml(path: Path) -> ValidationResult:
     try:
         parsed = TomlProblemDefinition.model_validate(raw)
     except ValidationError as exc:
-        messages = [_fmt_pydantic_error(e) for e in exc.errors(include_url=False)]
-        raise ValueError("\n".join(messages)) from exc
+        errors = [_structural_diagnostic(e) for e in exc.errors(include_url=False)]
+        raise InvalidProblemError(errors) from exc
 
     errors, warnings = semantic.run_all(parsed)
     # The GEMSEO build needs every reference to resolve, so it only runs on a
@@ -92,7 +110,7 @@ def validate_toml(path: Path) -> ValidationResult:
         errors.extend(gemseo_errors)
         warnings.extend(gemseo_warnings)
     if errors:
-        raise SemanticValidationError(errors, warnings)
+        raise InvalidProblemError(errors, warnings)
 
     return ValidationResult(
         problem=build_problem_definition(parsed),

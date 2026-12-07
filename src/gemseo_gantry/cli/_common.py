@@ -9,7 +9,7 @@ import typer
 from rich.console import Console
 from rich.status import Status
 
-from ..validation import SemanticValidationError, validate_toml
+from ..validation import InvalidProblemError, validate_toml
 from ._result import CliFailure, Diagnostic, DiagnosticCode, Invocation, ValidateResult
 
 
@@ -108,11 +108,8 @@ def run_validate(path: Path) -> ValidateResult:
     file = path.name
     try:
         result = validate_toml(path)
-        warnings = [
-            Diagnostic(DiagnosticCode.VALIDATION_WARNING, w) for w in result.warnings
-        ]
         return ValidateResult(
-            valid=True, file=file, problem=result.problem, warnings=warnings
+            valid=True, file=file, problem=result.problem, warnings=result.warnings
         )
     except FileNotFoundError:
         return ValidateResult(
@@ -128,20 +125,9 @@ def run_validate(path: Path) -> ValidateResult:
             file=file,
             errors=[Diagnostic(DiagnosticCode.TOML_SYNTAX, str(exc))],
         )
-    except SemanticValidationError as exc:
+    except InvalidProblemError as exc:
         return ValidateResult(
-            valid=False,
-            file=file,
-            errors=[Diagnostic(DiagnosticCode.TOML_SEMANTIC, str(exc))],
-            warnings=[
-                Diagnostic(DiagnosticCode.VALIDATION_WARNING, w) for w in exc.warnings
-            ],
-        )
-    except ValueError as exc:
-        return ValidateResult(
-            valid=False,
-            file=file,
-            errors=[Diagnostic(DiagnosticCode.TOML_STRUCTURE, str(exc))],
+            valid=False, file=file, errors=exc.errors, warnings=exc.warnings
         )
     except NotImplementedError as exc:
         return ValidateResult(

@@ -2,6 +2,7 @@ import copy
 
 import pytest
 
+from gemseo_gantry.diagnostics import DiagnosticCode
 from gemseo_gantry.parser.toml_data_model import TomlProblemDefinition
 from gemseo_gantry.validation.gemseo_checks import run_all
 
@@ -48,11 +49,16 @@ _BASE = {
 _NOT_AN_OUTPUT = "No discipline known by formulation MDF has all outputs named ['x']."
 
 
-def _check(edit=None):
+def _diagnostics(edit=None):
     raw = copy.deepcopy(_BASE)
     if edit is not None:
         edit(raw)
     return run_all(TomlProblemDefinition.model_validate(raw))
+
+
+def _check(edit=None):
+    errors, warnings = _diagnostics(edit)
+    return [e.message for e in errors], [w.message for w in warnings]
 
 
 def _var(raw, name):
@@ -229,6 +235,40 @@ def test_constraint_nothing_computes_is_an_error_under_bilevel():
     errors, _ = _check(edit)
     assert len(errors) == 1
     assert errors[0].startswith("Scenario 'root', constraint 'z': ")
+
+
+@pytest.mark.parametrize(
+    ("edit", "code", "loc"),
+    [
+        pytest.param(
+            lambda raw: _var(raw, "y1").update(default_value=20.0, upper_bound=1.0),
+            DiagnosticCode.REJECTED_VARIABLE,
+            "variables[2]",
+            id="variable",
+        ),
+        pytest.param(
+            lambda raw: _scenario(raw)["objective"].update(variable="x"),
+            DiagnosticCode.REJECTED_SCENARIO,
+            "scenarios.sellar",
+            id="scenario",
+        ),
+        pytest.param(
+            lambda raw: _scenario(raw)["constraints"].append({"variable": "x"}),
+            DiagnosticCode.REJECTED_CONSTRAINT,
+            "scenarios.sellar.constraints[1]",
+            id="constraint",
+        ),
+        pytest.param(
+            lambda raw: _scenario(raw).update(observables=["y1", "x"]),
+            DiagnosticCode.REJECTED_OBSERVABLE,
+            "scenarios.sellar.observables[1]",
+            id="observable",
+        ),
+    ],
+)
+def test_errors_carry_a_code_and_the_toml_entry(edit, code, loc):
+    errors, _ = _diagnostics(edit)
+    assert [(e.code, e.loc) for e in errors] == [(code, loc)]
 
 
 def test_gemseo_log_level_is_restored():

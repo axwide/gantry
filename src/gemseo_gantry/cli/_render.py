@@ -7,6 +7,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 
+from ..diagnostics import SEMANTIC_CODES, STRUCTURAL_CODES, VALIDATION_WARNING_CODES
 from ._result import (
     ArtifactKind,
     ArtifactStatus,
@@ -45,10 +46,35 @@ def emit_human(result: CliResult, console: Console) -> None:
         raise ValueError(f"emit_human does not handle {command}")
 
 
+def _validation_title(code: DiagnosticCode) -> str | None:
+    """The panel title for a TOML validation error, or None for any other error."""
+    if code is DiagnosticCode.TOML_SYNTAX:
+        return "Syntax error"
+    if code in STRUCTURAL_CODES:
+        return "Structural error"
+    if code in SEMANTIC_CODES:
+        return "Semantic error"
+    return None
+
+
 def _render_error_panels(errors: list[Diagnostic], console: Console) -> None:
-    """Render each diagnostic as a red error panel (shared failure rendering)."""
+    """Render failures as red panels (shared failure rendering).
+
+    TOML validation errors share one panel per stage, a bullet each; any other
+    error gets a panel of its own.
+    """
+    by_title: dict[str, list[Diagnostic]] = {}
     for error in errors:
-        console.print(Panel(f"[red]Error:[/red] {escape(error.message)}", style="red"))
+        title = _validation_title(error.code)
+        if title is None:
+            console.print(
+                Panel(f"[red]Error:[/red] {escape(error.message)}", style="red")
+            )
+        else:
+            by_title.setdefault(title, []).append(error)
+    for title, group in by_title.items():
+        bullets = "\n".join(f"• {escape(e.message)}" for e in group)
+        console.print(Panel(bullets, title=title, border_style="red"))
 
 
 def _file_lines(paths: Iterable[object]) -> str:
@@ -58,30 +84,15 @@ def _file_lines(paths: Iterable[object]) -> str:
 
 def _human_validate(result: CliResult, console: Console) -> None:
     render_warnings(result.warnings, console)
-    panel_titles = {
-        DiagnosticCode.TOML_SYNTAX: "Syntax error",
-        DiagnosticCode.TOML_STRUCTURE: "Structural error",
-        DiagnosticCode.TOML_SEMANTIC: "Semantic error",
-    }
     file = str(result.invocation.params.get("toml") or "")
     if result.success:
         console.print(f"[green]✓[/green] {file} is valid")
         return
-    for error in result.errors:
-        if error.code is DiagnosticCode.TOML_NOT_FOUND:
-            console.print(f"[red]✗[/red] File not found: {escape(file)}")
-        else:
-            error_text = "\n".join(
-                f"• {escape(line)}" for line in error.message.splitlines()
-            )
-            console.print(
-                Panel(
-                    error_text,
-                    title=panel_titles.get(error.code, "Validation error"),
-                    border_style="red",
-                )
-            )
-    if result.errors and result.errors[0].code in panel_titles:
+    if any(e.code is DiagnosticCode.TOML_NOT_FOUND for e in result.errors):
+        console.print(f"[red]✗[/red] File not found: {escape(file)}")
+        return
+    _render_error_panels(result.errors, console)
+    if any(_validation_title(e.code) for e in result.errors):
         console.print(f"[red]✗[/red] {file} is invalid")
 
 
@@ -151,7 +162,7 @@ def _human_scaffold(result: CliResult, console: Console) -> None:
     )
     # Validation warnings were shown before scaffolding started.
     render_warnings(
-        [w for w in result.warnings if w.code is not DiagnosticCode.VALIDATION_WARNING],
+        [w for w in result.warnings if w.code not in VALIDATION_WARNING_CODES],
         console,
     )
 

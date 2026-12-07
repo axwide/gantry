@@ -54,11 +54,10 @@ def test_run_validate_schema_error(tmp_path: Path) -> None:
     )
     result = run_validate(toml)
     assert result.valid is False
-    assert result.errors[0].code == "toml_structure"
-    assert any(
-        "unit" in e.message or "data_type" in e.message or "dimension" in e.message
-        for e in result.errors
-    )
+    assert [(e.code, e.loc) for e in result.errors] == [
+        ("missing_field", "variables[0].data_type"),
+        ("missing_field", "variables[0].dimension"),
+    ]
 
 
 def test_run_validate_semantic_error(tmp_path: Path) -> None:
@@ -76,7 +75,8 @@ def test_run_validate_semantic_error(tmp_path: Path) -> None:
     )
     result = run_validate(toml)
     assert result.valid is False
-    assert any("duty_cycle" in e.message for e in result.errors)
+    assert [e.code for e in result.errors] == ["duplicate_output"]
+    assert "duty_cycle" in result.errors[0].message
 
 
 def test_run_validate_sets_file_name(tmp_path: Path) -> None:
@@ -91,7 +91,7 @@ def test_run_validate_sets_file_name(tmp_path: Path) -> None:
 
 
 def test_run_validate_propagates_warnings_as_diagnostics(tmp_path: Path) -> None:
-    """A discipline with no outputs produces a Diagnostic('validation', ...) warning."""
+    """A discipline with no outputs produces a warning located at the discipline."""
     toml = tmp_path / "problem.toml"
     toml.write_text(
         '[disciplines.drag]\ninputs = ["h"]\noutputs = ["f"]\n\n'
@@ -102,7 +102,8 @@ def test_run_validate_propagates_warnings_as_diagnostics(tmp_path: Path) -> None
     result = run_validate(toml)
     assert result.valid is True
     assert len(result.warnings) == 1
-    assert result.warnings[0].code == "validation_warning"
+    assert result.warnings[0].code == "discipline_without_outputs"
+    assert result.warnings[0].loc == "disciplines.sink"
     assert "sink" in result.warnings[0].message
 
 
@@ -122,7 +123,7 @@ def test_run_validate_surfaces_warnings_even_when_invalid(tmp_path: Path) -> Non
     assert result.valid is False
     assert any("dup" in e.message for e in result.errors)
     assert any("sink" in w.message for w in result.warnings)
-    assert all(w.code == "validation_warning" for w in result.warnings)
+    assert [w.code for w in result.warnings] == ["discipline_without_outputs"]
 
 
 # -- resolve_toml --------------------------------------------------------------

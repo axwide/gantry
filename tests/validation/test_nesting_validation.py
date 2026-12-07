@@ -42,7 +42,7 @@ def test_disjoint_names_flags_clash():
         "objective": {"variable": "obj"},
     }
     violations = semantic.check_disjoint_discipline_scenario_names(_parsed(data))
-    assert any("DiscA" in v for v in violations)
+    assert any("DiscA" in v.message for v in violations)
 
 
 def test_disjoint_names_ok_when_distinct():
@@ -66,14 +66,14 @@ def test_nesting_without_bilevel_is_flagged():
         "objective": {"variable": "obj2"},
     }
     violations = semantic.check_nesting_formulation(_parsed(data))
-    assert any("require 'BiLevel'" in v for v in violations)
+    assert any("require 'BiLevel'" in v.message for v in violations)
 
 
 def test_bilevel_without_subscenarios_is_flagged():
     data = _base()
     data["scenarios"]["main"]["formulation"] = "BiLevel"
     violations = semantic.check_nesting_formulation(_parsed(data))
-    assert any("no sub-scenarios" in v for v in violations)
+    assert any("no sub-scenarios" in v.message for v in violations)
 
 
 def test_nesting_with_default_bilevel_bcd_ok():
@@ -157,4 +157,4 @@ def test_cycle_has_no_root():
         "objective": {"variable": "obj2"},
     }
     violations = semantic.check_root_exists(_parsed(data))
-    assert any("root" in v.lower() for v in violations)
+    assert any("root" in v.message.lower() for v in violations)

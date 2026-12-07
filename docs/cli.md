@@ -14,7 +14,11 @@ Every command that reads a problem definition takes an optional path to the TOML
 
 ## Errors in JSON output
 
-A failed command exits with status 1, and its envelope has `"success": false` and one entry per problem in `errors`. Each entry has a stable `code` to branch on and a human-readable `message` that may change wording between releases. Warnings use the same shape.
+A failed command exits with status 1, and its envelope has `"success": false` and one entry per problem in `errors`. Each entry has a stable `code` to branch on and a human-readable `message` that may change wording between releases. When one TOML entry is at fault, `loc` gives its key path, such as `scenarios.sellar.constraints[0].variable` or `variables[2]`, with array indices in brackets and keys quoted as TOML would quote them. Warnings use the same shape.
+
+Validation reports every error it finds in a stage, one entry each. Structural errors stop validation before the semantic checks run, so the two never arrive together.
+
+### The TOML argument
 
 | `code` | When |
 |---|---|
@@ -23,10 +27,60 @@ A failed command exits with status 1, and its envelope has `"success": false` an
 | `ambiguous_toml` | No path given and several TOMLs in the current directory. |
 | `toml_not_found` | The TOML path doesn't exist. |
 | `toml_syntax` | The file isn't valid TOML. |
-| `toml_structure` | The TOML doesn't match the problem-definition schema. |
-| `toml_semantic` | The problem is inconsistent, for example two disciplines computing the same output. |
-| `unsupported` | The problem is valid but uses a feature gantry doesn't support yet, such as IDF or several root scenarios. |
-| `validation_warning` | A validation warning (in `warnings`, never `errors`). |
+
+### Structural errors
+
+The TOML doesn't match the problem-definition schema. `loc` always points at the offending key.
+
+| `code` | When |
+|---|---|
+| `missing_field` | A required key is missing. |
+| `unknown_field` | A key the schema doesn't know, often a typo. |
+| `wrong_type` | A value has the wrong type, such as a string where a number goes. |
+| `invalid_value` | A value has the right type but isn't allowed, such as a `dimension` below 1 or an unknown `operator`. |
+
+### Semantic errors
+
+The TOML is well-formed but the problem is inconsistent. Gantry's own checks run first; once they pass, gantry builds the problem in GEMSEO and reports what GEMSEO rejects (the `rejected_*` codes).
+
+| `code` | When |
+|---|---|
+| `ungeneratable_name` | A name can't become a Python identifier, such as one with no letters or digits. |
+| `reserved_name` | A variable name clashes with a name the generated grammar or IO classes already use. |
+| `duplicate_variable` | A variable is declared twice. |
+| `duplicate_output` | Several disciplines compute the same variable. No `loc`. |
+| `unknown_variable` | A discipline or scenario references an undeclared variable. |
+| `unknown_discipline` | A scenario lists a discipline or scenario that doesn't exist. |
+| `design_variable_without_default` | A design variable has no `default_value` to start the optimization from. |
+| `name_collision` | Two names become the same identifier, such as `my disc` and `My_Disc`. |
+| `module_name_collision` | Two names generate the same module file. No `loc`. |
+| `executor_name_collision` | Two scenarios need the same name in the generated executor. |
+| `formulation_mismatch` | A scenario nests scenarios without a bilevel formulation, or uses one without nesting any. |
+| `no_root_scenario` | Every scenario is nested in another. No `loc`. |
+| `non_scalar_objective` | An objective has a dimension above 1. |
+| `unused_variable` | A variable no discipline or scenario uses. |
+| `discipline_without_inputs` | A discipline has no inputs. |
+| `design_variable_is_output` | A design variable is computed by a discipline of its scenario. |
+| `rejected_variable` | GEMSEO rejects a variable's bounds or default value. |
+| `rejected_scenario` | GEMSEO can't build a scenario, for example because its objective isn't an output. |
+| `rejected_constraint` | GEMSEO rejects a constraint. |
+| `rejected_observable` | GEMSEO rejects an observable. |
+| `unsupported` | The problem is valid but uses a feature gantry doesn't support yet, such as IDF or several root scenarios. Reported alone. |
+
+### Validation warnings
+
+These arrive in `warnings`, never `errors`.
+
+| `code` | When |
+|---|---|
+| `discipline_without_outputs` | A discipline computes nothing. |
+| `missing_unit` | A variable has no `unit`. Set it to `""` to silence the warning. |
+| `equal_bounds` | A variable's lower and upper bounds are equal for some component, which pins it. |
+
+### Command options and output targets
+
+| `code` | When |
+|---|---|
 | `invalid_lib_name` | `build --lib-name` isn't a valid Python package name. |
 | `target_exists` | A write-once command would overwrite a file; pass `--force`. |
 | `lib_not_found` | `scaffold` can't find the built `lib/` package. |
@@ -35,8 +89,6 @@ A failed command exits with status 1, and its envelope has `"success": false` an
 | `n2_too_few_disciplines` | `diagram n2` on a problem with fewer than two disciplines. |
 | `xdsm_no_scenarios` | `diagram xdsm` on a problem with no scenarios. |
 | `internal` | Anything unexpected. Please report it. |
-
-Structural and semantic errors currently arrive as one entry each, with every problem in the message.
 
 ## Commands
 
