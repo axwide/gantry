@@ -27,7 +27,7 @@ Issues, milestones and planning live in the private repository `axwide/gantry-in
 
 Do new work on the `claude/...` branch the session gives you. It's exempt from the Conventional Branch naming rule in the contributor guide. If a task names an existing branch, such as an open PR's head, commit and push there instead. Never force-push, and never push to `main`.
 
-Since the branch name doesn't carry the issue number, put the reference in the PR title or body, e.g. `Refs axwide/gantry-internal#53`.
+Since the branch name doesn't carry the issue number, put the reference in the PR body. When the PR solves the issue, write `Closes axwide/gantry-internal#53`, so merging closes it. Use `Refs axwide/gantry-internal#53` only for partial work that leaves the issue open.
 
 ## Pull request titles
 

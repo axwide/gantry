@@ -4,7 +4,8 @@ Conventional Commit, e.g. "feat: support vector objectives".
 Delete any section that doesn't apply.
 -->
 
-Refs axwide/gantry-internal#
+<!-- "Closes" when this PR solves the issue, "Refs" for partial work. -->
+Closes axwide/gantry-internal#
 
 ## What changes and why
 
