@@ -80,11 +80,11 @@ key = "value"
 
 
 def test_structural_error_without_location() -> None:
-    from gemseo_gantry.validation.pipeline import _structural_diagnostic
+    from gemseo_gantry.validation.pipeline import _structural_diagnostics
 
     error = {"loc": (), "msg": "Value error, something bad", "type": "value_error"}
-    diagnostic = _structural_diagnostic(error)  # type: ignore[arg-type]
-    assert diagnostic == Diagnostic(DiagnosticCode.INVALID_VALUE, "something bad")
+    diagnostics = _structural_diagnostics([error])  # type: ignore[list-item]
+    assert diagnostics == [Diagnostic(DiagnosticCode.INVALID_VALUE, "something bad")]
 
 
 _STRUCTURE_BASE = """
@@ -120,6 +120,21 @@ data_type = "float"
         ),
         pytest.param(
             "dimension = 0", DiagnosticCode.INVALID_VALUE, "variables[1].dimension"
+        ),
+        pytest.param(
+            "dimension = 1.5", DiagnosticCode.WRONG_TYPE, "variables[1].dimension"
+        ),
+        pytest.param(
+            "dimension = 1\nlower_bound = 'abc'",
+            DiagnosticCode.WRONG_TYPE,
+            "variables[1].lower_bound",
+            id="value fitting no member of a union",
+        ),
+        pytest.param(
+            "dimension = 2\ndefault_value = [1.0, 'a']",
+            DiagnosticCode.WRONG_TYPE,
+            "variables[1].default_value[1]",
+            id="bad item in the list member of a union",
         ),
     ],
 )

@@ -157,5 +157,22 @@ def toml_path(*parts: str | int) -> str:
     return path
 
 
+# Escapes of a TOML basic string, other than the \uXXXX form used below.
+_ESCAPES = {
+    "\\": "\\\\",
+    '"': '\\"',
+    "\b": "\\b",
+    "\t": "\\t",
+    "\n": "\\n",
+    "\f": "\\f",
+    "\r": "\\r",
+}
+
+
 def _escape(key: str) -> str:
-    return key.replace("\\", "\\\\").replace('"', '\\"')
+    """Escape a key as the content of a TOML basic string."""
+    return "".join(
+        _ESCAPES.get(c)
+        or (f"\\u{ord(c):04X}" if ord(c) < 0x20 or ord(c) == 0x7F else c)
+        for c in key
+    )

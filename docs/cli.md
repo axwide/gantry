@@ -14,7 +14,7 @@ Every command that reads a problem definition takes an optional path to the TOML
 
 ## Errors in JSON output
 
-A failed command exits with status 1, and its envelope has `"success": false` and one entry per problem in `errors`. Each entry has a stable `code` to branch on and a human-readable `message` that may change wording between releases. When one TOML entry is at fault, `loc` gives its key path, such as `scenarios.sellar.constraints[0].variable` or `variables[2]`, with array indices in brackets and keys quoted as TOML would quote them. Warnings use the same shape.
+A failed command exits with status 1, and its envelope has `"success": false` and one entry per problem in `errors`. Each entry has a stable `code` to branch on and a human-readable `message` that may change wording between releases. When one TOML entry is at fault, `loc` gives its key path, such as `scenarios.sellar.constraints[0].variable` or `variables[2]`, with zero-based array indices in brackets (`variables[2]` is the third `[[variables]]` entry) and keys quoted as TOML would quote them. Warnings use the same shape.
 
 Validation reports every error it finds in a stage, one entry each. Structural errors stop validation before the semantic checks run, so the two never arrive together.
 
@@ -30,13 +30,13 @@ Validation reports every error it finds in a stage, one entry each. Structural e
 
 ### Structural errors
 
-The TOML doesn't match the problem-definition schema. `loc` always points at the offending key.
+The TOML doesn't match the problem-definition schema. `loc` always points at the offending key. A value that fits none of a field's accepted types, such as a bound that's neither a number nor a list of numbers, is one error.
 
 | `code` | When |
 |---|---|
 | `missing_field` | A required key is missing. |
 | `unknown_field` | A key the schema doesn't know, often a typo. |
-| `wrong_type` | A value has the wrong type, such as a string where a number goes. |
+| `wrong_type` | A value has the wrong type, such as a string where a number goes, or a fraction where an integer goes. |
 | `invalid_value` | A value has the right type but isn't allowed, such as a `dimension` below 1 or an unknown `operator`. |
 
 ### Semantic errors
@@ -65,7 +65,12 @@ The TOML is well-formed but the problem is inconsistent. Gantry's own checks run
 | `rejected_scenario` | GEMSEO can't build a scenario, for example because its objective isn't an output. |
 | `rejected_constraint` | GEMSEO rejects a constraint. |
 | `rejected_observable` | GEMSEO rejects an observable. |
-| `unsupported` | The problem is valid but uses a feature gantry doesn't support yet, such as IDF or several root scenarios. Reported alone. |
+
+### Unsupported features
+
+| `code` | When |
+|---|---|
+| `unsupported` | The problem is valid but uses a feature gantry doesn't support yet, such as IDF or several root scenarios. Reported alone, without a `loc`. |
 
 ### Validation warnings
 

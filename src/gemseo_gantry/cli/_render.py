@@ -54,6 +54,8 @@ def _validation_title(code: DiagnosticCode) -> str | None:
         return "Structural error"
     if code in SEMANTIC_CODES:
         return "Semantic error"
+    if code is DiagnosticCode.UNSUPPORTED:
+        return "Unsupported feature"
     return None
 
 

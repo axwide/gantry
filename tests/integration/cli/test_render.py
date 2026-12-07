@@ -247,3 +247,27 @@ def test_emit_human_schema_success_uses_schema_artifact() -> None:
     out = buf.getvalue()
     assert "Files created" in out
     assert "problem.schema.json" in out
+
+
+def test_emit_human_validate_unsupported_feature() -> None:
+    from gemseo_gantry.cli._render import emit_human
+    from gemseo_gantry.cli._result import (
+        CliResult,
+        Diagnostic,
+        DiagnosticCode,
+        Invocation,
+    )
+
+    console, buf = _console()
+    emit_human(
+        CliResult(
+            invocation=Invocation(command=["validate"], params={"toml": "p.toml"}),
+            success=False,
+            errors=[Diagnostic(DiagnosticCode.UNSUPPORTED, "IDF is not supported")],
+        ),
+        console,
+    )
+    out = buf.getvalue()
+    assert "Unsupported feature" in out
+    assert "IDF is not supported" in out
+    assert "p.toml is invalid" in out

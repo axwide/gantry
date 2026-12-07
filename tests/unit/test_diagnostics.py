@@ -19,6 +19,9 @@ from gemseo_gantry.diagnostics import (
         ),
         pytest.param(("scenarios", 'a"b'), r'scenarios."a\"b"', id="escaped quote"),
         pytest.param(("scenarios", "sub-1"), "scenarios.sub-1", id="bare dash"),
+        pytest.param(
+            ("scenarios", "a\tb\x01"), r'scenarios."a\tb\u0001"', id="control"
+        ),
     ],
 )
 def test_toml_path(parts, expected):
