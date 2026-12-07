@@ -6,6 +6,7 @@ the scenario modules.
 """
 
 import json
+import math
 import subprocess
 from collections.abc import Iterable
 from pathlib import Path
@@ -13,7 +14,12 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 
 from gemseo_gantry.artifacts import ArtifactKind, GeneratedArtifact
-from gemseo_gantry.model.data_model import DataType, ProblemDefinition, Variable
+from gemseo_gantry.model.data_model import (
+    ADD_VARIABLE_METHODS,
+    DataType,
+    ProblemDefinition,
+    Variable,
+)
 from gemseo_gantry.naming import (
     DESIGN_SPACE_FILENAME,
     constructor_name,
@@ -142,15 +148,11 @@ def generate_variables(
     return [GeneratedArtifact(out, ArtifactKind.VARIABLES)]
 
 
-# The DesignSpace method that adds each data type gantry generates.
-_ADD_VARIABLE_METHODS: dict[DataType, str] = {
-    DataType.REAL: "add_real_variable",
-    DataType.INTEGER: "add_integer_variable",
-}
-
-
 def _number_literal(value: float, data_type: DataType) -> str:
     """Write a TOML number as Python source, as an int for an integer variable."""
+    if math.isinf(value):
+        # repr gives the bare name inf, which isn't defined in the generated code.
+        return 'float("inf")' if value > 0 else 'float("-inf")'
     if data_type is DataType.INTEGER and float(value).is_integer():
         return str(int(value))
     return repr(float(value))
@@ -199,8 +201,11 @@ def generate_design_space(
     variables = [
         {
             "name": var.name,
-            "description": _display_description(var.description, var.unit),
-            "method": _ADD_VARIABLE_METHODS[var.data_type],
+            # One comment line per line, so a multi-line description stays a comment.
+            "comment_lines": _display_description(
+                var.description, var.unit
+            ).splitlines(),
+            "method": ADD_VARIABLE_METHODS[var.data_type],
             "args": _add_variable_args(var),
         }
         for var in problem.design_variables

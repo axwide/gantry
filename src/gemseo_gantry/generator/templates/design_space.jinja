@@ -15,9 +15,9 @@ class ProblemDesignSpace(DesignSpace):
         """Add the design variables."""
         super().__init__()
 {%- for var in variables %}
-{%- if var.description %}
-        # {{ var.description }}
-{%- endif %}
+{%- for line in var.comment_lines %}
+        #{% if line %} {{ line }}{% endif %}
+{%- endfor %}
         self.{{ var.method }}(
             Var.{{ var.name|upper }},
 {%- for arg in var.args %}

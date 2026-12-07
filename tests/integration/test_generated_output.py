@@ -225,6 +225,67 @@ def test_integer_design_variable_is_an_integer_variable(temp_generated_dir):
     np.testing.assert_array_equal(ds.get_upper_bounds(["n"]), [10, 20])
 
 
+@pytest.mark.parametrize("data_type", [DataType.REAL, DataType.INTEGER])
+def test_design_space_explicit_infinite_bounds_build(temp_generated_dir, data_type):
+    """A TOML -inf/inf bound, scalar or in a list, generates importable code."""
+    from gemseo_gantry.model.data_model import (
+        Discipline,
+        ProblemDefinition,
+        Variable,
+    )
+
+    problem = ProblemDefinition(
+        variables=[
+            Variable(
+                name="x",
+                data_type=data_type,
+                dimension=2,
+                lower_bound=-np.inf,
+                upper_bound=[10.0, np.inf],
+                default_value=1.0,
+                is_design_variable=True,
+            ),
+        ],
+        disciplines=[
+            Discipline(name="disc1", module="disc1", inputs=["x"], outputs=["y"])
+        ],
+    )
+
+    ds = _generated_design_space(problem, temp_generated_dir)
+    np.testing.assert_array_equal(ds.get_lower_bounds(["x"]), [-np.inf, -np.inf])
+    np.testing.assert_array_equal(ds.get_upper_bounds(["x"]), [10.0, np.inf])
+
+
+def test_design_space_multiline_description_stays_a_comment(temp_generated_dir):
+    """Every line of a multi-line description is commented, so the module builds."""
+    from gemseo_gantry.model.data_model import (
+        Discipline,
+        ProblemDefinition,
+        Variable,
+    )
+
+    problem = ProblemDefinition(
+        variables=[
+            Variable(
+                name="x",
+                description="First line\n\nthird line",
+                data_type=DataType.REAL,
+                dimension=1,
+                default_value=1.0,
+                is_design_variable=True,
+            ),
+        ],
+        disciplines=[
+            Discipline(name="disc1", module="disc1", inputs=["x"], outputs=["y"])
+        ],
+    )
+
+    ds = _generated_design_space(problem, temp_generated_dir)
+    assert list(ds.variables) == ["x"]
+    source = (temp_generated_dir / "design_space.py").read_text(encoding="utf-8")
+    assert "        # First line\n        #\n        # third line\n" in source
+
+
 # -- Scenario structural --------------------------------------------------------
 
 

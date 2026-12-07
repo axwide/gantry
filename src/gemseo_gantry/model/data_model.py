@@ -33,7 +33,17 @@ class DataType(StrEnum):
     RANDOM = "random"
 
 
-GENERATABLE_DATA_TYPES = frozenset({DataType.REAL, DataType.INTEGER})
+ADD_VARIABLE_METHODS: dict[DataType, str] = {
+    DataType.REAL: "add_real_variable",
+    DataType.INTEGER: "add_integer_variable",
+}
+"""The ``DesignSpace`` method that adds a variable of each type gantry generates.
+
+The generated design space and validation both call these, so validation checks
+what the generated code will do.
+"""
+
+GENERATABLE_DATA_TYPES = frozenset(ADD_VARIABLE_METHODS)
 """The data types gantry generates code for. Validation rejects the others."""
 
 

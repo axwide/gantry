@@ -18,24 +18,17 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any
 
 from gemseo import create_design_space, create_scenario
-from gemseo.enum import VariableType
 from gemseo.scenario import MDOScenario
 from gemseo.space import DesignSpace
 from gemseo.util.discipline import DummyDiscipline
 from pydantic import ValidationError
 
-from ..model.data_model import Constraint, DataType
+from ..model.data_model import ADD_VARIABLE_METHODS, Constraint
 from ..parser.toml_data_model import TomlProblemDefinition, TomlScenario
 from .semantic import resolve, resolve_formulation
-
-# GEMSEO's variable type for each gantry data type.
-_VARIABLE_TYPES: dict[DataType, Literal[VariableType.REAL, VariableType.INTEGER]] = {
-    DataType.REAL: VariableType.REAL,
-    DataType.INTEGER: VariableType.INTEGER,
-}
 
 
 @dataclass
@@ -75,6 +68,8 @@ def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpa
     """
     space = create_design_space()
     for var in parsed.variables:
+        # The same method the generated design space calls for this type.
+        add_variable = getattr(space, ADD_VARIABLE_METHODS[var.data_type])
         settings = {
             name: value
             for name, value in (
@@ -85,19 +80,12 @@ def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpa
             if value is not None
         }
         try:
-            space.add_variable(
-                var.name,
-                size=var.dimension,
-                type_=_VARIABLE_TYPES[var.data_type],
-                **settings,
-            )
+            add_variable(var.name, size=var.dimension, **settings)
         except (ValueError, TypeError) as exc:
             report.errors.append(f"Variable {var.name!r}: {_message(exc)}")
             # A stand-in without the rejected bounds and default, so the
             # scenarios using the variable still get built and checked.
-            space.add_variable(
-                var.name, size=var.dimension, type_=_VARIABLE_TYPES[var.data_type]
-            )
+            add_variable(var.name, size=var.dimension)
     return space
 
 
