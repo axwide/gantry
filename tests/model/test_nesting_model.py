@@ -24,7 +24,7 @@ def _scenario(
 
 def _problem(scenarios):
     return ProblemDefinition(
-        variables=[Variable(name="x", data_type="float", dimension=1)],
+        variables=[Variable(name="x", data_type="real", dimension=1)],
         disciplines=[
             Discipline(name="DiscA", module="disc_a", inputs=["x"], outputs=["obj"])
         ],

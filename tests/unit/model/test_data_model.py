@@ -23,7 +23,7 @@ def test_variable_rejects_leading_digit_name():
     from gemseo_gantry.model.data_model import Variable
 
     with pytest.raises(ValidationError, match="valid Python identifier"):
-        Variable(name="3dof", unit="m", data_type="float", dimension=1)
+        Variable(name="3dof", unit="m", data_type="real", dimension=1)
 
 
 def test_variable_rejects_keyword_name():
@@ -32,7 +32,7 @@ def test_variable_rejects_keyword_name():
     from gemseo_gantry.model.data_model import Variable
 
     with pytest.raises(ValidationError, match="valid Python identifier"):
-        Variable(name="class", unit="m", data_type="float", dimension=1)
+        Variable(name="class", unit="m", data_type="real", dimension=1)
 
 
 def test_variable_rejects_empty_name():
@@ -41,7 +41,7 @@ def test_variable_rejects_empty_name():
     from gemseo_gantry.model.data_model import Variable
 
     with pytest.raises(ValidationError, match="valid Python identifier"):
-        Variable(name="", unit="m", data_type="float", dimension=1)
+        Variable(name="", unit="m", data_type="real", dimension=1)
 
 
 def test_discipline_rejects_leading_digit_name():
@@ -56,7 +56,7 @@ def test_discipline_rejects_leading_digit_name():
 def test_variable_accepts_sanitized_name():
     from gemseo_gantry.model.data_model import Variable
 
-    v = Variable(name="_3dof", unit="m", data_type="float", dimension=1)
+    v = Variable(name="_3dof", unit="m", data_type="real", dimension=1)
     assert v.name == "_3dof"
 
 
@@ -66,9 +66,9 @@ def test_problem_definition_without_explicit_relations():
 
     variables = [
         Variable(
-            name="x", unit="m", data_type="float", dimension=1, is_design_variable=True
+            name="x", unit="m", data_type="real", dimension=1, is_design_variable=True
         ),
-        Variable(name="y", unit="m", data_type="float", dimension=1),
+        Variable(name="y", unit="m", data_type="real", dimension=1),
     ]
     disciplines = [
         Discipline(name="disc1", module="disc1", inputs=["x"], outputs=["y"])
@@ -86,10 +86,10 @@ def test_problem_definition_accepts_any_structure():
 
     variables = [
         Variable(
-            name="x", unit="m", data_type="float", dimension=1, is_design_variable=True
+            name="x", unit="m", data_type="real", dimension=1, is_design_variable=True
         ),
-        Variable(name="y", unit="m", data_type="float", dimension=1),
-        Variable(name="z", unit="m", data_type="float", dimension=1),
+        Variable(name="y", unit="m", data_type="real", dimension=1),
+        Variable(name="z", unit="m", data_type="real", dimension=1),
     ]
     disciplines = [
         Discipline(name="disc1", module="disc1", inputs=["x", "z"], outputs=["y"]),
@@ -107,7 +107,7 @@ def test_variable_is_design_variable_flag():
     dv = Variable(
         name="x",
         unit="m",
-        data_type="float",
+        data_type="real",
         dimension=1,
         lower_bound=0.0,
         upper_bound=10.0,
@@ -119,7 +119,7 @@ def test_variable_is_design_variable_flag():
     assert dv.upper_bound == 10.0
     assert dv.default_value == 5.0
 
-    plain = Variable(name="y", unit="m", data_type="float", dimension=1)
+    plain = Variable(name="y", unit="m", data_type="real", dimension=1)
     assert plain.is_design_variable is False
 
 
@@ -131,14 +131,14 @@ def test_design_space_property():
         Variable(
             name="x",
             unit="m",
-            data_type="float",
+            data_type="real",
             dimension=1,
             lower_bound=0.0,
             upper_bound=10.0,
             default_value=5.0,
             is_design_variable=True,
         ),
-        Variable(name="y", unit="m", data_type="float", dimension=1),
+        Variable(name="y", unit="m", data_type="real", dimension=1),
     ]
     disciplines = [
         Discipline(name="disc1", module="disc1", inputs=["x"], outputs=["y"])
@@ -164,12 +164,12 @@ def test_design_space_property_maps_missing_bounds_to_infinity():
         Variable(
             name="x",
             unit="m",
-            data_type="float",
+            data_type="real",
             dimension=1,
             default_value=5.0,
             is_design_variable=True,
         ),  # no bounds
-        Variable(name="y", unit="m", data_type="float", dimension=1),
+        Variable(name="y", unit="m", data_type="real", dimension=1),
     ]
     disciplines = [
         Discipline(name="disc1", module="disc1", inputs=["x"], outputs=["y"])
@@ -187,7 +187,7 @@ def test_design_space_empty_when_no_design_variables():
     """design_space is empty when no variables are flagged as design variables."""
     from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
 
-    variables = [Variable(name="y", unit="m", data_type="float", dimension=1)]
+    variables = [Variable(name="y", unit="m", data_type="real", dimension=1)]
     disciplines = [
         Discipline(name="disc1", module="disc1", inputs=["y"], outputs=["y"])
     ]
@@ -212,7 +212,7 @@ def test_multiple_scenarios_valid():
         Variable,
     )
 
-    variables = [Variable(name="x", unit="m", data_type="float", dimension=1)]
+    variables = [Variable(name="x", unit="m", data_type="real", dimension=1)]
     disciplines = [
         Discipline(name="D1", module="d1", inputs=["x"], outputs=["x"]),
         Discipline(name="D2", module="d2", inputs=["x"], outputs=["x"]),
@@ -306,7 +306,7 @@ def test_scenario_references_other_scenario_as_discipline():
         Variable,
     )
 
-    variables = [Variable(name="x", unit="m", data_type="float", dimension=1)]
+    variables = [Variable(name="x", unit="m", data_type="real", dimension=1)]
     disciplines = [Discipline(name="D1", module="d1", inputs=["x"], outputs=["x"])]
     sub = Scenario(
         name="ScenarioA",
@@ -337,7 +337,7 @@ def test_variable_accepts_list_bounds_and_default():
 
     v = Variable(
         name="x",
-        data_type="float",
+        data_type="real",
         dimension=3,
         lower_bound=[0.0, 1.0, 2.0],
         upper_bound=[10.0, 11.0, 12.0],
@@ -351,56 +351,56 @@ def test_variable_accepts_list_bounds_and_default():
 def test_lower_bounds_broadcasts_scalar():
     from gemseo_gantry.model.data_model import Variable
 
-    v = Variable(name="x", data_type="float", dimension=3, lower_bound=2.0)
+    v = Variable(name="x", data_type="real", dimension=3, lower_bound=2.0)
     assert v.lower_bounds() == [2.0, 2.0, 2.0]
 
 
 def test_lower_bounds_passes_through_list():
     from gemseo_gantry.model.data_model import Variable
 
-    v = Variable(name="x", data_type="float", dimension=3, lower_bound=[1.0, 2.0, 3.0])
+    v = Variable(name="x", data_type="real", dimension=3, lower_bound=[1.0, 2.0, 3.0])
     assert v.lower_bounds() == [1.0, 2.0, 3.0]
 
 
 def test_lower_bounds_none_stays_none():
     from gemseo_gantry.model.data_model import Variable
 
-    v = Variable(name="x", data_type="float", dimension=3)
+    v = Variable(name="x", data_type="real", dimension=3)
     assert v.lower_bounds() is None
 
 
 def test_upper_bounds_broadcasts_scalar():
     from gemseo_gantry.model.data_model import Variable
 
-    v = Variable(name="x", data_type="float", dimension=2, upper_bound=5.0)
+    v = Variable(name="x", data_type="real", dimension=2, upper_bound=5.0)
     assert v.upper_bounds() == [5.0, 5.0]
 
 
 def test_default_values_broadcasts_scalar():
     from gemseo_gantry.model.data_model import Variable
 
-    v = Variable(name="x", data_type="float", dimension=2, default_value=1.5)
+    v = Variable(name="x", data_type="real", dimension=2, default_value=1.5)
     assert v.default_values() == [1.5, 1.5]
 
 
 def test_default_values_broadcasts_one_element_list():
     from gemseo_gantry.model.data_model import Variable
 
-    v = Variable(name="x", data_type="float", dimension=3, default_value=[1.5])
+    v = Variable(name="x", data_type="real", dimension=3, default_value=[1.5])
     assert v.default_values() == [1.5, 1.5, 1.5]
 
 
 def test_one_element_bound_list_is_not_broadcast():
     from gemseo_gantry.model.data_model import Variable
 
-    v = Variable(name="x", data_type="float", dimension=2, lower_bound=[1.5])
+    v = Variable(name="x", data_type="real", dimension=2, lower_bound=[1.5])
     assert v.lower_bounds() == [1.5]
 
 
 def test_default_values_none_stays_none():
     from gemseo_gantry.model.data_model import Variable
 
-    v = Variable(name="x", data_type="float", dimension=2)
+    v = Variable(name="x", data_type="real", dimension=2)
     assert v.default_values() is None
 
 
@@ -411,7 +411,7 @@ def test_design_space_emits_one_row_per_element_for_vector_variable():
         variables=[
             Variable(
                 name="x",
-                data_type="float",
+                data_type="real",
                 dimension=3,
                 lower_bound=[0.0, 1.0, 2.0],
                 upper_bound=[10.0, 11.0, 12.0],
@@ -437,7 +437,7 @@ def test_design_space_scalar_variable_emits_one_row():
         variables=[
             Variable(
                 name="x",
-                data_type="float",
+                data_type="real",
                 dimension=1,
                 lower_bound=0.0,
                 upper_bound=10.0,
@@ -465,7 +465,7 @@ def test_design_space_broadcasts_scalar_bound_on_vector_variable():
         variables=[
             Variable(
                 name="x",
-                data_type="float",
+                data_type="real",
                 dimension=2,
                 lower_bound=0.0,  # scalar, broadcasts
                 upper_bound=[5.0, 6.0],  # list

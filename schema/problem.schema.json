@@ -1,9 +1,9 @@
 {
   "$defs": {
     "DataType": {
-      "description": "The data type of a variable's elements.",
+      "description": "The data type of a variable's elements, named as in GEMSEO's design space.",
       "enum": [
-        "float",
+        "real",
         "integer"
       ],
       "title": "DataType",
@@ -168,9 +168,11 @@
           "title": "Unit"
         },
         "data_type": {
-          "$ref": "#/$defs/DataType"
+          "$ref": "#/$defs/DataType",
+          "default": "real"
         },
         "dimension": {
+          "default": 1,
           "minimum": 1,
           "title": "Dimension",
           "type": "integer"
@@ -243,9 +245,7 @@
         }
       },
       "required": [
-        "name",
-        "data_type",
-        "dimension"
+        "name"
       ],
       "title": "TomlVariable",
       "type": "object"

@@ -125,7 +125,7 @@ outputs = ["drag"]
 [[variables]]
 name             = "ballistic_coefficient"
 unit             = "kg/m2"
-data_type        = "float"
+data_type        = "real"
 dimension        = 1
 lower_bound      = 0.01
 upper_bound      = 1.0
@@ -134,7 +134,7 @@ default_value    = 0.1
 [[variables]]
 name      = "drag"
 unit      = "N"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """
 
@@ -146,7 +146,7 @@ outputs = ["drag"]
 [[variables]]
 name             = "mass"
 unit             = "kg"
-data_type        = "float"
+data_type        = "real"
 dimension        = 1
 lower_bound      = 1.0
 upper_bound      = 100.0
@@ -155,21 +155,21 @@ default_value    = 10.0
 [[variables]]
 name      = "Cd"
 unit      = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 2.2
 
 [[variables]]
 name      = "area"
 unit      = "m2"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.1
 
 [[variables]]
 name      = "drag"
 unit      = "N"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """
 
@@ -251,7 +251,7 @@ outputs = ["drag"]
 [[variables]]
 name             = "BC"
 unit             = "kg/m2"
-data_type        = "float"
+data_type        = "real"
 dimension        = 1
 lower_bound      = 0.01
 upper_bound      = 1.0
@@ -260,7 +260,7 @@ default_value    = 0.1
 [[variables]]
 name      = "drag"
 unit      = "N"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """
 
@@ -342,7 +342,7 @@ outputs = ["force"]
 [[variables]]
 name      = "force"
 unit      = "N"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """
 # "altitude" is referenced as a discipline input but not defined in [[variables]].

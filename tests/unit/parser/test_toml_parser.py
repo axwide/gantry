@@ -340,8 +340,8 @@ inputs = ["x"]
 outputs = ["y"]
 
 [[variables]]
-name = "x"
-# missing unit, data_type, dimension
+unit = "m"
+# missing name
 """
     toml_file = tmp_path / "invalid_variables.toml"
     toml_file.write_text(toml_content)
@@ -362,7 +362,7 @@ outputs = ["y"]
 [[variables]]
 name = "x"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 is_design_variable = true
 

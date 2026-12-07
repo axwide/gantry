@@ -29,8 +29,8 @@ class TomlVariable(BaseModel):
 
     name: str
     unit: str | None = None
-    data_type: DataType
-    dimension: int = Field(ge=1)
+    data_type: DataType = DataType.REAL
+    dimension: int = Field(default=1, ge=1)
     description: str | None = None
     lower_bound: float | list[float] | None = None
     upper_bound: float | list[float] | None = None

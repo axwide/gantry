@@ -31,8 +31,8 @@ def _inv(path: Path):
 
 VALID_TOML = (
     '[disciplines.drag]\ninputs = ["h"]\noutputs = ["duty_cycle"]\n\n'
-    '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "float"\ndimension = 1\n\n'
-    '[[variables]]\nname = "duty_cycle"\nunit = "-"\ndata_type = "float"\ndimension = 1\n'
+    '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+    '[[variables]]\nname = "duty_cycle"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
 )
 
 
@@ -133,16 +133,16 @@ def test_no_disciplines_returns_1(tmp_path: Path) -> None:
 
 # Declares h and duty_cycle, so a TOML that adds it fails only on its own error.
 _VARIABLES = (
-    "[[variables]]\nname = 'h'\nunit = 'm'\ndata_type = 'float'\ndimension = 1\n"
-    "[[variables]]\nname = 'duty_cycle'\nunit = '-'\ndata_type = 'float'\n"
+    "[[variables]]\nname = 'h'\nunit = 'm'\ndata_type = 'real'\ndimension = 1\n"
+    "[[variables]]\nname = 'duty_cycle'\nunit = '-'\ndata_type = 'real'\n"
     "dimension = 1\n"
 )
 
 _SINGLE_ERROR_TOML = (
     "[disciplines.drag]\ninputs = ['h']\noutputs = ['dup']\n"
     "[disciplines.power]\ninputs = ['h']\noutputs = ['dup']\n"  # double output: one error
-    "[[variables]]\nname = 'h'\nunit = '-'\ndata_type = 'float'\ndimension = 1\n"
-    "[[variables]]\nname = 'dup'\nunit = '-'\ndata_type = 'float'\ndimension = 1\n"
+    "[[variables]]\nname = 'h'\nunit = '-'\ndata_type = 'real'\ndimension = 1\n"
+    "[[variables]]\nname = 'dup'\nunit = '-'\ndata_type = 'real'\ndimension = 1\n"
 )
 
 
@@ -273,8 +273,8 @@ def test_watch_monitors_parent_directory_not_file(tmp_path: Path) -> None:
     toml = tmp_path / "problem.toml"
     toml.write_text(
         '[disciplines.drag]\ninputs = ["h"]\noutputs = ["f"]\n\n'
-        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "float"\ndimension = 1\n\n'
-        '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "float"\ndimension = 1\n'
+        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+        '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
     )
     con, _ = _console()
     watched_first_arg = None
@@ -318,8 +318,8 @@ def test_watch_json_emits_ndjson(tmp_path: Path) -> None:
 _WARNING_TOML = (
     '[disciplines.drag]\ninputs = ["h"]\noutputs = ["f"]\n\n'
     '[disciplines.sink]\ninputs = ["f"]\noutputs = []\n\n'
-    '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "float"\ndimension = 1\n\n'
-    '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "float"\ndimension = 1\n'
+    '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+    '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
 )
 
 
@@ -342,9 +342,9 @@ def test_validate_output_escapes_brackets_in_messages(tmp_path: Path) -> None:
     toml = tmp_path / "problem.toml"
     toml.write_text(
         '[disciplines.drag]\ninputs = ["h"]\noutputs = ["f"]\n\n'
-        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "float"\ndimension = 1\n\n'
-        '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "float"\ndimension = 1\n\n'
-        '[[variables]]\nname = "orphan"\nunit = "-"\ndata_type = "float"\ndimension = 1\n'
+        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+        '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "real"\ndimension = 1\n\n'
+        '[[variables]]\nname = "orphan"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
     )
     con, out = _console()
     from gemseo_gantry.cli.validate import _run
