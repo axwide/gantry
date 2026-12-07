@@ -31,14 +31,14 @@ def _problem():
         variables=[
             Variable(
                 name="x",
-                data_type="float",
+                data_type="real",
                 dimension=1,
                 lower_bound=0.0,
                 upper_bound=1.0,
                 default_value=0.5,
             ),
-            Variable(name="sub_obj", data_type="float", dimension=1),
-            Variable(name="obj", data_type="float", dimension=1),
+            Variable(name="sub_obj", data_type="real", dimension=1),
+            Variable(name="obj", data_type="real", dimension=1),
         ],
         disciplines=[
             Discipline(

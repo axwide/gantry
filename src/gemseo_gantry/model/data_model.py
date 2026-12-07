@@ -19,17 +19,10 @@ def _validate_identifier(v: str) -> str:
 
 
 class DataType(StrEnum):
-    """The data type of a variable's elements."""
+    """The data type of a variable's elements, named as in GEMSEO's design space."""
 
-    FLOAT = "float"
+    REAL = "real"
     INTEGER = "integer"
-
-
-# GEMSEO's name for each data type in a design space file.
-_DESIGN_SPACE_TYPES: dict[DataType, str] = {
-    DataType.FLOAT: "real",
-    DataType.INTEGER: "integer",
-}
 
 
 class FormulationType(StrEnum):
@@ -211,7 +204,7 @@ class ProblemDefinition(BaseModel):
                         "lower_bound": lower,
                         "value": value,
                         "upper_bound": upper,
-                        "type": _DESIGN_SPACE_TYPES[var.data_type],
+                        "type": var.data_type.value,
                     }
                 )
         return rows

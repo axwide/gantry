@@ -290,7 +290,7 @@ def test_generate_variables_includes_unit_in_docstring(tmp_path):
             Variable(
                 name="altitude",
                 unit="km",
-                data_type="float",
+                data_type="real",
                 dimension=1,
                 description="Orbit altitude",
             ),
@@ -311,7 +311,7 @@ def test_generate_variables_no_brackets_when_unit_absent(tmp_path):
             Variable(
                 name="altitude",
                 unit=None,
-                data_type="float",
+                data_type="real",
                 dimension=1,
                 description="Orbit altitude",
             ),
@@ -333,12 +333,12 @@ def test_generate_grammar_includes_unit_in_field_description(tmp_path):
             Variable(
                 name="x",
                 unit="m",
-                data_type="float",
+                data_type="real",
                 dimension=1,
                 description="Position",
             ),
             Variable(
-                name="y", unit="N", data_type="float", dimension=1, description="Force"
+                name="y", unit="N", data_type="real", dimension=1, description="Force"
             ),
         ],
         disciplines=[
@@ -357,7 +357,7 @@ def test_generate_grammar_unit_only_no_description(tmp_path):
 
     problem = ProblemDefinition(
         variables=[
-            Variable(name="x", unit="m", data_type="float", dimension=1),
+            Variable(name="x", unit="m", data_type="real", dimension=1),
         ],
         disciplines=[Discipline(name="disc", module="disc", inputs=["x"], outputs=[])],
     )
@@ -372,7 +372,7 @@ def test_generate_grammar_no_brackets_when_both_absent(tmp_path):
 
     problem = ProblemDefinition(
         variables=[
-            Variable(name="x", unit=None, data_type="float", dimension=1),
+            Variable(name="x", unit=None, data_type="real", dimension=1),
         ],
         disciplines=[Discipline(name="disc", module="disc", inputs=["x"], outputs=[])],
     )
@@ -390,7 +390,7 @@ def test_generate_grammar_vector_default_emits_full_array(tmp_path):
         variables=[
             Variable(
                 name="x",
-                data_type="float",
+                data_type="real",
                 dimension=3,
                 default_value=[1.0, 2.0, 3.0],
             ),
@@ -409,7 +409,7 @@ def test_generate_grammar_scalar_default_unchanged(tmp_path):
 
     problem = ProblemDefinition(
         variables=[
-            Variable(name="x", data_type="float", dimension=1, default_value=5.0),
+            Variable(name="x", data_type="real", dimension=1, default_value=5.0),
         ],
         disciplines=[Discipline(name="disc", module="disc", inputs=["x"])],
     )

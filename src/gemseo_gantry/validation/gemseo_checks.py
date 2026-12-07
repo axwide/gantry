@@ -34,7 +34,7 @@ from .semantic import resolve, resolve_formulation
 
 # GEMSEO's variable type for each gantry data type.
 _VARIABLE_TYPES: dict[DataType, Literal[VariableType.REAL, VariableType.INTEGER]] = {
-    DataType.FLOAT: VariableType.REAL,
+    DataType.REAL: VariableType.REAL,
     DataType.INTEGER: VariableType.INTEGER,
 }
 

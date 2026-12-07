@@ -25,7 +25,7 @@ objectives = [{ variable = "obj" }]
 
 [[variables]]
 name = "x"
-data_type = "float"
+data_type = "real"
 dimension = 1
 lower_bound = 0.0
 upper_bound = 1.0
@@ -33,12 +33,12 @@ default_value = 0.5
 
 [[variables]]
 name = "sub_obj"
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "obj"
-data_type = "float"
+data_type = "real"
 dimension = 1
 """
 

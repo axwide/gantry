@@ -60,8 +60,8 @@ def test_generate_disciplines_vector_output_uses_np_zeros(tmp_path):
 
     problem = ProblemDefinition(
         variables=[
-            Variable(name="x", data_type="float", dimension=1),
-            Variable(name="y", data_type="float", dimension=4),
+            Variable(name="x", data_type="real", dimension=1),
+            Variable(name="y", data_type="real", dimension=4),
         ],
         disciplines=[
             Discipline(name="Disc", module="disc", inputs=["x"], outputs=["y"])
@@ -497,8 +497,8 @@ def _conflict_problem(discipline: str, scenario: str):
 
     return ProblemDefinition(
         variables=[
-            Variable(name="x", data_type="float", dimension=1),
-            Variable(name="y", data_type="float", dimension=1),
+            Variable(name="x", data_type="real", dimension=1),
+            Variable(name="y", data_type="real", dimension=1),
         ],
         disciplines=[
             Discipline(

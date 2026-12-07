@@ -48,7 +48,7 @@ def _disc(inputs=(), outputs=()):
 
 
 def _var(
-    name, unit="m", data_type="float", dimension=1, lower_bound=None, upper_bound=None
+    name, unit="m", data_type="real", dimension=1, lower_bound=None, upper_bound=None
 ):
     return TomlVariable(
         name=name,
@@ -64,7 +64,7 @@ def _var_with_default(name, default, lower=None, upper=None):
     return TomlVariable(
         name=name,
         unit="m",
-        data_type="float",
+        data_type="real",
         dimension=1,
         default_value=default,
         lower_bound=lower,
@@ -688,8 +688,8 @@ def test_valid_toml_with_warning_returns_non_empty_warnings(tmp_path):
     p.write_text(
         '[disciplines.drag]\ninputs = ["h"]\noutputs = ["duty_cycle"]\n'
         '[disciplines.sink]\ninputs = ["duty_cycle"]\noutputs = []\n\n'
-        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "float"\ndimension = 1\n\n'
-        '[[variables]]\nname = "duty_cycle"\nunit = "-"\ndata_type = "float"\ndimension = 1\n'
+        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+        '[[variables]]\nname = "duty_cycle"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
     )
     from gemseo_gantry.validation import ValidationResult, validate_toml
 
@@ -836,7 +836,7 @@ def test_check_missing_units_no_warning_when_unit_set():
 
 
 def test_check_missing_units_warns_when_unit_is_none():
-    v = TomlVariable(name="x", data_type="float", dimension=1)  # unit=None
+    v = TomlVariable(name="x", data_type="real", dimension=1)  # unit=None
     parsed = _make(
         disciplines={"d": _disc(inputs=["x"])},
         variables=[v],
@@ -848,7 +848,7 @@ def test_check_missing_units_warns_when_unit_is_none():
 
 
 def test_check_missing_units_empty_string_suppresses_warning():
-    v = TomlVariable(name="x", unit="", data_type="float", dimension=1)
+    v = TomlVariable(name="x", unit="", data_type="real", dimension=1)
     parsed = _make(
         disciplines={"d": _disc(inputs=["x"])},
         variables=[v],
@@ -857,7 +857,7 @@ def test_check_missing_units_empty_string_suppresses_warning():
 
 
 def test_run_all_missing_unit_goes_to_warnings_not_errors():
-    v = TomlVariable(name="x", data_type="float", dimension=1)  # unit=None
+    v = TomlVariable(name="x", data_type="real", dimension=1)  # unit=None
     parsed = _make(
         disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
         variables=[v, _var("y")],

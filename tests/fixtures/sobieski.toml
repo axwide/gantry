@@ -57,7 +57,7 @@ objectives       = [{ variable = "y_4", maximize = true }]
 
 [[variables]]
 name = "x_1"
-data_type = "float"
+data_type = "real"
 dimension = 2
 lower_bound = [0.1, 0.75]
 upper_bound = [0.4, 1.25]
@@ -66,7 +66,7 @@ unit = ""
 
 [[variables]]
 name = "x_2"
-data_type = "float"
+data_type = "real"
 dimension = 1
 lower_bound = 0.75
 upper_bound = 1.25
@@ -75,7 +75,7 @@ unit = ""
 
 [[variables]]
 name = "x_3"
-data_type = "float"
+data_type = "real"
 dimension = 1
 lower_bound = 0.1
 upper_bound = 1.0
@@ -84,7 +84,7 @@ unit = ""
 
 [[variables]]
 name = "x_shared"
-data_type = "float"
+data_type = "real"
 dimension = 6
 lower_bound = [0.01, 30000.0, 1.4, 2.5, 40.0, 500.0]
 upper_bound = [0.09, 60000.0, 1.8, 8.5, 70.0, 1500.0]
@@ -93,133 +93,133 @@ unit = ""
 
 [[variables]]
 name = "y_1"
-data_type = "float"
+data_type = "real"
 dimension = 3
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_11"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_12"
-data_type = "float"
+data_type = "real"
 dimension = 2
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_14"
-data_type = "float"
+data_type = "real"
 dimension = 2
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_2"
-data_type = "float"
+data_type = "real"
 dimension = 3
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_21"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_23"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_24"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_3"
-data_type = "float"
+data_type = "real"
 dimension = 3
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_31"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_32"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_34"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "y_4"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "g_1"
-data_type = "float"
+data_type = "real"
 dimension = 7
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "g_2"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "g_3"
-data_type = "float"
+data_type = "real"
 dimension = 4
 default_value = 0.0
 unit = ""
 
 [[variables]]
 name = "c_0"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 2000.0
 unit = ""
 
 [[variables]]
 name = "c_1"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 25000.0
 unit = ""
 
 [[variables]]
 name = "c_2"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 6.0
 unit = ""
@@ -228,7 +228,7 @@ unit = ""
 # GEMSEO's Sobieski default for this constant. GEMSEO 6.3 ignored this input;
 # GEMSEO 7 uses it, so it must not be left at 0.
 name = "c_3"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 4360.0
 unit = ""
@@ -237,7 +237,7 @@ unit = ""
 # GEMSEO's Sobieski default for this constant. GEMSEO 6.3 ignored this input;
 # GEMSEO 7 uses it, so it must not be left at 0.
 name = "c_4"
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 0.01375
 unit = ""

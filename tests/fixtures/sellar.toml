@@ -35,7 +35,7 @@ value = 0.0
 [[variables]]
 name = "x_1"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 description = "Local design variable"
 lower_bound = 0.0
@@ -45,7 +45,7 @@ default_value = 1.0
 [[variables]]
 name = "z"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 2
 description = "Shared design variables"
 lower_bound = [-10.0, 0.0]
@@ -55,7 +55,7 @@ default_value = [4.0, 3.0]
 [[variables]]
 name = "y_1"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 description = "Coupling variable from sellar_1"
 default_value = 0.0
@@ -63,7 +63,7 @@ default_value = 0.0
 [[variables]]
 name = "y_2"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 description = "Coupling variable from sellar_2"
 default_value = 0.0
@@ -71,20 +71,20 @@ default_value = 0.0
 [[variables]]
 name = "obj"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 description = "x_1^2 + z_2 + y_1^2 + exp(-y_2)"
 
 [[variables]]
 name = "c_1"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 description = "3.16 - y_1^2, feasible when <= 0"
 
 [[variables]]
 name = "c_2"
 unit = "-"
-data_type = "float"
+data_type = "real"
 dimension = 1
 description = "y_2 - 24, feasible when <= 0"

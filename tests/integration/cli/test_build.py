@@ -167,8 +167,8 @@ def test_build_output_message_is_rich_specific(tmp_path):
 _WARNING_TOML = (
     '[disciplines.drag]\ninputs = ["h"]\noutputs = ["f"]\n\n'
     '[disciplines.sink]\ninputs = ["f"]\noutputs = []\n\n'
-    '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "float"\ndimension = 1\n\n'
-    '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "float"\ndimension = 1\n'
+    '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+    '[[variables]]\nname = "f"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
 )
 
 

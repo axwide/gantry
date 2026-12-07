@@ -31,9 +31,9 @@ def _problem():
     )
     return ProblemDefinition(
         variables=[
-            Variable(name="x", data_type="float", dimension=1),
-            Variable(name="sub_obj", data_type="float", dimension=1),
-            Variable(name="obj", data_type="float", dimension=1),
+            Variable(name="x", data_type="real", dimension=1),
+            Variable(name="sub_obj", data_type="real", dimension=1),
+            Variable(name="obj", data_type="real", dimension=1),
         ],
         disciplines=[
             Discipline(

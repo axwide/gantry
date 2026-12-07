@@ -9,7 +9,7 @@ outputs = ["w"]
 [[variables]]
 name = "x"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 description = "Design var x"
 lower_bound = 0.0
@@ -19,7 +19,7 @@ default_value = 5.0
 [[variables]]
 name = "y"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 description = "Coupling var y"
 default_value = 1.0
@@ -27,7 +27,7 @@ default_value = 1.0
 [[variables]]
 name = "z"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 description = "Config var z"
 default_value = 1.0
@@ -35,7 +35,7 @@ default_value = 1.0
 [[variables]]
 name = "w"
 unit = "m"
-data_type = "float"
+data_type = "real"
 dimension = 1
 description = "Output var w"
 default_value = 2.0

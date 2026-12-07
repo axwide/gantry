@@ -53,56 +53,56 @@ value = 0.0
 [[variables]]
 name = "pp"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 1.0
 
 [[variables]]
 name = "prof"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 1.0
 
 [[variables]]
 name = "mt"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 default_value = 1.0
 
 [[variables]]
 name = "m"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "sc"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "l"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "d"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "obj"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
 
 [[variables]]
 name = "oc"
 unit = ""
-data_type = "float"
+data_type = "real"
 dimension = 1
