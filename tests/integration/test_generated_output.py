@@ -296,8 +296,7 @@ def test_generated_lib_basedpyright_clean(tmp_path):
     ``StrKeyMapping``) to ``<Discipline>Inputs.from_dict``, so a too-narrow parameter
     type there shows up as an error in every freshly scaffolded discipline. The
     executor and post-processing script call GEMSEO's scenario API directly, so a
-    GEMSEO signature change (such as ``set_differentiation_method`` taking an enum
-    in GEMSEO 7) shows up there first.
+    GEMSEO signature change shows up there first.
 
     All fixtures are checked in a *single* basedpyright invocation rather than one
     subprocess per fixture: the type checker's cold start (and the surrounding

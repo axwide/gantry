@@ -406,6 +406,16 @@ def test_scenarios_sharing_an_executor_variable_are_rejected():
     assert "x_formulation" in violation
 
 
+def test_scenarios_sharing_a_disciplines_variable_are_rejected():
+    # The disciplines variable of "X" is the scenario variable of "XDisciplines".
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"])},
+        scenarios={"X": _scenario(["XDisciplines"]), "XDisciplines": _scenario(["d"])},
+    )
+    (violation,) = check_executor_name_collisions(parsed)
+    assert "x_disciplines" in violation
+
+
 def test_distinct_executor_names_pass():
     parsed = _make(
         disciplines={"d": _disc(outputs=["y"])},
