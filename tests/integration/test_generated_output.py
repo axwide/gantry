@@ -280,7 +280,7 @@ def test_scenario_structure_and_construct(all_problem_defs, temp_generated_dir):
 
         result = construct_fn(
             disciplines=DisciplinesClass(**disc_kwargs),
-            formulation_settings_model=MDF_Settings(),
+            formulation_settings=MDF_Settings(),
         )
         assert isinstance(result, MDOScenario)
 

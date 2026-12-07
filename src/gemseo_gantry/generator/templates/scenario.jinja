@@ -1,8 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
-from gemseo import create_scenario
 from gemseo.discipline import Discipline
 from gemseo.formulation.core.base_settings import BaseFormulationSettings
 from gemseo.scenario import MDOScenario
@@ -37,8 +35,7 @@ def {{ constructor }}(
     sub_scenarios: {{ scenario_name }}SubScenarios,
 {%- endif %}
     design_space_path: Path = DESIGN_SPACE_PATH,
-    formulation_settings_model: BaseFormulationSettings | None = None,
-    **formulation_settings: Any,
+    formulation_settings: BaseFormulationSettings,
 ) -> MDOScenario:
     scenario_name = "{{ scenario_name }}"
 
@@ -62,19 +59,16 @@ def {{ constructor }}(
         delimiter=",",
     ).filter(design_variables, copy=True)
 
-    scenario = create_scenario(
-        disciplines=discipline_list,{% if sub_scenarios %}  # pyright: ignore[reportArgumentType]  # the formulation picks the sub-scenarios out of the discipline list at runtime{% endif %}
-        objective_name=Var.{{ objectives[0].var|upper }},
-        design_space=design_space,
+    scenario = MDOScenario(
+        discipline_list,
+        design_space,
         name=scenario_name,
-        maximize_objective={{ objectives[0].maximize }},
-        formulation_settings_model=formulation_settings_model,
-        **formulation_settings,
+        formulation_settings=formulation_settings,
     )
 {%- if objectives|length > 1 %}
-    # Each further objective adds a component to one vector objective.
+    # Several objectives make one vector objective, in this order.
 {%- endif %}
-{%- for objective in objectives[1:] %}
+{%- for objective in objectives %}
     scenario.add_objective(Var.{{ objective.var|upper }}, minimize={{ not objective.maximize }})
 {%- endfor %}
 {%- if constraints or observables %}
@@ -82,7 +76,7 @@ def {{ constructor }}(
 {%- for constraint in constraints %}
     scenario.add_constraint(
         Var.{{ constraint.var|upper }},
-        constraint_type="{{ constraint.type }}",  # pyright: ignore[reportArgumentType]  # GEMSEO accepts string literals at runtime
+        constraint_type="{{ constraint.type }}",
         value={{ constraint.value }},
         positive={{ constraint.positive }},
 {%- if constraint.top_level_only %}

@@ -71,7 +71,7 @@ def test_leaf_scenario_has_no_subscenarios(tmp_path: Path):
     assert "disciplines.DiscA," in sub_src
 
 
-def test_each_further_objective_is_added_in_order(tmp_path: Path):
+def test_every_objective_is_added_in_order(tmp_path: Path):
     problem = _problem()
     root = next(s for s in problem.scenarios if s.name == "Root")
     root.objectives = [
@@ -81,13 +81,18 @@ def test_each_further_objective_is_added_in_order(tmp_path: Path):
     ]
     generate_scenario(problem, tmp_path)
     src = (tmp_path / "root.py").read_text()
-    assert "objective_name=Var.OBJ," in src
-    assert "maximize_objective=False," in src
-    first = src.index("scenario.add_objective(Var.SUB_OBJ, minimize=False)")
-    second = src.index("scenario.add_objective(Var.X, minimize=True)")
-    assert first < second
+    lines = [
+        "scenario.add_objective(Var.OBJ, minimize=True)",
+        "scenario.add_objective(Var.SUB_OBJ, minimize=False)",
+        "scenario.add_objective(Var.X, minimize=True)",
+    ]
+    positions = [src.index(line) for line in lines]
+    assert positions == sorted(positions)
+    assert "create_scenario" not in src
 
 
-def test_single_objective_adds_no_further_objective(tmp_path: Path):
+def test_single_objective_is_one_add_objective(tmp_path: Path):
     generate_scenario(_problem(), tmp_path)
-    assert "add_objective" not in (tmp_path / "root.py").read_text()
+    src = (tmp_path / "root.py").read_text()
+    assert src.count("add_objective(") == 1
+    assert "scenario.add_objective(Var.OBJ, minimize=True)" in src

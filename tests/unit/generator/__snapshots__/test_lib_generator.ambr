@@ -326,9 +326,7 @@
   '''
   from dataclasses import dataclass
   from pathlib import Path
-  from typing import Any
   
-  from gemseo import create_scenario
   from gemseo.discipline import Discipline
   from gemseo.formulation.core.base_settings import BaseFormulationSettings
   from gemseo.scenario import MDOScenario
@@ -351,8 +349,7 @@
       *,
       disciplines: SellarDisciplines,
       design_space_path: Path = DESIGN_SPACE_PATH,
-      formulation_settings_model: BaseFormulationSettings | None = None,
-      **formulation_settings: Any,
+      formulation_settings: BaseFormulationSettings,
   ) -> MDOScenario:
       scenario_name = "Sellar"
   
@@ -372,25 +369,23 @@
           delimiter=",",
       ).filter(design_variables, copy=True)
   
-      scenario = create_scenario(
-          disciplines=discipline_list,
-          objective_name=Var.OBJ,
-          design_space=design_space,
+      scenario = MDOScenario(
+          discipline_list,
+          design_space,
           name=scenario_name,
-          maximize_objective=False,
-          formulation_settings_model=formulation_settings_model,
-          **formulation_settings,
+          formulation_settings=formulation_settings,
       )
+      scenario.add_objective(Var.OBJ, minimize=True)
   
       scenario.add_constraint(
           Var.C_1,
-          constraint_type="ineq",  # pyright: ignore[reportArgumentType]  # GEMSEO accepts string literals at runtime
+          constraint_type="ineq",
           value=0.0,
           positive=False,
       )
       scenario.add_constraint(
           Var.C_2,
-          constraint_type="ineq",  # pyright: ignore[reportArgumentType]  # GEMSEO accepts string literals at runtime
+          constraint_type="ineq",
           value=0.0,
           positive=False,
       )

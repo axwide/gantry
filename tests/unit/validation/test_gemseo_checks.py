@@ -131,7 +131,7 @@ def test_rejected_design_variable_does_not_hide_scenario_errors():
 
 def test_objective_that_is_not_an_output():
     errors, _ = _check(lambda raw: _scenario(raw)["objectives"][0].update(variable="x"))
-    assert errors == [f"Scenario 'sellar': {_NOT_AN_OUTPUT}"]
+    assert errors == [f"Scenario 'sellar', objective 'x': {_NOT_AN_OUTPUT}"]
 
 
 def test_further_objective_that_is_not_an_output():
@@ -212,7 +212,7 @@ def test_failed_sub_scenario_is_reported_once():
 
     errors, _ = _check(edit)
     assert len(errors) == 1
-    assert errors[0].startswith("Scenario 'sub': ")
+    assert errors[0].startswith("Scenario 'sub', objective 'x': ")
 
 
 def _top_level_constraint(raw):

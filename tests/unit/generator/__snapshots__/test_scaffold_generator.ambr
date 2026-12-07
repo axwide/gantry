@@ -261,7 +261,7 @@
               Sellar2=Sellar2(),
               SellarSystem=SellarSystem(),
           ),
-          formulation_settings_model=sellar_formulation,
+          formulation_settings=sellar_formulation,
       )
   
       # No analytic Jacobians: approximate the gradients by finite differences.

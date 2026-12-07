@@ -38,7 +38,7 @@ def execute_{{ root_var }}():
 {%- endfor %}
         ),
 {%- endif %}
-        formulation_settings_model={{ sc.var }}_formulation,
+        formulation_settings={{ sc.var }}_formulation,
     )
 {%- if not sc.is_root %}
     # No analytic Jacobians: approximate the gradients by finite differences.
