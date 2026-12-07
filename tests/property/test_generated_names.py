@@ -29,6 +29,7 @@ import pytest
 from hypothesis import HealthCheck, event, example, given, note, settings
 from hypothesis import strategies as st
 from pydantic import BaseModel
+from slugify import slugify
 
 from gemseo_gantry.artifacts import ArtifactStatus
 from gemseo_gantry.generator.lib_generator import generate_lib
@@ -36,6 +37,11 @@ from gemseo_gantry.generator.scaffold_generator import generate_scaffold
 from gemseo_gantry.naming import lib_modules
 from gemseo_gantry.parser.toml_data_model import TomlProblemDefinition
 from gemseo_gantry.parser.toml_parser import build_problem_definition
+from gemseo_gantry.reserved_names import (
+    PYDANTIC_PROTECTED_PREFIXES,
+    pydantic_reserved_names,
+    template_reserved_names,
+)
 from gemseo_gantry.validation import semantic
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
@@ -82,6 +88,21 @@ def _names(pieces: list[str]) -> st.SearchStrategy[str]:
         lambda parts, sep: sep.join(parts),
         st.lists(piece, min_size=1, max_size=3),
         st.sampled_from(_SEPARATORS),
+    )
+
+
+def _can_be_field(name: str) -> bool:
+    """Whether ``name`` passes the variable-name rules on its own.
+
+    It must normalize to something that starts with a letter and isn't a name
+    the generated classes or pydantic already use.
+    """
+    slug = slugify(name, separator="_")
+    return (
+        bool(slug)
+        and slug[0].isalpha()
+        and slug not in template_reserved_names() | pydantic_reserved_names()
+        and not slug.startswith(PYDANTIC_PROTECTED_PREFIXES)
     )
 
 
@@ -172,14 +193,22 @@ def problems(draw: st.DrawFn) -> dict:
     # Two design variables, so that each input class has a field after the
     # first one (a clash can hide in the first field alone).
     n_variables = len(discipline_names) + 2
+    # One bad name rejects the whole problem, and a few variables each drawn
+    # from every risky name almost always hold one. So all variables but at
+    # most one get a name that passes the variable-name rules (still close to
+    # the generated names, like `self_x` or `copy model`), and the wild one can
+    # be anything.
     design_vars = draw(
         st.lists(
-            _variable_names(),
+            _variable_names().filter(_can_be_field),
             min_size=n_variables,
             max_size=n_variables,
             unique=True,
         )
     )
+    if draw(st.booleans()):
+        wild = draw(_variable_names().filter(lambda name: name not in design_vars))
+        design_vars[draw(st.integers(0, n_variables - 1))] = wild
     nested = draw(st.booleans()) and len(discipline_names) > 1
     return _problem(
         discipline_names,
@@ -377,10 +406,10 @@ def _with_explicit_examples(test):
 # Generated code that warns on import (pydantic's field-name warnings) counts as
 # broken too.
 @pytest.mark.filterwarnings("error")
-# A fixed seed, so a CI run never fails on a draw that an earlier run didn't
-# make. Raise max_examples rather than reseed when the search needs to go wider.
+# No seed of our own: Hypothesis's built-in `ci` profile (active when `CI` is
+# set) already runs derandomized and prints a `@reproduce_failure` blob, while
+# local runs draw fresh examples each time.
 @settings(
-    derandomize=True,
     max_examples=300,
     deadline=None,
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much],
