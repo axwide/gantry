@@ -40,3 +40,68 @@ def generated(tmp_path_factory):
 @pytest.mark.parametrize("path", _FILES)
 def test_categorical_output(generated, snapshot, path):
     assert (generated / path).read_text(encoding="utf-8") == snapshot
+
+
+@pytest.mark.parametrize(
+    ("sub_type", "root_type", "expected"),
+    [
+        (None, "real", ("SLSQP_Settings", "SLSQP_Settings")),
+        (None, "categorical", ("SLSQP_Settings", "LHS_Settings")),
+        ("real", "real", ("SLSQP_Settings", "COBYQA_Settings")),
+        ("categorical", "real", ("LHS_Settings", "COBYQA_Settings")),
+        ("categorical", "categorical", ("LHS_Settings", "LHS_Settings")),
+    ],
+)
+def test_placeholder_algorithm(sub_type, root_type, expected):
+    """A categorical design variable gets a DOE, a bilevel root COBYQA, else SLSQP."""
+    from gemseo_gantry.generator.scaffold_generator import _placeholder_algorithm
+    from gemseo_gantry.model.data_model import (
+        Discipline,
+        Objective,
+        ProblemDefinition,
+        Scenario,
+        Variable,
+    )
+
+    def var(name, data_type):
+        categories = ["a", "b"] if data_type == "categorical" else None
+        return Variable(
+            name=name, data_type=data_type, dimension=1, categories=categories
+        )
+
+    root_disciplines = ["D"]
+    scenarios = []
+    if sub_type is not None:
+        scenarios.append(
+            Scenario(
+                name="Sub",
+                module="sub",
+                design_variables=["s"],
+                disciplines=["D"],
+                objective=Objective(variable="y"),
+                constraints=[],
+            )
+        )
+        root_disciplines = ["Sub"]
+    root = Scenario(
+        name="Root",
+        module="root",
+        design_variables=["r"],
+        disciplines=root_disciplines,
+        objective=Objective(variable="y"),
+        constraints=[],
+    )
+    problem = ProblemDefinition(
+        variables=[var("s", sub_type or "real"), var("r", root_type), var("y", "real")],
+        disciplines=[
+            Discipline(name="D", module="d", inputs=["s", "r"], outputs=["y"])
+        ],
+        scenarios=[*scenarios, root],
+    )
+    got = (
+        _placeholder_algorithm(problem, scenarios[0], is_root=False).settings_cls
+        if scenarios
+        else "SLSQP_Settings",
+        _placeholder_algorithm(problem, root, is_root=True).settings_cls,
+    )
+    assert got == expected

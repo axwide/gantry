@@ -461,10 +461,11 @@ def check_design_variable_has_default(parsed: TomlProblemDefinition) -> list[str
     # A design variable needs a starting point (x0). GEMSEO has no current value
     # for it without a default, so a scenario cannot begin optimizing. Coupling
     # and other non-design variables may omit their default.
-    """Check that every design variable has a default value."""
+    """Check that every numeric design variable has a default value."""
     violations = []
     for name, var in _design_variables(parsed):
-        if var.default_value is None:
+        # A categorical design variable is sampled by a DOE, which needs none.
+        if var.default_value is None and var.data_type != DataType.CATEGORICAL:
             violations.append(
                 f"Design variable {name!r}: default_value is required - it is the "
                 f"optimization starting point (x0); GEMSEO has no current value for "
@@ -542,6 +543,35 @@ def check_categorical_scenario_roles(parsed: TomlProblemDefinition) -> list[str]
             if name in categorical
         )
     return errors
+
+
+def check_categorical_scenario_bounds(parsed: TomlProblemDefinition) -> list[str]:
+    """Warn about unbounded design variables next to a categorical one.
+
+    No GEMSEO optimizer handles a categorical design variable, so such a
+    scenario is sampled by a design of experiments, and GEMSEO's DOEs refuse a
+    design space with an unbounded component.
+    """
+    var_map = {v.name: v for v in parsed.variables}
+    warnings = []
+    for scenario_name, scenario in parsed.scenarios.items():
+        variables = [var_map[n] for n in scenario.design_variables if n in var_map]
+        if not any(v.data_type == DataType.CATEGORICAL for v in variables):
+            continue
+        unbounded = [
+            v.name
+            for v in variables
+            if v.data_type != DataType.CATEGORICAL
+            and (v.lower_bound is None or v.upper_bound is None)
+        ]
+        if unbounded:
+            warnings.append(
+                f"Scenario {scenario_name!r}: design variables {unbounded} have no "
+                f"lower or upper bound, but the scenario has a categorical design "
+                f"variable, so it needs a DOE, and GEMSEO's DOEs need every "
+                f"component bounded."
+            )
+    return warnings
 
 
 def check_objective_is_scalar(parsed: TomlProblemDefinition) -> list[str]:
@@ -671,6 +701,7 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     warnings.extend(check_discipline_outputs(parsed))
     warnings.extend(check_missing_units(parsed))
     warnings.extend(check_equal_bounds(parsed))
+    warnings.extend(check_categorical_scenario_bounds(parsed))
     return errors, warnings
 
 

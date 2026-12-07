@@ -78,9 +78,9 @@ Every variable referenced by a discipline or scenario must be declared.
 | `unit` | no | Physical unit (a warning is reported if missing). |
 | `description` | no | Human-readable description, carried into generated docstrings. |
 | `lower_bound`, `upper_bound` | no | Bounds, used when the variable is a design variable. Any variable may set them, so switching a variable to or from a design variable needs no other edit. Equal bounds give a warning, since they pin the variable to a constant. Omitted bounds mean -inf / +inf. |
-| `default_value` | for design variables | Starting point. Required for design variables; optional for everything else. |
+| `default_value` | for numeric design variables | Starting point. Required for real and integer design variables; optional for everything else. |
 
-A categorical variable holds one label at a time: its `dimension` is 1, it has no bounds, and its `default_value` is one of its `categories`. A discipline gets the label as a plain `str`. It can be a design variable or a coupling, but not an objective, a constraint or an observable. No GEMSEO optimizer handles a categorical design variable, so the generated executor samples such a scenario with a design of experiments (LHS) instead.
+A categorical variable holds one label at a time: its `dimension` is 1, it has no bounds, and its `default_value` is one of its `categories`. A discipline gets the label as a plain `str`. It can be a design variable or a coupling, but not an objective, a constraint or an observable. No GEMSEO optimizer handles a categorical design variable, so the generated executor samples such a scenario with a design of experiments (LHS) instead. A DOE needs every numeric design variable of the scenario bounded, and `gantry validate` warns when one isn't.
 
 Bounds and defaults of the numeric types take a scalar, which is broadcast across the variable's `dimension`, or a list giving per-component values. A one-element `default_value` list is broadcast too, as GEMSEO does, but a bound list must have exactly `dimension` elements.
 

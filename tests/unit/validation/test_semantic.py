@@ -10,6 +10,7 @@ from gemseo_gantry.parser.toml_data_model import (
 )
 from gemseo_gantry.validation.semantic import (
     assert_supported,
+    check_categorical_scenario_bounds,
     check_categorical_scenario_roles,
     check_design_variable_has_default,
     check_design_variable_not_output,
@@ -992,3 +993,34 @@ def test_categorical_design_variable_and_coupling_pass():
         )
         == []
     )
+
+
+def _categorical_scenario(*design_variables):
+    return TomlScenario(
+        design_variables=list(design_variables),
+        disciplines=["d"],
+        objective=TomlObjective(variable="y"),
+    )
+
+
+def test_categorical_design_variable_needs_no_default():
+    parsed = _make(
+        variables=[_categorical(default_value=None)],
+        scenarios={"s": _categorical_scenario("m")},
+    )
+    assert check_design_variable_has_default(parsed) == []
+
+
+def test_unbounded_design_variable_next_to_a_categorical_one_warns():
+    parsed = _make(
+        variables=[_categorical(), _var("x"), _var("b", lower_bound=0, upper_bound=1)],
+        scenarios={"s": _categorical_scenario("m", "x", "b")},
+    )
+    warnings = check_categorical_scenario_bounds(parsed)
+    assert len(warnings) == 1
+    assert "['x']" in warnings[0]
+
+
+def test_unbounded_design_variable_without_a_categorical_one_passes():
+    parsed = _make(variables=[_var("x")], scenarios={"s": _categorical_scenario("x")})
+    assert check_categorical_scenario_bounds(parsed) == []

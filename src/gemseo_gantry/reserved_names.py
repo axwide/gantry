@@ -1,8 +1,9 @@
 """Names a variable can't take, read from the code gantry generates.
 
-A variable becomes a field of the generated grammar and IO classes, and a
-parameter of the functions that take every field. A field clashes with what
-those classes and functions already define or read, so rather than keeping a
+A variable becomes a field of the generated grammar and IO classes. A field
+clashes with what those classes already define or read (and, should a template
+ever add one, with a function that takes every field as a parameter), so
+rather than keeping a
 list by hand, these names are collected from the templates themselves: render
 them once with a placeholder field and walk the result with ``ast``.
 """
@@ -166,7 +167,7 @@ def template_reserved_names() -> frozenset[str]:
 
     Returns:
         The names a variable can't take without breaking the generated code,
-        e.g. ``self`` and ``super`` from ``<Discipline>Outputs.__init__``.
+        e.g. ``np`` and ``str``, which the grammar field annotations read.
     """
     env = _jinja2.Environment(
         loader=_jinja2.FileSystemLoader(
