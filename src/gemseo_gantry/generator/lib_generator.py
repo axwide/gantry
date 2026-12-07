@@ -158,8 +158,10 @@ def _number_literal(value: float, data_type: DataType) -> str:
     return repr(float(value))
 
 
-def _value_literal(value: float | list[float], data_type: DataType) -> str:
-    """Write a scalar or a list of numbers as Python source."""
+def _value_literal(value: float | list[float] | str, data_type: DataType) -> str:
+    """Write a scalar, a list of numbers or a category label as Python source."""
+    if isinstance(value, str):
+        return repr(value)
     if isinstance(value, list):
         return "[" + ", ".join(_number_literal(v, data_type) for v in value) + "]"
     return _number_literal(value, data_type)
@@ -172,6 +174,11 @@ def _add_variable_args(var: Variable) -> list[str]:
     since GEMSEO broadcasts a scalar to every component itself. Absent ones are
     left out, so GEMSEO's own defaults apply: unbounded, and no current value.
     """
+    if var.data_type == DataType.CATEGORICAL:
+        args = [repr(tuple(var.categories or ()))]
+        if var.default_value is not None:
+            args.append(f"value={_value_literal(var.default_value, var.data_type)}")
+        return args
     args = [f"size={var.dimension}"] if var.dimension > 1 else []
     for name, value in (
         ("lower_bound", var.lower_bound),
@@ -216,11 +223,37 @@ def generate_design_space(
     return [GeneratedArtifact(out, ArtifactKind.DESIGN_SPACE)]
 
 
-def _grammar_type(data_type: DataType) -> str:
-    """Pydantic field annotation enforcing dtype for a grammar field."""
-    if data_type is DataType.INTEGER:
+def _grammar_type(var: Variable) -> str:
+    """Pydantic field annotation enforcing the value type for a grammar field.
+
+    A categorical field is a plain ``str``: GEMSEO hands the discipline the label,
+    and its Pydantic data converter only recognizes a bare ``str`` as a non-array
+    type (axwide/gantry-internal#75), so ``Literal`` would get an array.
+    """
+    if var.data_type is DataType.CATEGORICAL:
+        return "str"
+    if var.data_type is DataType.INTEGER:
         return "NDArrayPydantic[np.int64]"
     return "NDArrayPydantic"
+
+
+def _grammar_field_args(var: Variable, with_default: bool) -> list[str]:
+    """Return the arguments of the grammar field's ``Field(...)``, as source."""
+    args: list[str] = []
+    description = _display_description(var.description, var.unit)
+    if description:
+        args.append(f'description="{description}"')
+    if not with_default or var.default_value is None:
+        return args
+    if isinstance(var.default_value, str):
+        args.append(f"default={var.default_value!r}")
+    else:
+        grammar_type = _grammar_type(var)
+        values = ", ".join(str(v) for v in var.default_values() or [])
+        args.append(
+            f'default_factory=lambda: cast("{grammar_type}", np.array([{values}]))'
+        )
+    return args
 
 
 def generate_discipline_grammars(
@@ -245,34 +278,19 @@ def generate_discipline_grammars(
     for discipline in problem.disciplines:
         input_fields = [
             {
-                "name": var_name,
-                "default_values": var_map[var_name].default_values()
-                if var_name in var_map
-                else None,
-                "description": _display_description(
-                    var_map[var_name].description, var_map[var_name].unit
-                )
-                if var_name in var_map
-                else None,
-                "grammar_type": _grammar_type(var_map[var_name].data_type)
-                if var_name in var_map
-                else _grammar_type(DataType.REAL),
+                "name": name,
+                "grammar_type": _grammar_type(var_map[name]),
+                "field_args": _grammar_field_args(var_map[name], with_default=True),
             }
-            for var_name in sorted(discipline.inputs)
+            for name in sorted(discipline.inputs)
         ]
         output_fields = [
             {
-                "name": var_name,
-                "description": _display_description(
-                    var_map[var_name].description, var_map[var_name].unit
-                )
-                if var_name in var_map
-                else None,
-                "grammar_type": _grammar_type(var_map[var_name].data_type)
-                if var_name in var_map
-                else _grammar_type(DataType.REAL),
+                "name": name,
+                "grammar_type": _grammar_type(var_map[name]),
+                "field_args": _grammar_field_args(var_map[name], with_default=False),
             }
-            for var_name in sorted(discipline.outputs)
+            for name in sorted(discipline.outputs)
         ]
         content = template.render(
             discipline_name=discipline.name,
@@ -286,23 +304,19 @@ def generate_discipline_grammars(
     return written
 
 
-def _io_field_type(data_type: DataType) -> str:
-    """Per-field numpy annotation for IO dataclasses."""
-    if data_type is DataType.INTEGER:
-        return "np.integer"
-    return "np.floating"
+def _io_type(var: Variable) -> str:
+    """Return the annotation of a field of the generated IO classes.
 
-
-def _io_common_type(data_types: list[DataType]) -> str:
-    """Shared numpy base type for a discipline's fields.
-
-    `np.number` is not a supertype dtype-checkers accept for narrower fields
-    (e.g. `np.integer`), so mixed-type disciplines fall back to `Any`.
+    A categorical field is a ``Literal`` of its categories. Unlike the grammar,
+    the IO classes aren't validated at run time, so they can be that precise and
+    let a type checker catch a misspelled category.
     """
-    unique = set(data_types)
-    if len(unique) == 1:
-        return _io_field_type(unique.pop())
-    return "Any"
+    if var.data_type is DataType.CATEGORICAL:
+        labels = ", ".join(repr(label) for label in var.categories or [])
+        return f"Literal[{labels}]"
+    if var.data_type is DataType.INTEGER:
+        return "NDArray[np.integer]"
+    return "NDArray[np.floating]"
 
 
 def generate_discipline_io(
@@ -326,42 +340,23 @@ def generate_discipline_io(
 
     for discipline in problem.disciplines:
         input_fields = [
-            {
-                "name": name,
-                "np_type": _io_field_type(var_map[name].data_type)
-                if name in var_map
-                else _io_field_type(DataType.REAL),
-            }
+            {"name": name, "type": _io_type(var_map[name])}
             for name in discipline.inputs
         ]
         output_fields = [
-            {
-                "name": name,
-                "np_type": _io_field_type(var_map[name].data_type)
-                if name in var_map
-                else _io_field_type(DataType.REAL),
-            }
+            {"name": name, "type": _io_type(var_map[name])}
             for name in discipline.outputs
         ]
-        inputs_dict_type = _io_common_type(
-            [
-                var_map[name].data_type if name in var_map else DataType.REAL
-                for name in discipline.inputs
-            ]
-        )
-        outputs_dict_type = _io_common_type(
-            [
-                var_map[name].data_type if name in var_map else DataType.REAL
-                for name in discipline.outputs
-            ]
-        )
-
         content = template.render(
             discipline_name=discipline.name,
             input_fields=input_fields,
             output_fields=output_fields,
-            inputs_dict_type=inputs_dict_type,
-            outputs_dict_type=outputs_dict_type,
+            uses_literal=any(
+                f["type"].startswith("Literal[") for f in input_fields + output_fields
+            ),
+            uses_array=any(
+                f["type"].startswith("NDArray[") for f in input_fields + output_fields
+            ),
         )
         content = _format_code(content)
         file_path = output_dir / discipline_io_filename(discipline.module)

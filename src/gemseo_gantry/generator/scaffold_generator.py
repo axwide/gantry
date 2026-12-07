@@ -7,8 +7,10 @@ that already exists is reported as skipped.
 
 import sys
 from collections.abc import Mapping
+from dataclasses import dataclass
 from importlib.machinery import PathFinder
 from pathlib import Path
+from typing import Any
 
 from jinja2 import Environment, FileSystemLoader
 
@@ -16,8 +18,10 @@ from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus, GeneratedArtif
 from gemseo_gantry.generator.import_paths import dotted_name, find_import_root
 from gemseo_gantry.generator.lib_generator import _format_code, first_party_roots
 from gemseo_gantry.model.data_model import (
+    DataType,
     FormulationType,
     ProblemDefinition,
+    Scenario,
     Variable,
 )
 from gemseo_gantry.naming import (
@@ -171,13 +175,27 @@ def _check_no_shadowing(
         )
 
 
-def _sized(name: str, var_map: Mapping[str, Variable]) -> dict[str, str | int]:
-    """Pair a variable name with its dimension for the discipline template.
+def _template_variable(name: str, var_map: Mapping[str, Variable]) -> dict[str, Any]:
+    """Describe a variable for the discipline template.
 
-    A name missing from the problem's variable table is a scalar.
+    A name missing from the problem's variable table is a real scalar. A
+    categorical variable has no derivative, so the Jacobian stub leaves it out,
+    and its placeholder value is its first category.
     """
-    dimension = var_map[name].dimension if name in var_map else 1
-    return {"name": name, "dimension": dimension}
+    var = var_map.get(name)
+    dimension = var.dimension if var is not None else 1
+    categorical = var is not None and var.data_type is DataType.CATEGORICAL
+    placeholder = (
+        repr((var.categories or [""])[0])
+        if var is not None and categorical
+        else f"np.zeros({dimension})"
+    )
+    return {
+        "name": name,
+        "dimension": dimension,
+        "differentiable": not categorical,
+        "placeholder": placeholder,
+    }
 
 
 def generate_disciplines(
@@ -232,8 +250,12 @@ def generate_disciplines(
         content = template.render(
             discipline_name=discipline.name,
             discipline_module=discipline.module,
-            inputs=[_sized(name, var_map) for name in sorted(discipline.inputs)],
-            outputs=[_sized(name, var_map) for name in sorted(discipline.outputs)],
+            inputs=[
+                _template_variable(name, var_map) for name in sorted(discipline.inputs)
+            ],
+            outputs=[
+                _template_variable(name, var_map) for name in sorted(discipline.outputs)
+            ],
             lib_package=lib_package,
         )
         content = _format_code(content, first_party_roots(lib_package))
@@ -246,6 +268,44 @@ def generate_disciplines(
         )
 
     return out
+
+
+@dataclass(frozen=True)
+class _Algorithm:
+    """A placeholder driver for one scenario of the executor scaffold."""
+
+    settings_cls: str
+    """The GEMSEO settings class, which ships with core GEMSEO."""
+    is_doe: bool
+    """Whether it's a design of experiments, which needs no gradients."""
+
+    @property
+    def call(self) -> str:
+        """The settings constructor call, as source."""
+        option = "n_samples" if self.is_doe else "max_iter"
+        return f"{self.settings_cls}({option}=3)"
+
+
+def _placeholder_algorithm(
+    problem: ProblemDefinition, scenario: Scenario, *, is_root: bool
+) -> _Algorithm:
+    """Pick a driver that can run the scenario's design space.
+
+    No GEMSEO optimizer handles a categorical design variable, so a scenario
+    with one gets a design of experiments. Otherwise a root scenario nesting
+    sub-scenarios gets a gradient-free optimizer, since the bilevel
+    formulations give it no gradients, and the others get SLSQP.
+    """
+    var_map = {var.name: var for var in problem.variables}
+    if any(
+        var_map[name].data_type is DataType.CATEGORICAL
+        for name in scenario.design_variables
+        if name in var_map
+    ):
+        return _Algorithm("LHS_Settings", is_doe=True)
+    if is_root and problem.sub_scenario_names_of(scenario):
+        return _Algorithm("COBYQA_Settings", is_doe=False)
+    return _Algorithm("SLSQP_Settings", is_doe=False)
 
 
 def generate_scenario_executor(
@@ -334,12 +394,17 @@ def generate_scenario_executor(
                         for sub in sorted(problem.sub_scenario_names_of(scenario))
                     ],
                     "settings_cls": cls,
+                    "algorithm": _placeholder_algorithm(
+                        problem, scenario, is_root=scenario.name == root.name
+                    ),
                 }
             )
+        algorithms = {ctx["algorithm"] for ctx in scenarios_ctx}
 
         content = template.render(
             root_var=root.module,
             root_has_sub_scenarios=bool(problem.sub_scenario_names_of(root)),
+            root_is_doe=scenarios_ctx[-1]["algorithm"].is_doe,
             scenarios=scenarios_ctx,
             disciplines=[
                 {"name": d, "module": disciplines_by_name[d].module}
@@ -349,6 +414,10 @@ def generate_scenario_executor(
             lib_package=lib_package,
             discipline_package=discipline_package,
             formulation_imports=formulation_imports,
+            optimization_imports=sorted(
+                a.settings_cls for a in algorithms if not a.is_doe
+            ),
+            doe_imports=sorted(a.settings_cls for a in algorithms if a.is_doe),
         )
         first_party = first_party_roots(lib_package) | first_party_roots(
             discipline_package,
@@ -402,9 +471,15 @@ def generate_postprocess_script(
             )
             continue
 
+        # GEMSEO's history plots need numeric design variables, so a sampled
+        # categorical design space gets a scatter plot matrix instead.
+        is_doe = _placeholder_algorithm(problem, scenario, is_root=True).is_doe
         content = template.render(
             scenario_module=scenario.module,
             results_filename=results_filename(scenario.module),
+            post_settings="ScatterPlotMatrix_Settings"
+            if is_doe
+            else "OptHistoryView_Settings",
         )
         content = _format_code(content)
         out.append(

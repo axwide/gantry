@@ -21,6 +21,7 @@ from slugify import slugify
 from ..model.data_model import (
     BILEVEL_FORMULATIONS,
     GENERATABLE_DATA_TYPES,
+    DataType,
     FormulationType,
 )
 from ..naming import (
@@ -366,7 +367,8 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
         if var.data_type not in GENERATABLE_DATA_TYPES:
             raise NotImplementedError(
                 f"Variable {var.name!r}: data_type {var.data_type.value!r} is not "
-                "yet supported; gantry generates only real and integer variables"
+                "yet supported; gantry generates only real, integer and categorical "
+                "variables"
             )
     for name, scenario in parsed.scenarios.items():
         if resolve_formulation(parsed, scenario) == FormulationType.IDF:
@@ -469,6 +471,77 @@ def check_design_variable_has_default(parsed: TomlProblemDefinition) -> list[str
                 f"the variable without it."
             )
     return violations
+
+
+def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that each variable's settings fit its data_type.
+
+    A categorical variable takes a list of category labels and a label as its
+    default, like GEMSEO's ``add_categorical_variable``. It has no bounds and a
+    single component. The other types take numbers and no categories.
+    """
+    errors = []
+    for var in parsed.variables:
+        where = f"Variable {var.name!r}"
+        if var.data_type != DataType.CATEGORICAL:
+            if var.categories is not None:
+                errors.append(
+                    f"{where}: categories only apply to data_type 'categorical', "
+                    f"not {var.data_type.value!r}."
+                )
+            if isinstance(var.default_value, str):
+                errors.append(
+                    f"{where}: default_value {var.default_value!r} is a string, "
+                    f"which only a categorical variable takes."
+                )
+            continue
+        if not var.categories:
+            errors.append(
+                f"{where}: a categorical variable needs a non-empty categories list."
+            )
+        elif len(set(var.categories)) != len(var.categories):
+            errors.append(f"{where}: categories contain duplicates.")
+        if var.dimension != 1:
+            errors.append(
+                f"{where}: a categorical variable has dimension 1, got {var.dimension}."
+            )
+        if var.lower_bound is not None or var.upper_bound is not None:
+            errors.append(f"{where}: a categorical variable takes no bounds.")
+        if var.default_value is not None:
+            if not isinstance(var.default_value, str):
+                errors.append(
+                    f"{where}: default_value must be one of the categories, "
+                    f"got {var.default_value!r}."
+                )
+            elif var.categories and var.default_value not in var.categories:
+                errors.append(
+                    f"{where}: default_value {var.default_value!r} is not one of "
+                    f"the categories {var.categories}."
+                )
+    return errors
+
+
+def check_categorical_scenario_roles(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that no objective, constraint or observable is categorical.
+
+    GEMSEO can't evaluate a categorical objective or constraint, and a
+    categorical observable breaks exporting the results to a dataset.
+    """
+    categorical = {
+        v.name for v in parsed.variables if v.data_type == DataType.CATEGORICAL
+    }
+    errors = []
+    for scenario_name, scenario in parsed.scenarios.items():
+        roles = [("objective", scenario.objective.variable)]
+        roles += [("constraint", c.variable) for c in scenario.constraints]
+        roles += [("observable", name) for name in scenario.observables]
+        errors.extend(
+            f"Scenario {scenario_name!r}: {role} {name!r} is categorical; "
+            f"only design variables and couplings can be categorical."
+            for role, name in roles
+            if name in categorical
+        )
+    return errors
 
 
 def check_objective_is_scalar(parsed: TomlProblemDefinition) -> list[str]:
@@ -590,6 +663,8 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     errors.extend(check_nesting_formulation(parsed))
     errors.extend(check_root_exists(parsed))
     errors.extend(check_objective_is_scalar(parsed))
+    errors.extend(check_variable_type_settings(parsed))
+    errors.extend(check_categorical_scenario_roles(parsed))
     errors.extend(check_orphan_variables(parsed))
     errors.extend(check_discipline_inputs(parsed))
     errors.extend(check_design_variable_not_output(parsed))

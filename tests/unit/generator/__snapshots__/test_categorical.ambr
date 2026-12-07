@@ -1,0 +1,230 @@
+# serializer version: 1
+# name: test_categorical_output[disciplines/material_selector.py]
+  '''
+  from collections.abc import Iterable
+  
+  import numpy as np
+  from gemseo.util.typing import StrKeyMapping
+  
+  from out.lib.material_selector_base import MaterialSelectorBase
+  from out.lib.material_selector_io import (
+      MaterialSelectorInputs,
+      MaterialSelectorOutputs,
+  )
+  from out.lib.variables import Var
+  
+  
+  class MaterialSelector(MaterialSelectorBase):
+      def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
+          inputs = MaterialSelectorInputs(**input_data)
+  
+          # TODO(gantry): begin compute. Replace this block with your analysis.
+          # Access input variables via the 'inputs' object, e.g.:
+          _ = inputs.material
+          _ = inputs.thickness
+  
+          # Replace with actual computation
+          out1 = "standard"
+          out2 = np.zeros(1)
+  
+          # Gather outputs into the 'outputs' object
+          outputs = MaterialSelectorOutputs(
+              grade=out1,
+              stiffness=out2,
+          )
+          raise NotImplementedError
+          # TODO(gantry): end compute
+          return vars(outputs)
+  
+      def _compute_jacobian(
+          self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
+      ) -> None:
+          inputs = MaterialSelectorInputs(**self.io.get_input_data(with_namespaces=False))
+          _ = self._init_jacobian(input_names, output_names)
+  
+          # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
+          # GEMSEO only calls this when the Jacobian isn't approximated by finite
+          # differences.
+          # Access input variables via the 'inputs' object, e.g.:
+          _ = inputs.material
+          _ = inputs.thickness
+  
+          # One block per (output, input) pair, shaped (output size, input size).
+          # d stiffness / d thickness
+          self.jac[Var.STIFFNESS][Var.THICKNESS] = np.zeros((1, 1))
+          raise NotImplementedError
+          # TODO(gantry): end jacobian
+  
+  '''
+# ---
+# name: test_categorical_output[execute_plate.py]
+  '''
+  from pathlib import Path
+  
+  from gemseo.doe import LHS_Settings
+  from gemseo.formulation import MDF_Settings
+  
+  from disciplines.cost_model import CostModel
+  from disciplines.material_selector import MaterialSelector
+  from out.lib.plate import (
+      PlateDisciplines,
+      construct_plate,
+  )
+  
+  
+  def execute_plate():
+      # TODO(gantry): placeholder settings
+      plate_formulation = MDF_Settings()
+      plate = construct_plate(
+          disciplines=PlateDisciplines(
+              CostModel=CostModel(),
+              MaterialSelector=MaterialSelector(),
+          ),
+          formulation_settings_model=plate_formulation,
+      )
+      # No GEMSEO optimizer handles a categorical design variable, so sample instead.
+      # TODO(gantry): placeholder settings
+      plate_algorithm = LHS_Settings(n_samples=3)
+  
+      _ = plate.execute(plate_algorithm)
+      return plate
+  
+  
+  def main() -> None:
+      scenario = execute_plate()
+      scenario.to_hdf(Path(__file__).parent / "plate.h5")
+  
+  
+  if __name__ == "__main__":
+      main()
+  
+  '''
+# ---
+# name: test_categorical_output[out/lib/design_space.py]
+  '''
+  """The design space of the problem: every design variable of every scenario.
+  
+  Each scenario keeps only its own design variables, with ``DesignSpace.filter``.
+  """
+  
+  from gemseo.space import DesignSpace
+  
+  from .variables import Var
+  
+  
+  class ProblemDesignSpace(DesignSpace):
+      """Every design variable of the problem, with its bounds and initial value."""
+  
+      def __init__(self) -> None:
+          """Add the design variables."""
+          super().__init__()
+          # Plate material
+          self.add_categorical_variable(
+              Var.MATERIAL,
+              ("steel", "aluminium", "titanium"),
+              value="steel",
+          )
+          # Plate thickness [mm]
+          self.add_real_variable(
+              Var.THICKNESS,
+              lower_bound=1.0,
+              upper_bound=10.0,
+              value=2.0,
+          )
+  
+  '''
+# ---
+# name: test_categorical_output[out/lib/material_selector_grammar.py]
+  '''
+  from typing import cast
+  
+  import numpy as np
+  from gemseo.util.pydantic_ndarray import NDArrayPydantic
+  from pydantic import BaseModel, Field
+  
+  
+  class MaterialSelectorInputGrammar(BaseModel):
+      material: str = Field(description="Plate material", default="steel")
+  
+      thickness: NDArrayPydantic = Field(
+          description="Plate thickness [mm]",
+          default_factory=lambda: cast("NDArrayPydantic", np.array([2.0])),
+      )
+  
+  
+  class MaterialSelectorOutputGrammar(BaseModel):
+      grade: str = Field(description="Supply grade of the material")
+  
+      stiffness: NDArrayPydantic = Field(description="Plate stiffness [N/mm]")
+  
+  '''
+# ---
+# name: test_categorical_output[out/lib/material_selector_io.py]
+  '''
+  from __future__ import annotations
+  
+  from dataclasses import dataclass
+  from pathlib import Path
+  from typing import Literal
+  
+  import numpy as np
+  from numpy.typing import NDArray
+  
+  GRAMMAR_DIR = Path(__file__).parent
+  DISCIPLINE_NAME = "MaterialSelector"
+  
+  
+  @dataclass
+  class MaterialSelectorInputs:
+      """The inputs of MaterialSelector, as typed fields.
+  
+      Build it from the input data with ``MaterialSelectorInputs(**input_data)``.
+      """
+  
+      material: Literal["steel", "aluminium", "titanium"]
+      thickness: NDArray[np.floating]
+  
+  
+  @dataclass
+  class MaterialSelectorOutputs:
+      """The outputs of MaterialSelector, as typed fields.
+  
+      Return them from ``_run`` as ``vars(outputs)``.
+      """
+  
+      grade: Literal["standard", "premium"]
+      stiffness: NDArray[np.floating]
+  
+  '''
+# ---
+# name: test_categorical_output[postprocess_plate.py]
+  '''
+  from pathlib import Path
+  
+  from gemseo import execute_post
+  from gemseo.optimization import OptimizationProblem
+  from gemseo.post import ScatterPlotMatrix_Settings
+  
+  HERE = Path(__file__).parent
+  OUTPUT_DIR = HERE / "output" / "plate"
+  
+  problem = OptimizationProblem.from_hdf(HERE / "plate.h5")
+  dataset = problem.to_dataset()
+  
+  meta = dataset.misc["optimization_metadata"]
+  print("Objective:          ", meta.objective_name)
+  print("Optimum iteration:  ", meta.optimum_iteration)
+  print("Feasible iterations:", meta.feasible_iterations)
+  print("Constraints:        ", meta.output_name_to_constraint_names)
+  print("Solution:           ", problem.solution)
+  print()
+  print(dataset)
+  
+  # TODO(gantry): placeholder post-processing
+  OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+  post = execute_post(
+      problem, settings_model=ScatterPlotMatrix_Settings(directory_path=OUTPUT_DIR)
+  )
+  
+  '''
+# ---

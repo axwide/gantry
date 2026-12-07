@@ -9,7 +9,7 @@ class {{ discipline_name }}InputGrammar(BaseModel):
 {%- if input_fields %}
 {%- for field in input_fields %}
 {% if not loop.first %}
-{% endif %}    {{ field.name }}: {{ field.grammar_type }}{% if field.default_values is not none and field.description %} = Field(description="{{ field.description }}", default_factory=lambda: cast("{{ field.grammar_type }}", np.array([{{ field.default_values|join(', ') }}]))){% elif field.default_values is not none %} = Field(default_factory=lambda: cast("{{ field.grammar_type }}", np.array([{{ field.default_values|join(', ') }}]))){% elif field.description %} = Field(description="{{ field.description }}"){% endif %}
+{% endif %}    {{ field.name }}: {{ field.grammar_type }}{% if field.field_args %} = Field({{ field.field_args|join(', ') }}){% endif %}
 {%- endfor %}
 {%- else %}
     pass
@@ -20,7 +20,7 @@ class {{ discipline_name }}OutputGrammar(BaseModel):
 {%- if output_fields %}
 {%- for field in output_fields %}
 {% if not loop.first %}
-{% endif %}    {{ field.name }}: {{ field.grammar_type }}{% if field.description %} = Field(description="{{ field.description }}"){% endif %}
+{% endif %}    {{ field.name }}: {{ field.grammar_type }}{% if field.field_args %} = Field({{ field.field_args|join(', ') }}){% endif %}
 {%- endfor %}
 {%- else %}
     pass

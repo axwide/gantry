@@ -18,7 +18,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 from gemseo import create_design_space, create_scenario
 from gemseo.scenario import MDOScenario
@@ -26,7 +26,7 @@ from gemseo.space import DesignSpace
 from gemseo.util.discipline import DummyDiscipline
 from pydantic import ValidationError
 
-from ..model.data_model import ADD_VARIABLE_METHODS, Constraint
+from ..model.data_model import ADD_VARIABLE_METHODS, Constraint, DataType
 from ..parser.toml_data_model import TomlProblemDefinition, TomlScenario
 from .semantic import resolve, resolve_formulation
 
@@ -68,6 +68,15 @@ def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpa
     """
     space = create_design_space()
     for var in parsed.variables:
+        if var.data_type == DataType.CATEGORICAL:
+            # The semantic checks already vetted the categories and the default,
+            # and a categorical variable has no size or bounds.
+            space.add_categorical_variable(
+                var.name,
+                var.categories or [],
+                value=cast("str | None", var.default_value),
+            )
+            continue
         # The same method the generated design space calls for this type.
         add_variable = getattr(space, ADD_VARIABLE_METHODS[var.data_type])
         settings = {

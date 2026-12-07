@@ -1,0 +1,55 @@
+[disciplines.material_selector]
+inputs = ["material", "thickness"]
+outputs = ["grade", "stiffness"]
+
+[disciplines.cost_model]
+inputs = ["grade", "stiffness"]
+outputs = ["cost"]
+
+[[variables]]
+name = "material"
+unit = ""
+data_type = "categorical"
+dimension = 1
+description = "Plate material"
+categories = ["steel", "aluminium", "titanium"]
+default_value = "steel"
+
+[[variables]]
+name = "thickness"
+unit = "mm"
+data_type = "real"
+dimension = 1
+description = "Plate thickness"
+lower_bound = 1.0
+upper_bound = 10.0
+default_value = 2.0
+
+[[variables]]
+name = "grade"
+unit = ""
+data_type = "categorical"
+dimension = 1
+description = "Supply grade of the material"
+categories = ["standard", "premium"]
+
+[[variables]]
+name = "stiffness"
+unit = "N/mm"
+data_type = "real"
+dimension = 1
+description = "Plate stiffness"
+
+[[variables]]
+name = "cost"
+unit = "EUR"
+data_type = "real"
+dimension = 1
+description = "Plate cost"
+
+[scenarios.plate]
+design_variables = ["material", "thickness"]
+disciplines = ["material_selector", "cost_model"]
+
+[scenarios.plate.objective]
+variable = "cost"

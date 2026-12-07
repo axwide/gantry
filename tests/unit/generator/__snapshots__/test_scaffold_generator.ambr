@@ -16,7 +16,7 @@
   
   class Sellar1(Sellar1Base):
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = Sellar1Inputs.from_dict(input_data)
+          inputs = Sellar1Inputs(**input_data)
   
           # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
@@ -33,12 +33,12 @@
           )
           raise NotImplementedError
           # TODO(gantry): end compute
-          return outputs
+          return vars(outputs)
   
       def _compute_jacobian(
           self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
       ) -> None:
-          inputs = Sellar1Inputs.from_dict(self.io.input_data)
+          inputs = Sellar1Inputs(**self.io.get_input_data(with_namespaces=False))
           _ = self._init_jacobian(input_names, output_names)
   
           # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
@@ -78,7 +78,7 @@
   
   class Sellar2(Sellar2Base):
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = Sellar2Inputs.from_dict(input_data)
+          inputs = Sellar2Inputs(**input_data)
   
           # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
@@ -94,12 +94,12 @@
           )
           raise NotImplementedError
           # TODO(gantry): end compute
-          return outputs
+          return vars(outputs)
   
       def _compute_jacobian(
           self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
       ) -> None:
-          inputs = Sellar2Inputs.from_dict(self.io.input_data)
+          inputs = Sellar2Inputs(**self.io.get_input_data(with_namespaces=False))
           _ = self._init_jacobian(input_names, output_names)
   
           # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
@@ -136,7 +136,7 @@
   
   class SellarSystem(SellarSystemBase):
       def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-          inputs = SellarSystemInputs.from_dict(input_data)
+          inputs = SellarSystemInputs(**input_data)
   
           # TODO(gantry): begin compute. Replace this block with your analysis.
           # Access input variables via the 'inputs' object, e.g.:
@@ -158,12 +158,12 @@
           )
           raise NotImplementedError
           # TODO(gantry): end compute
-          return outputs
+          return vars(outputs)
   
       def _compute_jacobian(
           self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
       ) -> None:
-          inputs = SellarSystemInputs.from_dict(self.io.input_data)
+          inputs = SellarSystemInputs(**self.io.get_input_data(with_namespaces=False))
           _ = self._init_jacobian(input_names, output_names)
   
           # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
@@ -263,11 +263,11 @@
           ),
           formulation_settings_model=sellar_formulation,
       )
-  
       # No analytic Jacobians: approximate the gradients by finite differences.
       sellar.set_differentiation_method(sellar.DifferentiationMethod.FINITE_DIFFERENCES)
       # TODO(gantry): placeholder settings
       sellar_algorithm = SLSQP_Settings(max_iter=3)
+  
       # Or a design of experiments instead of an optimization:
       # from gemseo.doe import LHS_Settings
       # sellar_algorithm = LHS_Settings(n_samples=3)
