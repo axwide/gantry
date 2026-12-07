@@ -18,7 +18,11 @@ from collections.abc import Iterable
 
 from slugify import slugify
 
-from ..model.data_model import BILEVEL_FORMULATIONS, FormulationType
+from ..model.data_model import (
+    BILEVEL_FORMULATIONS,
+    GENERATABLE_DATA_TYPES,
+    FormulationType,
+)
 from ..naming import (
     constructor_name,
     executor_variables,
@@ -355,10 +359,16 @@ def check_root_exists(parsed: TomlProblemDefinition) -> list[str]:
 def assert_supported(parsed: TomlProblemDefinition) -> None:
     """Raise NotImplementedError for recognized-but-unsupported features.
 
-    This runs in the semantic step, before generation. IDF, multi-root and
-    nesting more than one level deep are valid, recognized inputs that are not
-    yet implemented.
+    This runs in the semantic step, before generation. IDF, multi-root,
+    nesting more than one level deep and the variable types gantry can't
+    generate yet are valid, recognized inputs that are not yet implemented.
     """
+    for var in parsed.variables:
+        if var.data_type not in GENERATABLE_DATA_TYPES:
+            raise NotImplementedError(
+                f"Variable {var.name!r}: data_type {var.data_type.value!r} is not "
+                "yet supported; gantry generates only real and integer variables"
+            )
     for name, scenario in parsed.scenarios.items():
         if resolve_formulation(parsed, scenario) == FormulationType.IDF:
             raise NotImplementedError(

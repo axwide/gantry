@@ -21,7 +21,14 @@ def test_build_schema_has_expected_shape():
     # unknown keys are rejected -> editors flag typos
     assert schema["additionalProperties"] is False
     # enum carried through from the DataType StrEnum
-    assert schema["$defs"]["DataType"]["enum"] == ["real", "integer"]
+    assert schema["$defs"]["DataType"]["enum"] == [
+        "real",
+        "integer",
+        "discrete",
+        "categorical",
+        "catalog",
+        "random",
+    ]
 
 
 def test_build_schema_carries_do_not_edit_marker():

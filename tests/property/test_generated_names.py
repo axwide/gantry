@@ -441,7 +441,9 @@ def test_accepted_problems_generate_consistent_code(raw):
         }
         written = {a.path.name for a in lib_artifacts if a.path.suffix == ".py"}
         assert written == expected | {"__init__.py"}
-        assert len(expected) == 1 + 3 * len(problem.disciplines) + len(
+        # variables.py and design_space.py, then one file per discipline part and
+        # per scenario.
+        assert len(expected) == 2 + 3 * len(problem.disciplines) + len(
             problem.scenarios
         )
 

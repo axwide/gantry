@@ -1,10 +1,37 @@
 # serializer version: 1
 # name: test_generate_design_space
   '''
-  name,lower_bound,value,upper_bound,type
-  x_1,0.0,1.0,10.0,real
-  z,-10.0,4.0,10.0,real
-  z,0.0,3.0,10.0,real
+  """The design space of the problem: every design variable of every scenario.
+  
+  Each scenario keeps only its own design variables, with ``DesignSpace.filter``.
+  """
+  
+  from gemseo.space import DesignSpace
+  
+  from .variables import Var
+  
+  
+  class ProblemDesignSpace(DesignSpace):
+      """Every design variable of the problem, with its bounds and initial value."""
+  
+      def __init__(self) -> None:
+          """Add the design variables."""
+          super().__init__()
+          # Local design variable [-]
+          self.add_real_variable(
+              Var.X_1,
+              lower_bound=0.0,
+              upper_bound=10.0,
+              value=1.0,
+          )
+          # Shared design variables [-]
+          self.add_real_variable(
+              Var.Z,
+              size=2,
+              lower_bound=[-10.0, 0.0],
+              upper_bound=10.0,
+              value=[4.0, 3.0],
+          )
   
   '''
 # ---
@@ -325,17 +352,18 @@
 # name: test_generate_scenario
   '''
   from dataclasses import dataclass
-  from pathlib import Path
   
   from gemseo.discipline import Discipline
   from gemseo.formulation.core.base_settings import BaseFormulationSettings
   from gemseo.scenario import MDOScenario
   from gemseo.space import DesignSpace
   
+  from .design_space import ProblemDesignSpace
   from .variables import Var
   
-  DESIGN_SPACE_DIR = Path(__file__).parent
-  DESIGN_SPACE_PATH = DESIGN_SPACE_DIR / "design_space.csv"
+  # The default design space. Sharing one instance is safe: the scenario filters
+  # a deep copy of it and never changes it.
+  DESIGN_SPACE = ProblemDesignSpace()
   
   
   @dataclass
@@ -348,7 +376,7 @@
   def construct_sellar(
       *,
       disciplines: SellarDisciplines,
-      design_space_path: Path = DESIGN_SPACE_PATH,
+      design_space: DesignSpace = DESIGN_SPACE,
       formulation_settings: BaseFormulationSettings,
   ) -> MDOScenario:
       scenario_name = "Sellar"
@@ -364,14 +392,9 @@
           disciplines.SellarSystem,
       ]
   
-      design_space = DesignSpace.from_csv(
-          file_path=design_space_path,
-          delimiter=",",
-      ).filter(design_variables, copy=True)
-  
       scenario = MDOScenario(
           discipline_list,
-          design_space,
+          design_space.filter(design_variables, copy=True),
           name=scenario_name,
           formulation_settings=formulation_settings,
       )
