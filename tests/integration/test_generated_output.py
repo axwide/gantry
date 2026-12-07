@@ -731,6 +731,22 @@ def test_generated_executor_runs_scenario_end_to_end(
             )
         )
 
+    if any(
+        len(s.objectives) > 1 and s.constraints for s in all_problem_defs.root_scenarios
+    ):
+        request.node.add_marker(
+            pytest.mark.xfail(
+                strict=True,
+                raises=RuntimeError,
+                reason=(
+                    "MNBI raises when no design point is feasible, and the zero "
+                    "placeholder outputs break a constraint like binh_korn's "
+                    "g2 > 7.7; test_scaffold_e2e runs the MNBI placeholder on a "
+                    "feasible problem"
+                ),
+            )
+        )
+
     from gemseo_gantry.generator.lib_generator import generate_lib
     from gemseo_gantry.generator.scaffold_generator import (
         generate_disciplines,

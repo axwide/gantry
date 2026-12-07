@@ -1,15 +1,15 @@
 """Check a parsed problem by building it in GEMSEO, without running anything.
 
 GEMSEO validates a lot while a design space or a scenario is built: bounds,
-sizes and default values, that the objective, constraints and observables are
+sizes and default values, that the objectives, constraints and observables are
 outputs, and that no function name is used twice. Rather than repeat those
 rules, gantry builds the problem from placeholder disciplines whose inputs and
 outputs come from the TOML, and reports what GEMSEO raises, prefixed with the
 TOML entry it came from.
 
 The problem's formulation settings live in the user's code, so scenarios are
-built with GEMSEO's default settings. Constraints are added the way the
-generated scenario code adds them.
+built with GEMSEO's default settings. Objectives and constraints are added the
+way the generated scenario code adds them.
 """
 
 from __future__ import annotations
@@ -165,15 +165,25 @@ class _ScenarioBuilder:
                 design_space.add_variables_from(self._space, name)
             built = create_scenario(
                 members,  # pyright: ignore[reportArgumentType]  # the formulation picks the sub-scenarios out of the discipline list at runtime
-                scenario.objective.variable,
+                scenario.objectives[0].variable,
                 design_space,
                 name=key,
                 formulation_name=resolve_formulation(self._parsed, scenario).value,
-                maximize_objective=scenario.objective.maximize,
+                maximize_objective=scenario.objectives[0].maximize,
             )
         except (ValueError, TypeError, KeyError) as exc:
             self._report.errors.append(f"{context}: {_message(exc)}")
             return None
+
+        # As in the generated code: the first objective goes to create_scenario,
+        # each further one adds a component to a vector objective.
+        for objective in scenario.objectives[1:]:
+            try:
+                built.add_objective(objective.variable, minimize=not objective.maximize)
+            except (ValueError, KeyError) as exc:
+                self._report.errors.append(
+                    f"{context}, objective {objective.variable!r}: {_message(exc)}"
+                )
 
         sub_outputs = self._sub_scenario_outputs(scenario)
         for toml_constraint in scenario.constraints:

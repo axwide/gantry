@@ -17,7 +17,7 @@ def _problem():
         module="sub",
         design_variables=["x"],
         disciplines=["DiscA"],
-        objective=Objective(variable="sub_obj"),
+        objectives=[Objective(variable="sub_obj")],
         constraints=[],
     )
     root = Scenario(
@@ -26,7 +26,7 @@ def _problem():
         design_variables=["x"],
         disciplines=["DiscB", "Sub"],
         formulation=FormulationType.BILEVEL_BCD,
-        objective=Objective(variable="obj"),
+        objectives=[Objective(variable="obj")],
         constraints=[],
     )
     return ProblemDefinition(
@@ -65,3 +65,35 @@ def test_xdsm_includes_subscenarios():
     # The plain discipline plus the nested sub-scenario are both present.
     assert "DiscB" in names
     assert any(d.name == "Sub" for d in disciplines)
+
+
+def _two_objective_problem():
+    scenario = Scenario(
+        name="Root",
+        module="root",
+        design_variables=["x"],
+        disciplines=["DiscA", "DiscB"],
+        objectives=[Objective(variable="f1"), Objective(variable="f2", maximize=True)],
+        constraints=[],
+    )
+    return ProblemDefinition(
+        variables=[
+            Variable(name="x", data_type="float", dimension=1),
+            Variable(name="f1", data_type="float", dimension=1),
+            Variable(name="f2", data_type="float", dimension=1),
+        ],
+        disciplines=[
+            Discipline(name="DiscA", module="disc_a", inputs=["x"], outputs=["f1"]),
+            Discipline(name="DiscB", module="disc_b", inputs=["x"], outputs=["f2"]),
+        ],
+        scenarios=[scenario],
+    )
+
+
+def test_xdsm_shows_every_objective(tmp_path: Path):
+    generate_xdsm(_two_objective_problem(), tmp_path)
+    html = (tmp_path / "xdsm.html").read_text()
+    # The optimizer's output is the stacked objective, fed by both disciplines.
+    assert "f1_f2^*" in html
+    assert "'from': 'Dis1', 'to': 'Opt', 'name': 'f1'" in html
+    assert "'from': 'Dis2', 'to': 'Opt', 'name': 'f2'" in html

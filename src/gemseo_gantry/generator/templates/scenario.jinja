@@ -41,15 +41,12 @@ def {{ constructor }}(
     **formulation_settings: Any,
 ) -> MDOScenario:
     scenario_name = "{{ scenario_name }}"
-    maximize_objective = {{ maximize_objective }}
 
     design_variables = [
 {%- for dv in design_variables %}
         Var.{{ dv|upper }},
 {%- endfor %}
     ]
-
-    objective = Var.{{ objective|upper }}
 
     discipline_list = [
 {%- for discipline in plain_disciplines %}
@@ -67,13 +64,19 @@ def {{ constructor }}(
 
     scenario = create_scenario(
         disciplines=discipline_list,{% if sub_scenarios %}  # pyright: ignore[reportArgumentType]  # the formulation picks the sub-scenarios out of the discipline list at runtime{% endif %}
-        objective_name=objective,
+        objective_name=Var.{{ objectives[0].var|upper }},
         design_space=design_space,
         name=scenario_name,
-        maximize_objective=maximize_objective,
+        maximize_objective={{ objectives[0].maximize }},
         formulation_settings_model=formulation_settings_model,
         **formulation_settings,
     )
+{%- if objectives|length > 1 %}
+    # Each further objective adds a component to one vector objective.
+{%- endif %}
+{%- for objective in objectives[1:] %}
+    scenario.add_objective(Var.{{ objective.var|upper }}, minimize={{ not objective.maximize }})
+{%- endfor %}
 {%- if constraints or observables %}
 {% endif %}
 {%- for constraint in constraints %}

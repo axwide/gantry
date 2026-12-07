@@ -511,7 +511,7 @@ def _conflict_problem(discipline: str, scenario: str):
                 module=snakify(scenario),
                 design_variables=["x"],
                 disciplines=[discipline],
-                objective=Objective(variable="y"),
+                objectives=[Objective(variable="y")],
                 constraints=[],
             )
         ],

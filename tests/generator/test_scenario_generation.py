@@ -16,7 +16,7 @@ def _problem():
         module="sub",
         design_variables=["x"],
         disciplines=["DiscA"],
-        objective=Objective(variable="sub_obj"),
+        objectives=[Objective(variable="sub_obj")],
         constraints=[],
     )
     root = Scenario(
@@ -24,7 +24,7 @@ def _problem():
         module="root",
         design_variables=["x"],
         disciplines=["DiscB", "Sub"],
-        objective=Objective(variable="obj"),
+        objectives=[Objective(variable="obj")],
         constraints=[],
     )
     return ProblemDefinition(
@@ -69,3 +69,25 @@ def test_leaf_scenario_has_no_subscenarios(tmp_path: Path):
     assert "SubScenarios" not in sub_src.replace("MDOScenario", "")
     assert "DiscA: Discipline" in sub_src
     assert "disciplines.DiscA," in sub_src
+
+
+def test_each_further_objective_is_added_in_order(tmp_path: Path):
+    problem = _problem()
+    root = next(s for s in problem.scenarios if s.name == "Root")
+    root.objectives = [
+        Objective(variable="obj"),
+        Objective(variable="sub_obj", maximize=True),
+        Objective(variable="x"),
+    ]
+    generate_scenario(problem, tmp_path)
+    src = (tmp_path / "root.py").read_text()
+    assert "objective_name=Var.OBJ," in src
+    assert "maximize_objective=False," in src
+    first = src.index("scenario.add_objective(Var.SUB_OBJ, minimize=False)")
+    second = src.index("scenario.add_objective(Var.X, minimize=True)")
+    assert first < second
+
+
+def test_single_objective_adds_no_further_objective(tmp_path: Path):
+    generate_scenario(_problem(), tmp_path)
+    assert "add_objective" not in (tmp_path / "root.py").read_text()

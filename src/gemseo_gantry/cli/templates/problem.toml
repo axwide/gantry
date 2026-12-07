@@ -26,7 +26,9 @@ disciplines      = ["my_discipline", "my_other_discipline"]
 # so they are available for post-processing. Must be a discipline output.
 observables      = ["z"]
 
-[scenarios.my_scenario.objective]
+# Add more [[scenarios.my_scenario.objectives]] entries to optimize several
+# objectives at once, with a multi-objective algorithm such as MNBI.
+[[scenarios.my_scenario.objectives]]
 variable = "result"
 maximize = false
 

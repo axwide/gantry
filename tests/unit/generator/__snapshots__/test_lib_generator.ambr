@@ -355,14 +355,11 @@
       **formulation_settings: Any,
   ) -> MDOScenario:
       scenario_name = "Sellar"
-      maximize_objective = False
   
       design_variables = [
           Var.X_1,
           Var.Z,
       ]
-  
-      objective = Var.OBJ
   
       discipline_list = [
           disciplines.Sellar1,
@@ -377,10 +374,10 @@
   
       scenario = create_scenario(
           disciplines=discipline_list,
-          objective_name=objective,
+          objective_name=Var.OBJ,
           design_space=design_space,
           name=scenario_name,
-          maximize_objective=maximize_objective,
+          maximize_objective=False,
           formulation_settings_model=formulation_settings_model,
           **formulation_settings,
       )

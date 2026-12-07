@@ -340,6 +340,7 @@ def generate_scenario_executor(
         content = template.render(
             root_var=root.module,
             root_has_sub_scenarios=bool(problem.sub_scenario_names_of(root)),
+            root_multi_objective=len(root.objectives) > 1,
             scenarios=scenarios_ctx,
             disciplines=[
                 {"name": d, "module": disciplines_by_name[d].module}

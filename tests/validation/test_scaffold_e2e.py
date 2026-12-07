@@ -90,3 +90,71 @@ def test_scaffold_e2e_workflow(tmp_path):
     assert re.search(r"\bz\b", proc.stdout), (
         f"observable 'z' not found in post-processing output:\n{proc.stdout}"
     )
+
+
+_TWO_OBJECTIVES = """\
+[disciplines.d]
+inputs = ["x"]
+outputs = ["f1", "f2"]
+
+[scenarios.s]
+design_variables = ["x"]
+disciplines = ["d"]
+objectives = [{ variable = "f1" }, { variable = "f2", maximize = true }]
+
+[[variables]]
+name = "x"
+unit = "-"
+data_type = "float"
+dimension = 1
+lower_bound = 0.0
+upper_bound = 1.0
+default_value = 0.5
+
+[[variables]]
+name = "f1"
+unit = "-"
+data_type = "float"
+dimension = 1
+
+[[variables]]
+name = "f2"
+unit = "-"
+data_type = "float"
+dimension = 1
+"""
+
+
+def test_scaffold_e2e_two_objectives(tmp_path):
+    """A two-objective scaffold runs as generated, MNBI placeholder included.
+
+    The post-processing script loads the run and reports the stacked objective.
+    The numbers are checked by the binh_korn solved project instead.
+    """
+    app = _get_app()
+    toml_path = tmp_path / "problem.toml"
+    toml_path.write_text(_TWO_OBJECTIVES, encoding="utf-8")
+    for command in ("build", "scaffold"):
+        result = _cli_runner.invoke(app, [command, str(toml_path)])
+        assert result.exit_code == 0, f"{command} failed:\n{result.output}"
+    run_placeholder_stubs(tmp_path / "disciplines")
+
+    env = {**_clean_env(), "PYTHONPATH": str(tmp_path)}
+    outputs = []
+    for script in ("execute_s.py", "postprocess_s.py"):
+        proc = subprocess.run(
+            [sys.executable, str(tmp_path / script)],
+            check=False,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        assert proc.returncode == 0, (
+            f"{script} failed (exit {proc.returncode}):\n"
+            f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
+        )
+        outputs.append(proc.stdout)
+    assert "MNBI_Settings(" in (tmp_path / "execute_s.py").read_text()
+    # f2 is maximized, so GEMSEO names the stacked objective with -f2.
+    assert re.search(r"Objective:\s+f1_-f2\b", outputs[1]), outputs[1]

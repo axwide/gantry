@@ -1,8 +1,7 @@
 import pytest
 
 
-def test_scenario_objective_is_single():
-    """Scenario.objective is a single Objective, not a list."""
+def test_scenario_objectives_keep_their_order_and_sense():
     from gemseo_gantry.model.data_model import Objective, Scenario
 
     s = Scenario(
@@ -10,11 +9,11 @@ def test_scenario_objective_is_single():
         module="s",
         design_variables=["x"],
         disciplines=["D"],
-        objective=Objective(variable="x", maximize=True),
+        objectives=[Objective(variable="x", maximize=True)],
         constraints=[],
     )
-    assert s.objective.variable == "x"
-    assert s.objective.maximize is True
+    assert s.objectives[0].variable == "x"
+    assert s.objectives[0].maximize is True
 
 
 def test_variable_rejects_leading_digit_name():
@@ -222,7 +221,7 @@ def test_multiple_scenarios_valid():
         module="scenario_a",
         design_variables=["x"],
         disciplines=["D1"],
-        objective=Objective(variable="x", maximize=False),
+        objectives=[Objective(variable="x", maximize=False)],
         constraints=[],
     )
     s2 = Scenario(
@@ -230,7 +229,7 @@ def test_multiple_scenarios_valid():
         module="scenario_b",
         design_variables=["x"],
         disciplines=["D2"],
-        objective=Objective(variable="x", maximize=False),
+        objectives=[Objective(variable="x", maximize=False)],
         constraints=[],
     )
     problem = ProblemDefinition(
@@ -313,7 +312,7 @@ def test_scenario_references_other_scenario_as_discipline():
         module="scenario_a",
         design_variables=["x"],
         disciplines=["D1"],
-        objective=Objective(variable="x", maximize=False),
+        objectives=[Objective(variable="x", maximize=False)],
         constraints=[],
     )
     system = Scenario(
@@ -321,7 +320,7 @@ def test_scenario_references_other_scenario_as_discipline():
         module="scenario_system",
         design_variables=["x"],
         disciplines=["ScenarioA"],  # references sub-scenario by name
-        objective=Objective(variable="x", maximize=False),
+        objectives=[Objective(variable="x", maximize=False)],
         constraints=[],
     )
     # Should not raise - model is a pure data structure with no discipline reference checks

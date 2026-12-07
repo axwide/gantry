@@ -370,9 +370,11 @@ def generate_scenario(
         context = {
             "scenario_name": scenario.name,
             "constructor": constructor_name(scenario.module),
-            "maximize_objective": scenario.objective.maximize,
             "design_variables": sorted(scenario.design_variables),
-            "objective": scenario.objective.variable,
+            "objectives": [
+                {"var": objective.variable, "maximize": objective.maximize}
+                for objective in scenario.objectives
+            ],
             "plain_disciplines": sorted(problem.plain_discipline_names_of(scenario)),
             "sub_scenarios": sorted(problem.sub_scenario_names_of(scenario)),
             "constraints": [

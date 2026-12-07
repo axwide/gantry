@@ -38,7 +38,7 @@ _BASE = {
         "sellar": {
             "design_variables": ["x", "z"],
             "disciplines": ["d1", "d2", "system"],
-            "objective": {"variable": "obj"},
+            "objectives": [{"variable": "obj"}],
             "constraints": [{"variable": "c"}],
         }
     },
@@ -130,8 +130,24 @@ def test_rejected_design_variable_does_not_hide_scenario_errors():
 
 
 def test_objective_that_is_not_an_output():
-    errors, _ = _check(lambda raw: _scenario(raw)["objective"].update(variable="x"))
+    errors, _ = _check(lambda raw: _scenario(raw)["objectives"][0].update(variable="x"))
     assert errors == [f"Scenario 'sellar': {_NOT_AN_OUTPUT}"]
+
+
+def test_further_objective_that_is_not_an_output():
+    errors, _ = _check(
+        lambda raw: _scenario(raw)["objectives"].append({"variable": "x"})
+    )
+    assert errors == [f"Scenario 'sellar', objective 'x': {_NOT_AN_OUTPUT}"]
+
+
+def test_several_objectives_pass():
+    errors, _ = _check(
+        lambda raw: _scenario(raw)["objectives"].append(
+            {"variable": "c", "maximize": True}
+        )
+    )
+    assert errors == []
 
 
 def test_constraint_that_is_not_an_output():
@@ -175,12 +191,12 @@ def _nested(raw):
         "sub": {
             "design_variables": ["x"],
             "disciplines": ["d1", "d2", "system"],
-            "objective": {"variable": "obj"},
+            "objectives": [{"variable": "obj"}],
         },
         "root": {
             "design_variables": ["z"],
             "disciplines": ["sub"],
-            "objective": {"variable": "obj"},
+            "objectives": [{"variable": "obj"}],
         },
     }
 
@@ -192,7 +208,7 @@ def test_nested_problem_passes():
 def test_failed_sub_scenario_is_reported_once():
     def edit(raw):
         _nested(raw)
-        raw["scenarios"]["sub"]["objective"]["variable"] = "x"
+        raw["scenarios"]["sub"]["objectives"][0]["variable"] = "x"
 
     errors, _ = _check(edit)
     assert len(errors) == 1

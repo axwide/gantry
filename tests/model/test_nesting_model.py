@@ -17,7 +17,7 @@ def _scenario(
         design_variables=list(design_variables),
         disciplines=list(disciplines),
         formulation=formulation,
-        objective=Objective(variable=objective),
+        objectives=[Objective(variable=objective)],
         constraints=[],
     )
 

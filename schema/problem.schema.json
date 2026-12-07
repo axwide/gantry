@@ -74,7 +74,7 @@
     },
     "TomlObjective": {
       "additionalProperties": false,
-      "description": "The variable a scenario minimizes, or maximizes.",
+      "description": "An output a scenario minimizes, or maximizes.\n\nA scenario with several objectives optimizes all of them at once, as one\nvector objective.",
       "properties": {
         "variable": {
           "title": "Variable",
@@ -94,7 +94,7 @@
     },
     "TomlScenario": {
       "additionalProperties": false,
-      "description": "A scenario: its disciplines, design variables, objective and constraints.",
+      "description": "A scenario: its disciplines, design variables, objectives and constraints.",
       "properties": {
         "design_variables": {
           "items": {
@@ -121,8 +121,13 @@
           ],
           "default": null
         },
-        "objective": {
-          "$ref": "#/$defs/TomlObjective"
+        "objectives": {
+          "items": {
+            "$ref": "#/$defs/TomlObjective"
+          },
+          "minItems": 1,
+          "title": "Objectives",
+          "type": "array"
         },
         "constraints": {
           "items": {
@@ -142,7 +147,7 @@
       "required": [
         "design_variables",
         "disciplines",
-        "objective"
+        "objectives"
       ],
       "title": "TomlScenario",
       "type": "object"

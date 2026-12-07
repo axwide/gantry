@@ -142,7 +142,7 @@ outputs = ["y"]
 design_variables = ["x"]
 disciplines = ["drag"]
 
-[scenarios.s1.objective]
+[[scenarios.s1.objectives]]
 variable = "y"
 unknown_key = "oops"
 """,
@@ -163,7 +163,7 @@ outputs = ["y"]
 design_variables = ["x"]
 disciplines = ["drag"]
 
-[scenarios.s1.objective]
+[[scenarios.s1.objectives]]
 variable = "y"
 
 [[scenarios.s1.constraints]]
@@ -188,7 +188,7 @@ design_variables = ["x"]
 disciplines = ["drag"]
 unknown_key = "oops"
 
-[scenarios.s1.objective]
+[[scenarios.s1.objectives]]
 variable = "y"
 """,
     )
@@ -216,7 +216,7 @@ design_variables = ["x"]
 disciplines = ["drag"]
 bogus_key = "oops"
 
-[scenarios.s1.objective]
+[[scenarios.s1.objectives]]
 variable = "y"
 """,
     )
@@ -275,7 +275,7 @@ outputs = ["duty_cycle"]
 design_variables = ["h"]
 disciplines = ["drag", "power", "ghost"]
 
-[scenarios.vleo.objective]
+[[scenarios.vleo.objectives]]
 variable = "duty_cycle"
 
 [[variables]]

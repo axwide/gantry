@@ -44,7 +44,7 @@ default_value = 2.0
 design_variables = ["x"]
 disciplines = ["discipline_1", "discipline_2"]
 
-[scenarios.scenario_1.objective]
+[[scenarios.scenario_1.objectives]]
 variable = "y"
 
 [[scenarios.scenario_1.constraints]]
