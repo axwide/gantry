@@ -72,7 +72,7 @@ Every variable referenced by a discipline or scenario must be declared.
 | Key | Required | Description |
 |---|---|---|
 | `name` | yes | Variable name, used in grammars and the `Var` enum. |
-| `data_type` | no | `"real"` (default) or `"integer"`, as in GEMSEO's design space. |
+| `data_type` | no | One of GEMSEO's variable types: `"real"` (default), `"integer"`, `"discrete"`, `"categorical"`, `"catalog"` or `"random"`. gantry generates code for `"real"` and `"integer"` so far; validation rejects the others as not yet supported. |
 | `dimension` | no | Number of components. Defaults to 1. |
 | `unit` | no | Physical unit (a warning is reported if missing). |
 | `description` | no | Human-readable description, carried into generated docstrings. |

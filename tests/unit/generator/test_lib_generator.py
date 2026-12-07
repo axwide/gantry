@@ -105,11 +105,7 @@ def test_generate_design_space(problem_def, temp_generated_dir, snapshot):
     from gemseo_gantry.generator.lib_generator import generate_design_space
 
     generate_design_space(problem_def, temp_generated_dir)
-    content = (
-        (temp_generated_dir / "design_space.csv")
-        .read_text(encoding="utf-8")
-        .replace("\r\n", "\n")
-    )
+    content = (temp_generated_dir / "design_space.py").read_text(encoding="utf-8")
     assert content == snapshot
 
 
@@ -162,7 +158,7 @@ def test_generate_lib_returns_artifacts(problem_def, tmp_path):
     by_path = {a.path: a.kind for a in artifacts}
     assert by_path[lib_dir / "__init__.py"] is ArtifactKind.PACKAGE_INIT
     assert by_path[lib_dir / "variables.py"] is ArtifactKind.VARIABLES
-    assert by_path[lib_dir / "design_space.csv"] is ArtifactKind.DESIGN_SPACE
+    assert by_path[lib_dir / "design_space.py"] is ArtifactKind.DESIGN_SPACE
 
 
 def test_build_lib_with_problem_def_returns_lib_path(problem_def, tmp_path):

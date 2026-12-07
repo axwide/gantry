@@ -10,12 +10,12 @@ import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 
-import pandas as pd
 from jinja2 import Environment, FileSystemLoader
 
 from gemseo_gantry.artifacts import ArtifactKind, GeneratedArtifact
-from gemseo_gantry.model.data_model import DataType, ProblemDefinition
+from gemseo_gantry.model.data_model import DataType, ProblemDefinition, Variable
 from gemseo_gantry.naming import (
+    DESIGN_SPACE_FILENAME,
     constructor_name,
     discipline_base_filename,
     discipline_grammar_filename,
@@ -142,24 +142,71 @@ def generate_variables(
     return [GeneratedArtifact(out, ArtifactKind.VARIABLES)]
 
 
+# The DesignSpace method that adds each data type gantry generates.
+_ADD_VARIABLE_METHODS: dict[DataType, str] = {
+    DataType.REAL: "add_real_variable",
+    DataType.INTEGER: "add_integer_variable",
+}
+
+
+def _number_literal(value: float, data_type: DataType) -> str:
+    """Write a TOML number as Python source, as an int for an integer variable."""
+    if data_type is DataType.INTEGER and float(value).is_integer():
+        return str(int(value))
+    return repr(float(value))
+
+
+def _value_literal(value: float | list[float], data_type: DataType) -> str:
+    """Write a scalar or a list of numbers as Python source."""
+    if isinstance(value, list):
+        return "[" + ", ".join(_number_literal(v, data_type) for v in value) + "]"
+    return _number_literal(value, data_type)
+
+
+def _add_variable_args(var: Variable) -> list[str]:
+    """Return the arguments after the name of the ``add_*_variable`` call.
+
+    Bounds and defaults are written as the TOML gives them, a scalar or a list,
+    since GEMSEO broadcasts a scalar to every component itself. Absent ones are
+    left out, so GEMSEO's own defaults apply: unbounded, and no current value.
+    """
+    args = [f"size={var.dimension}"] if var.dimension > 1 else []
+    for name, value in (
+        ("lower_bound", var.lower_bound),
+        ("upper_bound", var.upper_bound),
+        ("value", var.default_value),
+    ):
+        if value is not None:
+            args.append(f"{name}={_value_literal(value, var.data_type)}")
+    return args
+
+
 def generate_design_space(
     problem: ProblemDefinition, output_dir: Path, writer: Writer = _DISK
 ) -> list[GeneratedArtifact]:
-    """Generates the design_space.csv file with design variables.
+    """Generates the design_space.py module with the problem's design space class.
 
     Args:
         problem: The parsed problem definition.
-        output_dir: The directory where the generated CSV should be saved.
+        output_dir: The directory where the generated code should be saved.
         writer: Where the file goes. Defaults to the disk.
 
     Returns:
         List of generated artifacts.
     """
-    out = output_dir / "design_space.csv"
-    # "\n" because the text-mode write translates it to the platform's newline.
-    content = pd.DataFrame(problem.design_space).to_csv(
-        index=False, lineterminator="\n"
-    )
+    env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"))
+    template = env.get_template("design_space.jinja")
+    variables = [
+        {
+            "name": var.name,
+            "description": _display_description(var.description, var.unit),
+            "method": _ADD_VARIABLE_METHODS[var.data_type],
+            "args": _add_variable_args(var),
+        }
+        for var in problem.design_variables
+    ]
+    content = _format_code(template.render(variables=variables))
+    out = output_dir / DESIGN_SPACE_FILENAME
     writer.write(out, content)
     return [GeneratedArtifact(out, ArtifactKind.DESIGN_SPACE)]
 

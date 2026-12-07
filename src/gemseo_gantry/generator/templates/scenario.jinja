@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from gemseo import create_scenario
@@ -8,10 +7,12 @@ from gemseo.formulation.core.base_settings import BaseFormulationSettings
 from gemseo.scenario import MDOScenario
 from gemseo.space import DesignSpace
 
+from .design_space import ProblemDesignSpace
 from .variables import Var
 
-DESIGN_SPACE_DIR = Path(__file__).parent
-DESIGN_SPACE_PATH = DESIGN_SPACE_DIR / "design_space.csv"
+# The default design space. Sharing one instance is safe: the scenario filters
+# a deep copy of it and never changes it.
+DESIGN_SPACE = ProblemDesignSpace()
 
 
 @dataclass
@@ -36,7 +37,7 @@ def {{ constructor }}(
 {%- if sub_scenarios %}
     sub_scenarios: {{ scenario_name }}SubScenarios,
 {%- endif %}
-    design_space_path: Path = DESIGN_SPACE_PATH,
+    design_space: DesignSpace = DESIGN_SPACE,
     formulation_settings_model: BaseFormulationSettings | None = None,
     **formulation_settings: Any,
 ) -> MDOScenario:
@@ -60,15 +61,10 @@ def {{ constructor }}(
 {%- endfor %}
     ]
 
-    design_space = DesignSpace.from_csv(
-        file_path=design_space_path,
-        delimiter=",",
-    ).filter(design_variables, copy=True)
-
     scenario = create_scenario(
         disciplines=discipline_list,{% if sub_scenarios %}  # pyright: ignore[reportArgumentType]  # the formulation picks the sub-scenarios out of the discipline list at runtime{% endif %}
         objective_name=objective,
-        design_space=design_space,
+        design_space=design_space.filter(design_variables, copy=True),
         name=scenario_name,
         maximize_objective=maximize_objective,
         formulation_settings_model=formulation_settings_model,

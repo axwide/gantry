@@ -5,7 +5,6 @@ These tests assert semantic properties of the generated artifacts rather than
 text equality, making them robust to formatting and structural refactors.
 """
 
-import csv
 import dataclasses
 import importlib
 import subprocess
@@ -123,56 +122,35 @@ def test_variables_enum_members(all_problem_defs, temp_generated_dir):
     )
 
 
-# -- Design space CSV -----------------------------------------------------------
+# -- Design space -----------------------------------------------------------------
 
 
-def test_design_space_rows_and_columns(all_problem_defs, temp_generated_dir):
-    """Generated design_space.csv has required columns and one row per design variable."""
-    if not any(v.is_design_variable for v in all_problem_defs.variables):
-        pytest.skip("fixture has no design variables")
-
-    from gemseo_gantry.generator.lib_generator import generate_design_space
-
-    generate_design_space(all_problem_defs, temp_generated_dir)
-
-    csv_path = temp_generated_dir / "design_space.csv"
-    assert csv_path.exists()
-
-    with csv_path.open(encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-        fieldnames = set(reader.fieldnames or [])
-
-    assert {"name", "lower_bound", "value", "upper_bound", "type"}.issubset(
-        fieldnames
-    ), f"design_space.csv missing columns: {fieldnames}"
-
-    expected_vars = {
-        var.name for var in all_problem_defs.variables if var.is_design_variable
-    }
-    actual_vars = {row["name"] for row in rows}
-    assert actual_vars == expected_vars, (
-        f"design variable row mismatch - extra: {actual_vars - expected_vars}, "
-        f"missing: {expected_vars - actual_vars}"
+def _generated_design_space(problem, out_dir):
+    """Generate the design space module and return a fresh ``ProblemDesignSpace``."""
+    from gemseo_gantry.generator.lib_generator import (
+        generate_design_space,
+        generate_variables,
     )
 
+    generate_variables(problem, out_dir)
+    generate_design_space(problem, out_dir)
+    return importlib.import_module("generated.design_space").ProblemDesignSpace()
 
-def test_array_dimensioned_design_space_round_trips_through_gemseo(temp_generated_dir):
-    """A dimension>1 design variable's design_space.csv reconstructs to the
-    correct size, bounds, and current value via GEMSEO's DesignSpace.from_csv -
-    confirming the repeated-row CSV layout is GEMSEO-compatible."""
-    from gemseo.space import DesignSpace
 
-    from gemseo_gantry.generator.lib_generator import generate_design_space
+def test_design_space_holds_the_design_variables(all_problem_defs, temp_generated_dir):
+    """The generated design space has exactly the problem's design variables."""
+    design_space = _generated_design_space(all_problem_defs, temp_generated_dir)
+
+    expected = {var.name for var in all_problem_defs.design_variables}
+    assert set(design_space.variables) == expected
+
+
+def test_array_dimensioned_design_space_builds_in_gemseo(temp_generated_dir):
+    """A dimension>1 design variable gets its size, bounds and current value."""
     from gemseo_gantry.parser.toml_parser import parse_toml
 
     problem = parse_toml(FIXTURES_DIR / "array_dimensioned.toml")
-    generate_design_space(problem, temp_generated_dir)
-
-    design_space = DesignSpace.from_csv(
-        file_path=temp_generated_dir / "design_space.csv",
-        delimiter=",",
-    )
+    design_space = _generated_design_space(problem, temp_generated_dir)
 
     assert design_space.variables["x"].size == 3
     np.testing.assert_array_equal(design_space.get_lower_bounds(["x"]), [0.0, 0.0, 0.0])
@@ -184,16 +162,9 @@ def test_array_dimensioned_design_space_round_trips_through_gemseo(temp_generate
     )
 
 
-def test_design_space_missing_bounds_round_trip_to_infinity(temp_generated_dir):
-    """A design variable with no bounds generates a CSV that GEMSEO loads as +/-inf.
-
-    Omitted lower/upper bounds map to -inf/+inf.
-    """
-    from gemseo.space import DesignSpace
-
-    from gemseo_gantry.generator.lib_generator import generate_design_space
+def test_design_space_missing_bounds_are_infinite(temp_generated_dir):
+    """A design variable with no bounds is unbounded in GEMSEO."""
     from gemseo_gantry.model.data_model import (
-        DataType,
         Discipline,
         ProblemDefinition,
         Variable,
@@ -215,12 +186,43 @@ def test_design_space_missing_bounds_round_trip_to_infinity(temp_generated_dir):
         ],
     )
 
-    generate_design_space(problem, temp_generated_dir)
-
-    ds = DesignSpace.from_csv(temp_generated_dir / "design_space.csv", delimiter=",")
+    ds = _generated_design_space(problem, temp_generated_dir)
     assert ds.get_lower_bounds(["x"]) == np.array([-np.inf])
     assert ds.get_upper_bounds(["x"]) == np.array([np.inf])
     np.testing.assert_array_equal(ds.get_current_value(["x"]), np.array([5.0]))
+
+
+def test_integer_design_variable_is_an_integer_variable(temp_generated_dir):
+    """An integer design variable is added as an integer variable, with int values."""
+    from gemseo_gantry.model.data_model import (
+        Discipline,
+        ProblemDefinition,
+        Variable,
+    )
+
+    problem = ProblemDefinition(
+        variables=[
+            Variable(
+                name="n",
+                data_type=DataType.INTEGER,
+                dimension=2,
+                lower_bound=1.0,
+                upper_bound=[10.0, 20.0],
+                default_value=[2.0, 3.0],
+                is_design_variable=True,
+            ),
+        ],
+        disciplines=[
+            Discipline(name="disc1", module="disc1", inputs=["n"], outputs=["y"])
+        ],
+    )
+
+    ds = _generated_design_space(problem, temp_generated_dir)
+    assert ds.variables["n"].type == "integer"
+    current = ds.get_current_value(["n"])
+    assert current.dtype.kind == "i"
+    np.testing.assert_array_equal(current, [2, 3])
+    np.testing.assert_array_equal(ds.get_upper_bounds(["n"]), [10, 20])
 
 
 # -- Scenario structural --------------------------------------------------------
@@ -484,7 +486,7 @@ def test_generate_lib_creates_lib_dir(all_problem_defs, tmp_path):
     lib_dir = output_dir / "lib"
     assert lib_dir.is_dir()
     assert (lib_dir / "variables.py").exists()
-    assert (lib_dir / "design_space.csv").exists()
+    assert (lib_dir / "design_space.py").exists()
     for discipline in all_problem_defs.disciplines:
         assert (lib_dir / f"{discipline.module}_grammar.py").exists()
         assert (lib_dir / f"{discipline.module}_io.py").exists()
@@ -545,7 +547,7 @@ def test_generate_lib_creates_only_lib(all_problem_defs, tmp_path):
     )
 
     assert (lib_dir / "variables.py").exists()
-    assert (lib_dir / "design_space.csv").exists()
+    assert (lib_dir / "design_space.py").exists()
     for discipline in all_problem_defs.disciplines:
         assert (lib_dir / f"{discipline.module}_grammar.py").exists()
         assert (lib_dir / f"{discipline.module}_io.py").exists()

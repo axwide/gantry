@@ -52,7 +52,7 @@ def test_greenfield_workflow(tmp_path):
     lib_dir = tmp_path / "lib"
     assert lib_dir.is_dir()
     assert (lib_dir / "variables.py").exists()
-    assert (lib_dir / "design_space.csv").exists()
+    assert (lib_dir / "design_space.py").exists()
 
     # 3. scaffold -> disciplines/ + execute/post-processing scripts in tmp_path
     result = _cli_runner.invoke(

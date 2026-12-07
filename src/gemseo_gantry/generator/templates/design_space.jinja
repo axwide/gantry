@@ -1,0 +1,27 @@
+"""The design space of the problem: every design variable of every scenario.
+
+Each scenario keeps only its own design variables, with ``DesignSpace.filter``.
+"""
+
+from gemseo.space import DesignSpace
+
+from .variables import Var
+
+
+class ProblemDesignSpace(DesignSpace):
+    """Every design variable of the problem, with its bounds and initial value."""
+
+    def __init__(self) -> None:
+        """Add the design variables."""
+        super().__init__()
+{%- for var in variables %}
+{%- if var.description %}
+        # {{ var.description }}
+{%- endif %}
+        self.{{ var.method }}(
+            Var.{{ var.name|upper }},
+{%- for arg in var.args %}
+            {{ arg }},
+{%- endfor %}
+        )
+{%- endfor %}

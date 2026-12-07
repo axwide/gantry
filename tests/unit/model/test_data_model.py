@@ -123,8 +123,8 @@ def test_variable_is_design_variable_flag():
     assert plain.is_design_variable is False
 
 
-def test_design_space_property():
-    """design_space returns dicts for variables with is_design_variable=True."""
+def test_design_variables_property():
+    """design_variables returns the variables with is_design_variable=True."""
     from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
 
     variables = [
@@ -145,46 +145,11 @@ def test_design_space_property():
     ]
     problem = ProblemDefinition(variables=variables, disciplines=disciplines)
 
-    ds = problem.design_space
-    assert len(ds) == 1
-    assert ds[0]["name"] == "x"
-    assert ds[0]["lower_bound"] == 0.0
-    assert ds[0]["upper_bound"] == 10.0
-    assert ds[0]["value"] == 5.0
-    assert ds[0]["type"] == "real"
+    assert [var.name for var in problem.design_variables] == ["x"]
 
 
-def test_design_space_property_maps_missing_bounds_to_infinity():
-    """Missing bounds become -inf/+inf so the design_space CSV is valid for GEMSEO."""
-    import math
-
-    from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
-
-    variables = [
-        Variable(
-            name="x",
-            unit="m",
-            data_type="real",
-            dimension=1,
-            default_value=5.0,
-            is_design_variable=True,
-        ),  # no bounds
-        Variable(name="y", unit="m", data_type="real", dimension=1),
-    ]
-    disciplines = [
-        Discipline(name="disc1", module="disc1", inputs=["x"], outputs=["y"])
-    ]
-    problem = ProblemDefinition(variables=variables, disciplines=disciplines)
-
-    ds = problem.design_space
-    assert len(ds) == 1
-    assert ds[0]["lower_bound"] == -math.inf
-    assert ds[0]["upper_bound"] == math.inf
-    assert ds[0]["value"] == 5.0
-
-
-def test_design_space_empty_when_no_design_variables():
-    """design_space is empty when no variables are flagged as design variables."""
+def test_design_variables_empty_when_none_flagged():
+    """design_variables is empty when no variables are flagged as design variables."""
     from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
 
     variables = [Variable(name="y", unit="m", data_type="real", dimension=1)]
@@ -192,7 +157,7 @@ def test_design_space_empty_when_no_design_variables():
         Discipline(name="disc1", module="disc1", inputs=["y"], outputs=["y"])
     ]
     problem = ProblemDefinition(variables=variables, disciplines=disciplines)
-    assert problem.design_space == []
+    assert problem.design_variables == []
 
 
 def test_scenario_has_formulation_field():
@@ -255,30 +220,6 @@ def test_variable_rejects_unknown_data_type():
 
     with pytest.raises(ValidationError):
         Variable(name="x", unit="m", data_type="bogus", dimension=1)
-
-
-def test_design_space_type_serializes_integer_as_string():
-    """design_space 'type' column must serialize the enum to its string value."""
-    from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
-
-    variables = [
-        Variable(
-            name="n",
-            unit="",
-            data_type="integer",
-            dimension=1,
-            lower_bound=0,
-            upper_bound=10,
-            default_value=5,
-            is_design_variable=True,
-        ),
-    ]
-    disciplines = [
-        Discipline(name="disc1", module="disc1", inputs=["n"], outputs=["n"])
-    ]
-    problem = ProblemDefinition(variables=variables, disciplines=disciplines)
-    assert problem.design_space[0]["type"] == "integer"
-    assert isinstance(problem.design_space[0]["type"], str)
 
 
 def test_constraint_type_eq() -> None:
@@ -348,34 +289,6 @@ def test_variable_accepts_list_bounds_and_default():
     assert v.default_value == [1.0, 2.0, 3.0]
 
 
-def test_lower_bounds_broadcasts_scalar():
-    from gemseo_gantry.model.data_model import Variable
-
-    v = Variable(name="x", data_type="real", dimension=3, lower_bound=2.0)
-    assert v.lower_bounds() == [2.0, 2.0, 2.0]
-
-
-def test_lower_bounds_passes_through_list():
-    from gemseo_gantry.model.data_model import Variable
-
-    v = Variable(name="x", data_type="real", dimension=3, lower_bound=[1.0, 2.0, 3.0])
-    assert v.lower_bounds() == [1.0, 2.0, 3.0]
-
-
-def test_lower_bounds_none_stays_none():
-    from gemseo_gantry.model.data_model import Variable
-
-    v = Variable(name="x", data_type="real", dimension=3)
-    assert v.lower_bounds() is None
-
-
-def test_upper_bounds_broadcasts_scalar():
-    from gemseo_gantry.model.data_model import Variable
-
-    v = Variable(name="x", data_type="real", dimension=2, upper_bound=5.0)
-    assert v.upper_bounds() == [5.0, 5.0]
-
-
 def test_default_values_broadcasts_scalar():
     from gemseo_gantry.model.data_model import Variable
 
@@ -390,13 +303,6 @@ def test_default_values_broadcasts_one_element_list():
     assert v.default_values() == [1.5, 1.5, 1.5]
 
 
-def test_one_element_bound_list_is_not_broadcast():
-    from gemseo_gantry.model.data_model import Variable
-
-    v = Variable(name="x", data_type="real", dimension=2, lower_bound=[1.5])
-    assert v.lower_bounds() == [1.5]
-
-
 def test_default_values_none_stays_none():
     from gemseo_gantry.model.data_model import Variable
 
@@ -404,76 +310,12 @@ def test_default_values_none_stays_none():
     assert v.default_values() is None
 
 
-def test_design_space_emits_one_row_per_element_for_vector_variable():
-    from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
+def test_data_types_are_gemseo_variable_types():
+    """The TOML takes exactly the variable types GEMSEO knows, by the same names."""
+    from gemseo.enum import VariableType
 
-    problem = ProblemDefinition(
-        variables=[
-            Variable(
-                name="x",
-                data_type="real",
-                dimension=3,
-                lower_bound=[0.0, 1.0, 2.0],
-                upper_bound=[10.0, 11.0, 12.0],
-                default_value=[1.0, 2.0, 3.0],
-                is_design_variable=True,
-            ),
-        ],
-        disciplines=[Discipline(name="d", module="d", inputs=["x"])],
-    )
-    rows = problem.design_space
-    assert len(rows) == 3
-    assert [r["name"] for r in rows] == ["x", "x", "x"]
-    assert [r["lower_bound"] for r in rows] == [0.0, 1.0, 2.0]
-    assert [r["value"] for r in rows] == [1.0, 2.0, 3.0]
-    assert [r["upper_bound"] for r in rows] == [10.0, 11.0, 12.0]
-    assert all(r["type"] == "real" for r in rows)
+    from gemseo_gantry.model.data_model import DataType
 
-
-def test_design_space_scalar_variable_emits_one_row():
-    from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
-
-    problem = ProblemDefinition(
-        variables=[
-            Variable(
-                name="x",
-                data_type="real",
-                dimension=1,
-                lower_bound=0.0,
-                upper_bound=10.0,
-                default_value=5.0,
-                is_design_variable=True,
-            ),
-        ],
-        disciplines=[Discipline(name="d", module="d", inputs=["x"])],
-    )
-    assert problem.design_space == [
-        {
-            "name": "x",
-            "lower_bound": 0.0,
-            "value": 5.0,
-            "upper_bound": 10.0,
-            "type": "real",
-        }
-    ]
-
-
-def test_design_space_broadcasts_scalar_bound_on_vector_variable():
-    from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Variable
-
-    problem = ProblemDefinition(
-        variables=[
-            Variable(
-                name="x",
-                data_type="real",
-                dimension=2,
-                lower_bound=0.0,  # scalar, broadcasts
-                upper_bound=[5.0, 6.0],  # list
-                is_design_variable=True,
-            ),
-        ],
-        disciplines=[Discipline(name="d", module="d", inputs=["x"])],
-    )
-    rows = problem.design_space
-    assert [r["lower_bound"] for r in rows] == [0.0, 0.0]
-    assert [r["upper_bound"] for r in rows] == [5.0, 6.0]
+    assert {member.value for member in DataType} == {
+        member.value for member in VariableType
+    }
