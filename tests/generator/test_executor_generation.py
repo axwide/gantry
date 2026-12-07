@@ -94,7 +94,7 @@ def _with_root_objectives(problem, *objectives):
     return problem
 
 
-def _single_level(*objectives):
+def _single_level(*objectives, f1_dimension=1):
     return ProblemDefinition(
         variables=[
             Variable(
@@ -105,7 +105,7 @@ def _single_level(*objectives):
                 upper_bound=1.0,
                 default_value=0.5,
             ),
-            Variable(name="f1", data_type="real", dimension=1),
+            Variable(name="f1", data_type="real", dimension=f1_dimension),
             Variable(name="f2", data_type="real", dimension=1),
         ],
         disciplines=[
@@ -148,6 +148,19 @@ def test_multi_objective_root_gets_mnbi_over_slsqp(tmp_path: Path):
         in src
     )
     assert "sub_optim_algo_settings=SLSQP_Settings(max_iter=3)" in src
+    # MNBI needs more sub-optimizations than the objective has components.
+    assert "n_sub_optim=3," in src
+
+
+def test_three_objectives_get_four_sub_optimizations(tmp_path: Path):
+    src = _executor(tmp_path, _single_level("f1", "f2", f1_dimension=2))
+    assert "n_sub_optim=4," in src
+
+
+def test_single_vector_objective_gets_mnbi(tmp_path: Path):
+    src = _executor(tmp_path, _single_level("f1", f1_dimension=2))
+    assert "root_algorithm = MNBI_Settings(" in src
+    assert "n_sub_optim=3," in src
 
 
 def test_multi_objective_bilevel_root_gets_mnbi_over_cobyqa(tmp_path: Path):

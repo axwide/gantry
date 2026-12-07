@@ -18,6 +18,7 @@ from gemseo_gantry.generator.lib_generator import _format_code, first_party_root
 from gemseo_gantry.model.data_model import (
     FormulationType,
     ProblemDefinition,
+    Scenario,
     Variable,
 )
 from gemseo_gantry.naming import (
@@ -42,6 +43,16 @@ _FORMULATION_SETTINGS: dict[FormulationType, str] = {
     FormulationType.BILEVEL: "BiLevel_Settings",
     FormulationType.BILEVEL_BCD: "BiLevelBCD_Settings",
 }
+
+
+def _objective_dimension(problem: ProblemDefinition, scenario: Scenario) -> int:
+    """Return the number of components of a scenario's (vector) objective.
+
+    GEMSEO stacks every objective into one vector, so this is the sum of their
+    dimensions. More than one component needs a multi-objective algorithm.
+    """
+    dimensions = {v.name: v.dimension for v in problem.variables}
+    return sum(dimensions[o.variable] for o in scenario.objectives)
 
 
 class ScaffoldPathConflictError(ValueError):
@@ -340,7 +351,7 @@ def generate_scenario_executor(
         content = template.render(
             root_var=root.module,
             root_has_sub_scenarios=bool(problem.sub_scenario_names_of(root)),
-            root_multi_objective=len(root.objectives) > 1,
+            root_objective_dimension=_objective_dimension(problem, root),
             scenarios=scenarios_ctx,
             disciplines=[
                 {"name": d, "module": disciplines_by_name[d].module}

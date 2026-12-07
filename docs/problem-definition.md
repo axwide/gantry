@@ -67,7 +67,7 @@ objectives       = [
 ]
 ```
 
-A multi-objective scenario needs a multi-objective algorithm, such as GEMSEO's `MNBI`, which the scaffolded executor sets up as a placeholder. A single-objective algorithm like `SLSQP` fails on it. Only the root scenario can have more than one objective, or an objective with more than one component: a sub-scenario has to hand one design point up to its parent.
+A multi-objective scenario needs a multi-objective algorithm, such as GEMSEO's `MNBI`. The scaffolded executor sets one up as a placeholder whenever the root's objectives add up to more than one component, which includes a single objective with `dimension` above 1. A single-objective algorithm like `SLSQP` fails on it. Only the root scenario can have more than one objective, or an objective with more than one component: a sub-scenario has to hand one design point up to its parent.
 
 ### Nested scenarios
 

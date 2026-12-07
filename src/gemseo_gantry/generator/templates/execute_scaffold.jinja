@@ -2,7 +2,7 @@ from pathlib import Path
 
 from gemseo.formulation import {{ formulation_imports|join(', ') }}
 {# Only algorithms that ship with core GEMSEO, so the scaffold runs without extras. -#}
-{% if root_multi_objective -%}
+{% if root_objective_dimension > 1 -%}
 from gemseo.optimization import {% if root_has_sub_scenarios %}COBYQA_Settings, {% endif %}MNBI_Settings, SLSQP_Settings
 {%- else -%}
 from gemseo.optimization import COBYQA_Settings, SLSQP_Settings
@@ -57,12 +57,13 @@ def execute_{{ root_var }}():
 {%- else %}
 {%- set single_algorithm = "SLSQP_Settings(max_iter=3)" %}
 {%- endif %}
-{%- if root_multi_objective %}
-    # Several objectives: MNBI traces their Pareto front with one
-    # single-objective sub-optimization per point.
+{%- if root_objective_dimension > 1 %}
+    # A vector objective: MNBI traces its Pareto front with one
+    # single-objective sub-optimization per point. It needs more
+    # sub-optimizations than the objective has components.
     # TODO(gantry): placeholder settings
     {{ root_var }}_algorithm = MNBI_Settings(
-        n_sub_optim=3,
+        n_sub_optim={{ root_objective_dimension + 1 }},
         sub_optim_algo_settings={{ single_algorithm }},
     )
 {%- else %}
