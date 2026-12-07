@@ -33,5 +33,5 @@ description = "Output var y"
 design_variables = ["n", "x"]
 disciplines = ["discipline_1"]
 
-[scenarios.scenario_1.objective]
+[[scenarios.scenario_1.objectives]]
 variable = "y"

@@ -147,7 +147,8 @@ def check_variable_refs(parsed: TomlProblemDefinition) -> list[str]:
         ctx = f"Scenario {scenario_name!r}"
         for var in scenario.design_variables:
             _check(var, ctx)
-        _check(scenario.objective.variable, ctx)
+        for objective in scenario.objectives:
+            _check(objective.variable, ctx)
         for constraint in scenario.constraints:
             _check(constraint.variable, ctx)
         for var in scenario.observables:
@@ -471,20 +472,32 @@ def check_design_variable_has_default(parsed: TomlProblemDefinition) -> list[str
     return violations
 
 
-def check_objective_is_scalar(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that each objective variable has dimension 1."""
+def check_sub_scenario_single_objective(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that every sub-scenario has a single, scalar objective.
+
+    GEMSEO builds and runs a multi-objective sub-scenario without complaint, but
+    the bilevel formulation then passes up whichever design point the
+    sub-optimizer left current, an arbitrary point on its Pareto front. A
+    bilevel needs one answer from each sub-scenario, so only a root scenario may
+    optimize several objectives, or a vector one.
+    """
     var_map = {v.name: v for v in parsed.variables}
     violations = []
-    for scenario_name, scenario in parsed.scenarios.items():
-        var = var_map.get(scenario.objective.variable)
-        if var is None:
-            continue  # caught by check_variable_refs
-        if var.dimension > 1:
+    for name in sorted(_sub_scenario_names(parsed)):
+        objectives = parsed.scenarios[name].objectives
+        if len(objectives) > 1:
             violations.append(
-                f"Scenario {scenario_name!r}: objective variable "
-                f"{scenario.objective.variable!r} has dimension {var.dimension}; "
-                f"a single-objective scenario requires a scalar objective. "
-                f"Vector (multi-objective) objectives are not yet supported."
+                f"Scenario {name!r} is a sub-scenario with "
+                f"{len(objectives)} objectives; only a root scenario can have "
+                f"more than one objective."
+            )
+            continue
+        var = var_map.get(objectives[0].variable)
+        if var is not None and var.dimension > 1:
+            violations.append(
+                f"Scenario {name!r} is a sub-scenario whose objective "
+                f"{var.name!r} has dimension {var.dimension}; only a root "
+                f"scenario can have a vector objective."
             )
     return violations
 
@@ -497,7 +510,7 @@ def check_orphan_variables(parsed: TomlProblemDefinition) -> list[str]:
         referenced.update(disc.outputs)
     for scenario in parsed.scenarios.values():
         referenced.update(scenario.design_variables)
-        referenced.add(scenario.objective.variable)
+        referenced.update(objective.variable for objective in scenario.objectives)
         for constraint in scenario.constraints:
             referenced.add(constraint.variable)
         referenced.update(scenario.observables)
@@ -589,7 +602,7 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     errors.extend(check_executor_name_collisions(parsed))
     errors.extend(check_nesting_formulation(parsed))
     errors.extend(check_root_exists(parsed))
-    errors.extend(check_objective_is_scalar(parsed))
+    errors.extend(check_sub_scenario_single_objective(parsed))
     errors.extend(check_orphan_variables(parsed))
     errors.extend(check_discipline_inputs(parsed))
     errors.extend(check_design_variable_not_output(parsed))

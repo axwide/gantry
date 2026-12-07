@@ -59,7 +59,7 @@ def test_parse_toml_scenario():
     scenario = result.scenarios[0]
     assert set(scenario.design_variables) == {"x"}
     assert set(scenario.disciplines) == {"Discipline1", "Discipline2"}
-    assert scenario.objective.variable == "y"
+    assert scenario.objectives[0].variable == "y"
 
 
 def test_parse_toml_extended_scenario():
@@ -70,8 +70,8 @@ def test_parse_toml_extended_scenario():
 
     assert len(result.scenarios) == 1
     scenario = result.scenarios[0]
-    assert scenario.objective.variable == "f"
-    assert scenario.objective.maximize is True
+    assert scenario.objectives[0].variable == "f"
+    assert scenario.objectives[0].maximize is True
 
     assert len(scenario.constraints) == 1
     assert scenario.constraints[0].variable == "g"
@@ -174,7 +174,7 @@ def test_parse_toml_self_coupled_one_disc():
     scenario = result.scenarios[0]
     assert set(scenario.design_variables) == {"x"}
     assert scenario.disciplines == ["Discipline1"]
-    assert scenario.objective.variable == "f"
+    assert scenario.objectives[0].variable == "f"
     assert len(scenario.constraints) == 1
     assert scenario.constraints[0].variable == "g"
 
@@ -200,7 +200,7 @@ def test_parse_toml_disciplines_spec():
     scenario = result.scenarios[0]
     assert set(scenario.design_variables) == {"b", "x"}
     assert set(scenario.disciplines) == {"Discipline1", "Discipline2"}
-    assert scenario.objective.variable == "f"
+    assert scenario.objectives[0].variable == "f"
     assert len(scenario.constraints) == 1
     assert scenario.constraints[0].variable == "g"
 
@@ -272,7 +272,7 @@ def test_parse_toml_bilevel_sobieski():
 
     system = next(s for s in result.scenarios if s.name == "ScenarioSystem")
     assert set(system.design_variables) == {"x_shared"}
-    assert system.objective.variable == "y_4"
+    assert system.objectives[0].variable == "y_4"
     assert {c.variable for c in system.constraints} == {"g_1", "g_2", "g_3"}
     assert set(system.disciplines) == {
         "ScenarioAero",
@@ -370,7 +370,7 @@ is_design_variable = true
 design_variables = ["x"]
 disciplines = ["disc_1"]
 
-[scenarios.s1.objective]
+[[scenarios.s1.objectives]]
 variable = "y"
 """
     toml_file = tmp_path / "has_is_design_variable.toml"

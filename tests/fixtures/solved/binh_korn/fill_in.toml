@@ -1,0 +1,3 @@
+# Settings for the executor's TODO(gantry) placeholders, by variable name.
+[executor]
+binh_korn_algorithm = "MNBI_Settings(n_sub_optim=10, sub_optim_algo_settings=SLSQP_Settings(max_iter=100), max_iter=10_000)"

@@ -16,7 +16,7 @@ def _problem():
         module="sub",
         design_variables=["x"],
         disciplines=["DiscA"],
-        objective=Objective(variable="sub_obj"),
+        objectives=[Objective(variable="sub_obj")],
         constraints=[],
     )
     root = Scenario(
@@ -24,7 +24,7 @@ def _problem():
         module="root",
         design_variables=["x"],
         disciplines=["DiscB", "Sub"],
-        objective=Objective(variable="obj"),
+        objectives=[Objective(variable="obj")],
         constraints=[],
     )
     return ProblemDefinition(
@@ -69,3 +69,30 @@ def test_leaf_scenario_has_no_subscenarios(tmp_path: Path):
     assert "SubScenarios" not in sub_src.replace("MDOScenario", "")
     assert "DiscA: Discipline" in sub_src
     assert "disciplines.DiscA," in sub_src
+
+
+def test_every_objective_is_added_in_order(tmp_path: Path):
+    problem = _problem()
+    root = next(s for s in problem.scenarios if s.name == "Root")
+    root.objectives = [
+        Objective(variable="obj"),
+        Objective(variable="sub_obj", maximize=True),
+        Objective(variable="x"),
+    ]
+    generate_scenario(problem, tmp_path)
+    src = (tmp_path / "root.py").read_text()
+    lines = [
+        "scenario.add_objective(Var.OBJ, minimize=True)",
+        "scenario.add_objective(Var.SUB_OBJ, minimize=False)",
+        "scenario.add_objective(Var.X, minimize=True)",
+    ]
+    positions = [src.index(line) for line in lines]
+    assert positions == sorted(positions)
+    assert "create_scenario" not in src
+
+
+def test_single_objective_is_one_add_objective(tmp_path: Path):
+    generate_scenario(_problem(), tmp_path)
+    src = (tmp_path / "root.py").read_text()
+    assert src.count("add_objective(") == 1
+    assert "scenario.add_objective(Var.OBJ, minimize=True)" in src

@@ -66,13 +66,23 @@ def test_solved_project_reaches_reference_optimum(solved, tmp_path):
 
     ref = tomllib.loads((solved / "reference.toml").read_text())
     problem = OptimizationProblem.from_hdf(tmp_path / ref["h5"])
-    solution = problem.solution
-    assert solution is not None
-    assert solution.is_feasible
 
     def approx(expected):
         return pytest.approx(expected, rel=ref["rtol"], abs=ref["atol"])
 
+    if "pareto" in ref:
+        from gemseo.algos.pareto.pareto_front import ParetoFront
+
+        front = ParetoFront.from_optimization_problem(problem)
+        assert len(front.f_optima) >= ref["pareto"]["min_points"]
+        assert front.f_anchors.tolist() == [
+            approx(anchor) for anchor in ref["pareto"]["anchors"]
+        ]
+        return
+
+    solution = problem.solution
+    assert solution is not None
+    assert solution.is_feasible
     assert solution.f_opt == approx(ref["objective"])
     design = problem.design_space.convert_array_to_dict(solution.x_opt)
     for name, expected in ref["design"].items():

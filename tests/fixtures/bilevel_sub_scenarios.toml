@@ -14,21 +14,21 @@ outputs = ["w"]
 design_variables = ["x"]
 disciplines = ["d_1"]
 
-[scenarios.scenarioa.objective]
+[[scenarios.scenarioa.objectives]]
 variable = "y"
 
 [scenarios.scenariob]
 design_variables = ["z"]
 disciplines = ["d_3"]
 
-[scenarios.scenariob.objective]
+[[scenarios.scenariob.objectives]]
 variable = "w"
 
 [scenarios.scenariosystem]
 design_variables = ["x"]
 disciplines = ["scenarioa", "scenariob"]
 
-[scenarios.scenariosystem.objective]
+[[scenarios.scenariosystem.objectives]]
 variable = "w"
 
 [[variables]]

@@ -352,9 +352,7 @@
 # name: test_generate_scenario
   '''
   from dataclasses import dataclass
-  from typing import Any
   
-  from gemseo import create_scenario
   from gemseo.discipline import Discipline
   from gemseo.formulation.core.base_settings import BaseFormulationSettings
   from gemseo.scenario import MDOScenario
@@ -379,18 +377,14 @@
       *,
       disciplines: SellarDisciplines,
       design_space: DesignSpace = DESIGN_SPACE,
-      formulation_settings_model: BaseFormulationSettings | None = None,
-      **formulation_settings: Any,
+      formulation_settings: BaseFormulationSettings,
   ) -> MDOScenario:
       scenario_name = "Sellar"
-      maximize_objective = False
   
       design_variables = [
           Var.X_1,
           Var.Z,
       ]
-  
-      objective = Var.OBJ
   
       discipline_list = [
           disciplines.Sellar1,
@@ -398,25 +392,23 @@
           disciplines.SellarSystem,
       ]
   
-      scenario = create_scenario(
-          disciplines=discipline_list,
-          objective_name=objective,
-          design_space=design_space.filter(design_variables, copy=True),
+      scenario = MDOScenario(
+          discipline_list,
+          design_space.filter(design_variables, copy=True),
           name=scenario_name,
-          maximize_objective=maximize_objective,
-          formulation_settings_model=formulation_settings_model,
-          **formulation_settings,
+          formulation_settings=formulation_settings,
       )
+      scenario.add_objective(Var.OBJ, minimize=True)
   
       scenario.add_constraint(
           Var.C_1,
-          constraint_type="ineq",  # pyright: ignore[reportArgumentType]  # GEMSEO accepts string literals at runtime
+          constraint_type="ineq",
           value=0.0,
           positive=False,
       )
       scenario.add_constraint(
           Var.C_2,
-          constraint_type="ineq",  # pyright: ignore[reportArgumentType]  # GEMSEO accepts string literals at runtime
+          constraint_type="ineq",
           value=0.0,
           positive=False,
       )

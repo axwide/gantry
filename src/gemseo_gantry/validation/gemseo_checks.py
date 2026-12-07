@@ -1,15 +1,15 @@
 """Check a parsed problem by building it in GEMSEO, without running anything.
 
 GEMSEO validates a lot while a design space or a scenario is built: bounds,
-sizes and default values, that the objective, constraints and observables are
+sizes and default values, that the objectives, constraints and observables are
 outputs, and that no function name is used twice. Rather than repeat those
 rules, gantry builds the problem from placeholder disciplines whose inputs and
 outputs come from the TOML, and reports what GEMSEO raises, prefixed with the
 TOML entry it came from.
 
 The problem's formulation settings live in the user's code, so scenarios are
-built with GEMSEO's default settings. Constraints are added the way the
-generated scenario code adds them.
+built with GEMSEO's default settings. Objectives and constraints are added the
+way the generated scenario code adds them.
 """
 
 from __future__ import annotations
@@ -20,7 +20,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from gemseo import create_design_space, create_scenario
+from gemseo import create_design_space
+from gemseo.formulation.factory import mdo_formulation_factory
 from gemseo.scenario import MDOScenario
 from gemseo.space import DesignSpace
 from gemseo.util.discipline import DummyDiscipline
@@ -151,16 +152,31 @@ class _ScenarioBuilder:
             design_space = create_design_space()
             for name in scenario.design_variables:
                 design_space.add_variables_from(self._space, name)
-            built = create_scenario(
+            formulation = resolve_formulation(self._parsed, scenario).value
+            settings = mdo_formulation_factory.get_class(formulation).settings_class()
+            built = MDOScenario(
                 members,  # pyright: ignore[reportArgumentType]  # the formulation picks the sub-scenarios out of the discipline list at runtime
-                scenario.objective.variable,
                 design_space,
                 name=key,
-                formulation_name=resolve_formulation(self._parsed, scenario).value,
-                maximize_objective=scenario.objective.maximize,
+                formulation_settings=settings,
             )
         except (ValueError, TypeError, KeyError) as exc:
             self._report.errors.append(f"{context}: {_message(exc)}")
+            return None
+
+        # As in the generated code: one add_objective per objective, which GEMSEO
+        # stacks into a vector objective when there are several.
+        objectives_ok = True
+        for objective in scenario.objectives:
+            try:
+                built.add_objective(objective.variable, minimize=not objective.maximize)
+            except (ValueError, KeyError) as exc:
+                objectives_ok = False
+                self._report.errors.append(
+                    f"{context}, objective {objective.variable!r}: {_message(exc)}"
+                )
+        if not objectives_ok:
+            # A scenario without its objective would only fail again in its parent.
             return None
 
         sub_outputs = self._sub_scenario_outputs(scenario)
