@@ -1,10 +1,14 @@
 {
   "$defs": {
     "DataType": {
-      "description": "The data type of a variable's elements, named as in GEMSEO's design space.",
+      "description": "The type of a variable, with the same values as GEMSEO's ``VariableType``.\n\nThe TOML accepts every type GEMSEO knows, so a problem can name the type it\nmeans. Validation rejects the ones gantry can't generate code for yet (see\n:data:`GENERATABLE_DATA_TYPES`).",
       "enum": [
         "real",
-        "integer"
+        "integer",
+        "discrete",
+        "categorical",
+        "catalog",
+        "random"
       ],
       "title": "DataType",
       "type": "string"

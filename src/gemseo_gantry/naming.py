@@ -9,6 +9,9 @@ what gets written.
 
 from collections.abc import Iterable
 
+DESIGN_SPACE_FILENAME = "design_space.py"
+"""The lib module holding the problem's design space, shared by every scenario."""
+
 
 def discipline_grammar_filename(module: str) -> str:
     """Build the lib grammar module filename of a discipline.
@@ -146,7 +149,10 @@ def lib_modules(
         origin a description such as ``"discipline 'Drag'"``. Duplicate modules
         are kept, so that a caller can find two names that map to the same file.
     """
-    pairs = [("variables.py", "gantry's variables enum")]
+    pairs = [
+        ("variables.py", "gantry's variables enum"),
+        (DESIGN_SPACE_FILENAME, "gantry's design space"),
+    ]
     for name, module in disciplines:
         pairs += [
             (builder(module), f"discipline {name!r}")

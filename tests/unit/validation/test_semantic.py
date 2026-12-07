@@ -1,3 +1,5 @@
+import pytest
+
 from gemseo_gantry.diagnostics import Diagnostic, DiagnosticCode
 from gemseo_gantry.parser.toml_data_model import (
     TomlConstraint,
@@ -908,3 +910,18 @@ def test_nesting_two_levels_deep_is_not_supported():
     )
     with pytest.raises(NotImplementedError, match="one level of nesting"):
         assert_supported(parsed)
+
+
+# -- assert_supported: variable types --------------------------------------------
+
+
+@pytest.mark.parametrize("data_type", ["discrete", "categorical", "catalog", "random"])
+def test_variable_type_gantry_cannot_generate_is_not_supported(data_type):
+    parsed = _make(variables=[_var("x", data_type=data_type)])
+    with pytest.raises(NotImplementedError, match=f"data_type '{data_type}'"):
+        assert_supported(parsed)
+
+
+@pytest.mark.parametrize("data_type", ["real", "integer"])
+def test_variable_type_gantry_generates_is_supported(data_type):
+    assert_supported(_make(variables=[_var("x", data_type=data_type)]))

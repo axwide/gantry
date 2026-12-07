@@ -5,9 +5,8 @@ already valid Python identifiers.
 """
 
 import keyword
-import math
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field, field_validator
 
@@ -19,10 +18,33 @@ def _validate_identifier(v: str) -> str:
 
 
 class DataType(StrEnum):
-    """The data type of a variable's elements, named as in GEMSEO's design space."""
+    """The type of a variable, with the same values as GEMSEO's ``VariableType``.
+
+    The TOML accepts every type GEMSEO knows, so a problem can name the type it
+    means. Validation rejects the ones gantry can't generate code for yet (see
+    :data:`GENERATABLE_DATA_TYPES`).
+    """
 
     REAL = "real"
     INTEGER = "integer"
+    DISCRETE = "discrete"
+    CATEGORICAL = "categorical"
+    CATALOG = "catalog"
+    RANDOM = "random"
+
+
+ADD_VARIABLE_METHODS: dict[DataType, str] = {
+    DataType.REAL: "add_real_variable",
+    DataType.INTEGER: "add_integer_variable",
+}
+"""The ``DesignSpace`` method that adds a variable of each type gantry generates.
+
+The generated design space and validation both call these, so validation checks
+what the generated code will do.
+"""
+
+GENERATABLE_DATA_TYPES = frozenset(ADD_VARIABLE_METHODS)
+"""The data types gantry generates code for. Validation rejects the others."""
 
 
 class FormulationType(StrEnum):
@@ -64,14 +86,6 @@ class Variable(BaseModel):
     def validate_name_is_identifier(cls, v: str) -> str:
         """Reject a name that isn't a valid Python identifier."""
         return _validate_identifier(v)
-
-    def lower_bounds(self) -> list[float] | None:
-        """Return the lower bound per element, or None if unbounded."""
-        return _expand(self.lower_bound, self.dimension)
-
-    def upper_bounds(self) -> list[float] | None:
-        """Return the upper bound per element, or None if unbounded."""
-        return _expand(self.upper_bound, self.dimension)
 
     def default_values(self) -> list[float] | None:
         """Return the default value per element, or None if unset.
@@ -172,38 +186,9 @@ class ProblemDefinition(BaseModel):
         return rels
 
     @property
-    def design_space(self) -> list[dict[str, Any]]:
-        # An absent bound maps to -inf/+inf, matching GEMSEO's DesignSpace
-        # convention. These render as "inf"/"-inf" in design_space.csv, which
-        # DesignSpace.from_csv parses back to numpy infinities. An absent default
-        # renders as the literal "None", which from_csv reads as "no current
-        # value" (an empty cell would be parsed as NaN and rejected). Validation
-        # still requires a default for design variables.
-        """Return one design space row per design variable element."""
-        rows: list[dict[str, Any]] = []
-        for var in self.variables:
-            if not var.is_design_variable:
-                continue
-            n = var.dimension
-            _lowers = var.lower_bounds()
-            lowers: list[float] = _lowers if _lowers is not None else [-math.inf] * n
-            _values = var.default_values()
-            values: list[Any] = _values if _values is not None else ["None"] * n
-            _uppers = var.upper_bounds()
-            uppers: list[float] = _uppers if _uppers is not None else [math.inf] * n
-            # Validation guarantees every list has `dimension` entries; raise rather
-            # than write a truncated design space if unvalidated input gets here.
-            for lower, value, upper in zip(lowers, values, uppers, strict=True):
-                rows.append(
-                    {
-                        "name": var.name,
-                        "lower_bound": lower,
-                        "value": value,
-                        "upper_bound": upper,
-                        "type": var.data_type.value,
-                    }
-                )
-        return rows
+    def design_variables(self) -> list[Variable]:
+        """Return the variables that are design variables of some scenario."""
+        return [var for var in self.variables if var.is_design_variable]
 
     @property
     def _scenario_names(self) -> set[str]:
