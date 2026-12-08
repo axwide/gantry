@@ -14,7 +14,7 @@ Every command that reads a problem definition takes an optional path to the TOML
 
 ## Errors in JSON output
 
-A failed command exits with status 1, and its envelope has `"success": false` and one entry per problem in `errors`. Each entry has a stable `code` to branch on and a human-readable `message` that may change wording between releases. When one TOML entry is at fault, `loc` gives its key path, such as `scenarios.sellar.constraints[0].variable` or `variables[2]`, with zero-based array indices in brackets (`variables[2]` is the third `[[variables]]` entry) and keys quoted as TOML would quote them. Warnings use the same shape.
+A failed command exits with status 1, and its envelope has `"success": false` and one entry per problem in `errors`. Each entry has a stable `code` to branch on and a human-readable `message` that may change wording between releases. When one TOML entry is at fault, `loc` gives its key path, such as `scenarios.sellar.constraints[0].variable` or `variables[2]`, with zero-based array indices in brackets (`variables[2]` is the third `[[variables]]` entry) and keys quoted as TOML would quote them. Warnings use the same shape. Without `--json`, each error and warning shows its code, and its `loc` when it has one, on a dimmed line under the message.
 
 Validation reports every error it finds in a stage, one entry each. Structural errors stop validation before the semantic checks run, so the two never arrive together.
 

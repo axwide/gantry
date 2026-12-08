@@ -59,6 +59,16 @@ def _validation_title(code: DiagnosticCode) -> str | None:
     return None
 
 
+def _bullet(diagnostic: Diagnostic) -> str:
+    """A diagnostic as a bullet, with its code and location dimmed underneath.
+
+    The code gives users something to search the docs for or quote in a report,
+    and the location points at the TOML entry, without competing with the message.
+    """
+    where = f" at {escape(diagnostic.loc)}" if diagnostic.loc else ""
+    return f"• {escape(diagnostic.message)}\n  [dim]{diagnostic.code}{where}[/dim]"
+
+
 def _render_error_panels(errors: list[Diagnostic], console: Console) -> None:
     """Render failures as red panels (shared failure rendering).
 
@@ -70,12 +80,16 @@ def _render_error_panels(errors: list[Diagnostic], console: Console) -> None:
         title = _validation_title(error.code)
         if title is None:
             console.print(
-                Panel(f"[red]Error:[/red] {escape(error.message)}", style="red")
+                Panel(
+                    f"[red]Error:[/red] {escape(error.message)}\n"
+                    f"[dim]{error.code}[/dim]",
+                    style="red",
+                )
             )
         else:
             by_title.setdefault(title, []).append(error)
     for title, group in by_title.items():
-        bullets = "\n".join(f"• {escape(e.message)}" for e in group)
+        bullets = "\n".join(_bullet(e) for e in group)
         console.print(Panel(bullets, title=title, border_style="red"))
 
 
@@ -219,5 +233,5 @@ def _human_schema(result: CliResult, console: Console) -> None:
 def render_warnings(warnings: list[Diagnostic], console: Console) -> None:
     if not warnings:
         return
-    warning_text = "\n".join(f"• {escape(w.message)}" for w in warnings)
+    warning_text = "\n".join(_bullet(w) for w in warnings)
     console.print(Panel(warning_text, title="Warnings", border_style="yellow"))

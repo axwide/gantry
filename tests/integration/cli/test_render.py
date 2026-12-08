@@ -271,3 +271,36 @@ def test_emit_human_validate_unsupported_feature() -> None:
     assert "Unsupported feature" in out
     assert "IDF is not supported" in out
     assert "p.toml is invalid" in out
+
+
+def test_human_validation_errors_show_code_and_location() -> None:
+    from gemseo_gantry.cli._render import emit_human
+    from gemseo_gantry.cli._result import (
+        CliResult,
+        Diagnostic,
+        DiagnosticCode,
+        Invocation,
+    )
+
+    console, buf = _console()
+    emit_human(
+        CliResult(
+            invocation=Invocation(command=["validate"], params={"toml": "p.toml"}),
+            success=False,
+            errors=[
+                Diagnostic(
+                    DiagnosticCode.UNKNOWN_VARIABLE,
+                    "Discipline 'd' references unknown variable 'hh'",
+                    loc="disciplines.d.inputs[1]",
+                ),
+                Diagnostic(
+                    DiagnosticCode.DUPLICATE_OUTPUT, "Variable 'y' is output twice"
+                ),
+            ],
+        ),
+        console,
+    )
+    out = buf.getvalue()
+    assert "unknown_variable at disciplines.d.inputs[1]" in out
+    assert "duplicate_output" in out
+    assert "duplicate_output at" not in out
