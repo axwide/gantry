@@ -83,11 +83,13 @@ def _build_dummy_scenario(
     formulation = problem.resolve_formulation(scenario_def)
     scenario = create_scenario(
         disciplines,
-        scenario_def.objective.variable,
+        scenario_def.objectives[0].variable,
         ds,
         name=scenario_def.name,
         formulation_name=formulation.value,
     )
+    for objective in scenario_def.objectives[1:]:
+        scenario.add_objective(objective.variable)
     for constraint in scenario_def.constraints:
         scenario.add_constraint(constraint.variable)
     return scenario

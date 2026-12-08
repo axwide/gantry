@@ -2,7 +2,11 @@ from pathlib import Path
 
 from gemseo.formulation import {{ formulation_imports|join(', ') }}
 {# Only algorithms that ship with core GEMSEO, so the scaffold runs without extras. -#}
+{% if root_objective_dimension > 1 -%}
+from gemseo.optimization import {% if root_has_sub_scenarios %}COBYQA_Settings, {% endif %}MNBI_Settings, SLSQP_Settings
+{%- else -%}
 from gemseo.optimization import COBYQA_Settings, SLSQP_Settings
+{%- endif %}
 
 {% for sc in scenarios -%}
 from {{ lib_package }}.{{ sc.module }} import (
@@ -34,7 +38,7 @@ def execute_{{ root_var }}():
 {%- endfor %}
         ),
 {%- endif %}
-        formulation_settings_model={{ sc.var }}_formulation,
+        formulation_settings={{ sc.var }}_formulation,
     )
 {%- if not sc.is_root %}
     # No analytic Jacobians: approximate the gradients by finite differences.
@@ -44,14 +48,27 @@ def execute_{{ root_var }}():
     {{ sc.var }}.set_algorithm({{ sc.var }}_algorithm)
 {%- endif %}
 {% endfor %}
-{%- if root_has_sub_scenarios %}
-    # TODO(gantry): placeholder settings
-    {{ root_var }}_algorithm = COBYQA_Settings(max_iter=3)
-{%- else %}
+{%- if not root_has_sub_scenarios %}
     # No analytic Jacobians: approximate the gradients by finite differences.
     {{ root_var }}.set_differentiation_method({{ root_var }}.DifferentiationMethod.FINITE_DIFFERENCES)
+{%- endif %}
+{%- if root_has_sub_scenarios %}
+{%- set single_algorithm = "COBYQA_Settings(max_iter=3)" %}
+{%- else %}
+{%- set single_algorithm = "SLSQP_Settings(max_iter=3)" %}
+{%- endif %}
+{%- if root_objective_dimension > 1 %}
+    # A vector objective: MNBI traces its Pareto front with one
+    # single-objective sub-optimization per point. It needs more
+    # sub-optimizations than the objective has components.
     # TODO(gantry): placeholder settings
-    {{ root_var }}_algorithm = SLSQP_Settings(max_iter=3)
+    {{ root_var }}_algorithm = MNBI_Settings(
+        n_sub_optim={{ root_objective_dimension + 1 }},
+        sub_optim_algo_settings={{ single_algorithm }},
+    )
+{%- else %}
+    # TODO(gantry): placeholder settings
+    {{ root_var }}_algorithm = {{ single_algorithm }}
 {%- endif %}
     # Or a design of experiments instead of an optimization:
     # from gemseo.doe import LHS_Settings

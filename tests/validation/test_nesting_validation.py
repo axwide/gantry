@@ -26,7 +26,7 @@ def _base():
             "main": {
                 "design_variables": ["x"],
                 "disciplines": ["disc_a"],
-                "objective": {"variable": "obj"},
+                "objectives": [{"variable": "obj"}],
             }
         },
     }
@@ -39,7 +39,7 @@ def test_disjoint_names_flags_clash():
     data["scenarios"]["disc_a"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_a"],
-        "objective": {"variable": "obj"},
+        "objectives": [{"variable": "obj"}],
     }
     violations = semantic.check_disjoint_discipline_scenario_names(_parsed(data))
     assert any("DiscA" in v.message for v in violations)
@@ -57,13 +57,13 @@ def test_nesting_without_bilevel_is_flagged():
     data["scenarios"]["sub"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_a"],
-        "objective": {"variable": "obj"},
+        "objectives": [{"variable": "obj"}],
     }
     data["scenarios"]["main"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_b", "Sub"],
         "formulation": "MDF",
-        "objective": {"variable": "obj2"},
+        "objectives": [{"variable": "obj2"}],
     }
     violations = semantic.check_nesting_formulation(_parsed(data))
     assert any("require 'BiLevel'" in v.message for v in violations)
@@ -83,12 +83,12 @@ def test_nesting_with_default_bilevel_bcd_ok():
     data["scenarios"]["sub"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_a"],
-        "objective": {"variable": "obj"},
+        "objectives": [{"variable": "obj"}],
     }
     data["scenarios"]["main"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_b", "Sub"],
-        "objective": {"variable": "obj2"},
+        "objectives": [{"variable": "obj2"}],
     }
     assert semantic.check_nesting_formulation(_parsed(data)) == []
 
@@ -107,7 +107,7 @@ def test_multiple_roots_raises_not_implemented():
     data["scenarios"]["second"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_b"],
-        "objective": {"variable": "obj2"},
+        "objectives": [{"variable": "obj2"}],
     }
     with pytest.raises(NotImplementedError, match="Multiple root"):
         semantic.run_all(_parsed(data))
@@ -121,12 +121,12 @@ def test_discipline_reused_across_scenarios_raises_not_implemented():
     data["scenarios"]["sub"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_a"],
-        "objective": {"variable": "obj"},
+        "objectives": [{"variable": "obj"}],
     }
     data["scenarios"]["main"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_a", "Sub"],
-        "objective": {"variable": "obj2"},
+        "objectives": [{"variable": "obj2"}],
     }
     with pytest.raises(NotImplementedError, match="instantiated multiple times"):
         semantic.run_all(_parsed(data))
@@ -148,13 +148,13 @@ def test_cycle_has_no_root():
         "design_variables": ["x"],
         "disciplines": ["disc_a", "Second"],
         "formulation": "BiLevel",
-        "objective": {"variable": "obj"},
+        "objectives": [{"variable": "obj"}],
     }
     data["scenarios"]["second"] = {
         "design_variables": ["x"],
         "disciplines": ["disc_b", "Main"],
         "formulation": "BiLevel",
-        "objective": {"variable": "obj2"},
+        "objectives": [{"variable": "obj2"}],
     }
     violations = semantic.check_root_exists(_parsed(data))
     assert any("root" in v.message.lower() for v in violations)

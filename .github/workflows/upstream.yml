@@ -35,17 +35,18 @@ jobs:
       - run: uv tool install dist/*.whl
       - run: uv tool list --show-paths
       # The solved fixture projects are the ones the numeric end-to-end pytest
-      # uses: a single-level MDF problem (sellar) and a bilevel one with nested
-      # scenarios (sobieski). fill_in.py edits the scaffolded stubs and executor
-      # where a user would, so what runs is still gantry's generated code. The
-      # README's install line caps GEMSEO below 8; this job is the early warning,
-      # so it takes the newest GEMSEO there is. A release that changes what a
-      # generated scenario solves moves the optimum, and check_optimum.py fails
-      # against the fixture's reference.toml.
+      # uses: a single-level MDF problem (sellar), a bilevel one with nested
+      # scenarios (sobieski) and a two-objective one (binh_korn). fill_in.py
+      # edits the scaffolded stubs and executor where a user would, so what
+      # runs is still gantry's generated code. The README's install line caps
+      # GEMSEO below 8; this job is the early warning, so it takes the newest
+      # GEMSEO there is. A release that changes what a generated scenario
+      # solves moves the optimum or front, and check_optimum.py fails against
+      # the fixture's reference.toml.
       - name: Solve the fixture problems and check the optima
         working-directory: ${{ runner.temp }}
         run: |
-          for fixture in sellar sobieski; do
+          for fixture in sellar sobieski binh_korn; do
             (
               solved="$GITHUB_WORKSPACE/tests/fixtures/solved/$fixture"
               mkdir "solved-$fixture" && cd "solved-$fixture"

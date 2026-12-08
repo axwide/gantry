@@ -1,0 +1,12 @@
+# Binh and Korn's analytic Pareto front runs from (f1, f2) = (0, 50) at
+# x = y = 0 to (136, 4) at x = 5, y = 3. With the settings in fill_in.toml,
+# MNBI traces 47 points between them on GEMSEO 7.0.0rc0.
+h5 = "binh_korn.h5"
+rtol = 0.0
+atol = 1e-3
+
+[pareto]
+# The front's end points, each the optimum of one objective alone.
+anchors = [[0.0, 50.0], [136.0, 4.0]]
+# Fewer points than this means MNBI didn't trace the front.
+min_points = 10

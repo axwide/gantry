@@ -18,7 +18,7 @@ outputs = ["oc"]
 design_variables = ["mt"]
 disciplines = ["sa", "ap"]
 
-[scenarios.scenarios.objective]
+[[scenarios.scenarios.objectives]]
 variable = "obj"
 
 [[scenarios.scenarios.constraints]]
@@ -30,14 +30,14 @@ value = 0.0
 design_variables = ["prof"]
 disciplines = ["apa", "ap"]
 
-[scenarios.scenarioa.objective]
+[[scenarios.scenarioa.objectives]]
 variable = "obj"
 
 [scenarios.scenariosystem]
 design_variables = ["pp"]
 disciplines = ["scenarioa", "scenarios", "o", "ap"]
 
-[scenarios.scenariosystem.objective]
+[[scenarios.scenariosystem.objectives]]
 variable = "obj"
 
 [[scenarios.scenariosystem.constraints]]

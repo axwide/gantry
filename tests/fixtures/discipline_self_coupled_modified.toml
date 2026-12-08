@@ -14,7 +14,7 @@ outputs = []
 design_variables = ["x"]
 disciplines = ["discipline_1", "discipline_2"]
 
-[scenarios.scenario.objective]
+[[scenarios.scenario.objectives]]
 variable = "f"
 maximize = true
 

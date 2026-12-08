@@ -15,13 +15,13 @@ outputs = ["obj"]
 [scenarios.sub]
 design_variables = ["x"]
 disciplines = ["disc_a"]
-objective = { variable = "sub_obj" }
+objectives = [{ variable = "sub_obj" }]
 
 [scenarios.root]
 design_variables = ["x"]
 disciplines = ["disc_b", "Sub"]
 formulation = "BiLevel"
-objective = { variable = "obj" }
+objectives = [{ variable = "obj" }]
 
 [[variables]]
 name = "x"

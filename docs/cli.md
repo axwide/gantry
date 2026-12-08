@@ -57,12 +57,13 @@ The TOML is well-formed but the problem is inconsistent. Gantry's own checks run
 | `executor_name_collision` | Two scenarios need the same name in the generated executor. |
 | `formulation_mismatch` | A scenario nests scenarios without a bilevel formulation, or uses one without nesting any. |
 | `no_root_scenario` | Every scenario is nested in another. No `loc`. |
-| `non_scalar_objective` | An objective has a dimension above 1. |
+| `multi_objective_sub_scenario` | A sub-scenario has several objectives or a vector one; only a root scenario can. |
 | `unused_variable` | A variable no discipline or scenario uses. |
 | `discipline_without_inputs` | A discipline has no inputs. |
 | `design_variable_is_output` | A design variable is computed by a discipline of its scenario. |
 | `rejected_variable` | GEMSEO rejects a variable's bounds or default value. |
-| `rejected_scenario` | GEMSEO can't build a scenario, for example because its objective isn't an output. |
+| `rejected_scenario` | GEMSEO can't build a scenario, for example because of its design variables. |
+| `rejected_objective` | GEMSEO rejects an objective, for example because it isn't an output. |
 | `rejected_constraint` | GEMSEO rejects a constraint. |
 | `rejected_observable` | GEMSEO rejects an observable. |
 

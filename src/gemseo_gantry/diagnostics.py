@@ -44,13 +44,14 @@ class DiagnosticCode(StrEnum):
     EXECUTOR_NAME_COLLISION = "executor_name_collision"
     FORMULATION_MISMATCH = "formulation_mismatch"
     NO_ROOT_SCENARIO = "no_root_scenario"
-    NON_SCALAR_OBJECTIVE = "non_scalar_objective"
+    MULTI_OBJECTIVE_SUB_SCENARIO = "multi_objective_sub_scenario"
     UNUSED_VARIABLE = "unused_variable"
     DISCIPLINE_WITHOUT_INPUTS = "discipline_without_inputs"
     DESIGN_VARIABLE_IS_OUTPUT = "design_variable_is_output"
     # Semantics: what GEMSEO rejects when it builds the problem
     REJECTED_VARIABLE = "rejected_variable"
     REJECTED_SCENARIO = "rejected_scenario"
+    REJECTED_OBJECTIVE = "rejected_objective"
     REJECTED_CONSTRAINT = "rejected_constraint"
     REJECTED_OBSERVABLE = "rejected_observable"
     # A valid problem that uses a feature gantry doesn't support yet
@@ -95,12 +96,13 @@ SEMANTIC_CODES = frozenset(
         DiagnosticCode.EXECUTOR_NAME_COLLISION,
         DiagnosticCode.FORMULATION_MISMATCH,
         DiagnosticCode.NO_ROOT_SCENARIO,
-        DiagnosticCode.NON_SCALAR_OBJECTIVE,
+        DiagnosticCode.MULTI_OBJECTIVE_SUB_SCENARIO,
         DiagnosticCode.UNUSED_VARIABLE,
         DiagnosticCode.DISCIPLINE_WITHOUT_INPUTS,
         DiagnosticCode.DESIGN_VARIABLE_IS_OUTPUT,
         DiagnosticCode.REJECTED_VARIABLE,
         DiagnosticCode.REJECTED_SCENARIO,
+        DiagnosticCode.REJECTED_OBJECTIVE,
         DiagnosticCode.REJECTED_CONSTRAINT,
         DiagnosticCode.REJECTED_OBSERVABLE,
     }

@@ -6,7 +6,7 @@ outputs = ["a", "b", "f", "g"]
 design_variables = ["x"]
 disciplines = ["discipline_1"]
 
-[scenarios.scenario.objective]
+[[scenarios.scenario.objectives]]
 variable = "f"
 
 [[scenarios.scenario.constraints]]

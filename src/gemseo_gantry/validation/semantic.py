@@ -190,7 +190,8 @@ def check_variable_refs(parsed: TomlProblemDefinition) -> list[Diagnostic]:
         at = ("scenarios", scenario_name)
         for index, var in enumerate(scenario.design_variables):
             _check(var, ctx, *at, "design_variables", index)
-        _check(scenario.objective.variable, ctx, *at, "objective", "variable")
+        for index, objective in enumerate(scenario.objectives):
+            _check(objective.variable, ctx, *at, "objectives", index, "variable")
         for index, constraint in enumerate(scenario.constraints):
             _check(constraint.variable, ctx, *at, "constraints", index, "variable")
         for index, var in enumerate(scenario.observables):
@@ -567,24 +568,41 @@ def check_design_variable_has_default(
     ]
 
 
-def check_objective_is_scalar(parsed: TomlProblemDefinition) -> list[Diagnostic]:
-    """Check that each objective variable has dimension 1."""
+def check_sub_scenario_single_objective(
+    parsed: TomlProblemDefinition,
+) -> list[Diagnostic]:
+    """Check that every sub-scenario has a single, scalar objective.
+
+    GEMSEO builds and runs a multi-objective sub-scenario without complaint, but
+    the bilevel formulation then passes up whichever design point the
+    sub-optimizer left current, an arbitrary point on its Pareto front. A
+    bilevel needs one answer from each sub-scenario, so only a root scenario may
+    optimize several objectives, or a vector one.
+    """
     var_map = {v.name: v for v in parsed.variables}
     violations = []
-    for scenario_name, scenario in parsed.scenarios.items():
-        var = var_map.get(scenario.objective.variable)
-        if var is None:
-            continue  # caught by check_variable_refs
-        if var.dimension > 1:
+    for name in sorted(_sub_scenario_names(parsed)):
+        objectives = parsed.scenarios[name].objectives
+        if len(objectives) > 1:
             violations.append(
                 Diagnostic(
-                    DiagnosticCode.NON_SCALAR_OBJECTIVE,
-                    f"Scenario {scenario_name!r}: objective variable "
-                    f"{scenario.objective.variable!r} has dimension "
-                    f"{var.dimension}; a single-objective scenario requires a "
-                    f"scalar objective. Vector (multi-objective) objectives are "
-                    f"not yet supported.",
-                    loc=toml_path("scenarios", scenario_name, "objective", "variable"),
+                    DiagnosticCode.MULTI_OBJECTIVE_SUB_SCENARIO,
+                    f"Scenario {name!r} is a sub-scenario with "
+                    f"{len(objectives)} objectives; only a root scenario can have "
+                    f"more than one objective.",
+                    loc=toml_path("scenarios", name, "objectives"),
+                )
+            )
+            continue
+        var = var_map.get(objectives[0].variable)
+        if var is not None and var.dimension > 1:
+            violations.append(
+                Diagnostic(
+                    DiagnosticCode.MULTI_OBJECTIVE_SUB_SCENARIO,
+                    f"Scenario {name!r} is a sub-scenario whose objective "
+                    f"{var.name!r} has dimension {var.dimension}; only a root "
+                    f"scenario can have a vector objective.",
+                    loc=toml_path("scenarios", name, "objectives", 0, "variable"),
                 )
             )
     return violations
@@ -598,7 +616,7 @@ def check_orphan_variables(parsed: TomlProblemDefinition) -> list[Diagnostic]:
         referenced.update(disc.outputs)
     for scenario in parsed.scenarios.values():
         referenced.update(scenario.design_variables)
-        referenced.add(scenario.objective.variable)
+        referenced.update(objective.variable for objective in scenario.objectives)
         for constraint in scenario.constraints:
             referenced.add(constraint.variable)
         referenced.update(scenario.observables)
@@ -711,7 +729,7 @@ def run_all(
     errors.extend(check_executor_name_collisions(parsed))
     errors.extend(check_nesting_formulation(parsed))
     errors.extend(check_root_exists(parsed))
-    errors.extend(check_objective_is_scalar(parsed))
+    errors.extend(check_sub_scenario_single_objective(parsed))
     errors.extend(check_orphan_variables(parsed))
     errors.extend(check_discipline_inputs(parsed))
     errors.extend(check_design_variable_not_output(parsed))
