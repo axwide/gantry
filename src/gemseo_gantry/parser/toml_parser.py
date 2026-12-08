@@ -65,12 +65,13 @@ def build_problem_definition(validated: TomlProblemDefinition) -> ProblemDefinit
                 sanitize_identifier(pascalify(disc)) for disc in ts.disciplines
             ],
             formulation=ts.formulation,
-            objective=Objective(
-                variable=sanitize_identifier(
-                    slugify(ts.objective.variable, separator="_")
-                ),
-                maximize=ts.objective.maximize,
-            ),
+            objectives=[
+                Objective(
+                    variable=sanitize_identifier(slugify(obj.variable, separator="_")),
+                    maximize=obj.maximize,
+                )
+                for obj in ts.objectives
+            ],
             constraints=[
                 Constraint(
                     variable=sanitize_identifier(slugify(con.variable, separator="_")),

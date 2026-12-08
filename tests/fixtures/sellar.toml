@@ -18,7 +18,7 @@ outputs = ["obj", "c_1", "c_2"]
 design_variables = ["x_1", "z"]
 disciplines = ["sellar_1", "sellar_2", "sellar_system"]
 
-[scenarios.sellar.objective]
+[[scenarios.sellar.objectives]]
 variable = "obj"
 maximize = false
 

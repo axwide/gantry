@@ -42,7 +42,11 @@ class TomlVariable(BaseModel):
 
 
 class TomlObjective(BaseModel):
-    """The variable a scenario minimizes, or maximizes."""
+    """An output a scenario minimizes, or maximizes.
+
+    A scenario with several objectives optimizes all of them at once, as one
+    vector objective.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -61,14 +65,14 @@ class TomlConstraint(BaseModel):
 
 
 class TomlScenario(BaseModel):
-    """A scenario: its disciplines, design variables, objective and constraints."""
+    """A scenario: its disciplines, design variables, objectives and constraints."""
 
     model_config = ConfigDict(extra="forbid")
 
     design_variables: list[str]
     disciplines: list[str]
     formulation: FormulationType | None = None
-    objective: TomlObjective
+    objectives: list[TomlObjective] = Field(min_length=1)
     constraints: list[TomlConstraint] = Field(default_factory=list)
     observables: list[str] = Field(default_factory=list)
 

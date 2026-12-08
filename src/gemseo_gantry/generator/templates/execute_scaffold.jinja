@@ -39,7 +39,7 @@ def execute_{{ root_var }}():
 {%- endfor %}
         ),
 {%- endif %}
-        formulation_settings_model={{ sc.var }}_formulation,
+        formulation_settings={{ sc.var }}_formulation,
     )
 {%- if not (sc.is_root and root_has_sub_scenarios) and not sc.algorithm.is_doe %}
     # No analytic Jacobians: approximate the gradients by finite differences.
@@ -47,6 +47,10 @@ def execute_{{ root_var }}():
 {%- endif %}
 {%- if sc.algorithm.is_doe %}
     # No GEMSEO optimizer handles a categorical design variable, so sample instead.
+{%- elif sc.algorithm.sub_optim %}
+    # A vector objective: MNBI traces its Pareto front with one
+    # single-objective sub-optimization per point. It needs more
+    # sub-optimizations than the objective has components.
 {%- endif %}
     # TODO(gantry): placeholder settings
     {{ sc.var }}_algorithm = {{ sc.algorithm.call }}

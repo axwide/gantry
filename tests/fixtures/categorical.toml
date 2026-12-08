@@ -51,5 +51,5 @@ description = "Plate cost"
 design_variables = ["material", "thickness"]
 disciplines = ["material_selector", "cost_model"]
 
-[scenarios.plate.objective]
+[[scenarios.plate.objectives]]
 variable = "cost"

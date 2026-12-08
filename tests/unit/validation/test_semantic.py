@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 
 from gemseo_gantry.parser.toml_data_model import (
     TomlConstraint,
@@ -24,10 +25,10 @@ from gemseo_gantry.validation.semantic import (
     check_missing_units,
     check_module_name_collisions,
     check_normalized_name_collisions,
-    check_objective_is_scalar,
     check_orphan_variables,
     check_root_exists,
     check_scenario_disciplines,
+    check_sub_scenario_single_objective,
     check_variable_refs,
     check_variable_type_settings,
     run_all,
@@ -78,7 +79,7 @@ def _scenario(disciplines, objective_var="y"):
     return TomlScenario(
         design_variables=[],
         disciplines=list(disciplines),
-        objective=TomlObjective(variable=objective_var),
+        objectives=[TomlObjective(variable=objective_var)],
     )
 
 
@@ -170,7 +171,7 @@ def test_variable_refs_scenario_design_variable_unknown():
             "s": TomlScenario(
                 design_variables=["z"],  # unknown
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
             )
         },
     )
@@ -186,7 +187,7 @@ def test_variable_refs_scenario_objective_unknown():
             "s": TomlScenario(
                 design_variables=["x"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="obj"),  # unknown
+                objectives=[TomlObjective(variable="obj")],  # unknown
             )
         },
     )
@@ -202,7 +203,7 @@ def test_variable_refs_scenario_constraint_unknown():
             "s": TomlScenario(
                 design_variables=["x"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
                 constraints=[TomlConstraint(variable="c")],  # unknown
             )
         },
@@ -219,7 +220,7 @@ def test_variable_refs_scenario_observable_unknown():
             "s": TomlScenario(
                 design_variables=["x"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
                 observables=["obs"],  # unknown
             )
         },
@@ -236,7 +237,7 @@ def test_variable_refs_scenario_all_known():
             "s": TomlScenario(
                 design_variables=["x"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
                 constraints=[TomlConstraint(variable="c")],
                 observables=["obs"],
             )
@@ -310,7 +311,7 @@ def _design_scenario(design_vars: list[str], disc_name: str = "d") -> dict:
         "s": TomlScenario(
             design_variables=design_vars,
             disciplines=[disc_name],
-            objective=TomlObjective(variable="y"),
+            objectives=[TomlObjective(variable="y")],
         )
     }
 
@@ -460,44 +461,84 @@ def test_exact_duplicate_is_left_to_the_duplicate_check():
     assert check_normalized_name_collisions(parsed) == []
 
 
-# -- check_objective_is_scalar -------------------------------------------------
+# -- check_sub_scenario_single_objective --------------------------------------
 
 
-def test_objective_with_dimension_greater_than_one_is_invalid():
+def _nested(sub_objectives, *, y_dimension=1):
+    """A root scenario ``root`` nesting a sub-scenario ``sub``."""
+    return _make(
+        disciplines={
+            "d": _disc(inputs=["x", "z"], outputs=["y", "w"]),
+            "e": _disc(inputs=["y"], outputs=["obj"]),
+        },
+        variables=[
+            _var("x"),
+            _var("z"),
+            _var("y", dimension=y_dimension),
+            _var("w"),
+            _var("obj"),
+        ],
+        scenarios={
+            "sub": TomlScenario(
+                design_variables=["z"],
+                disciplines=["d"],
+                objectives=[TomlObjective(variable=v) for v in sub_objectives],
+            ),
+            "root": TomlScenario(
+                design_variables=["x"],
+                disciplines=["sub", "e"],
+                objectives=[TomlObjective(variable="obj"), TomlObjective(variable="w")],
+            ),
+        },
+    )
+
+
+def test_root_scenario_may_have_several_objectives():
+    assert check_sub_scenario_single_objective(_nested(["y"])) == []
+
+
+def test_sub_scenario_with_several_objectives_is_invalid():
+    violations = check_sub_scenario_single_objective(_nested(["y", "w"]))
+    assert violations == [
+        (
+            "Scenario 'sub' is a sub-scenario with 2 objectives; only a root "
+            "scenario can have more than one objective."
+        )
+    ]
+
+
+def test_sub_scenario_with_vector_objective_is_invalid():
+    violations = check_sub_scenario_single_objective(_nested(["y"], y_dimension=3))
+    assert violations == [
+        (
+            "Scenario 'sub' is a sub-scenario whose objective 'y' has dimension 3; "
+            "only a root scenario can have a vector objective."
+        )
+    ]
+
+
+def test_root_scenario_may_have_vector_objective():
     parsed = _make(
         disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
-        variables=[_var("x"), _var("y", dimension=3)],
+        variables=[_var_with_default("x", 1.0), _var("y", dimension=3)],
         scenarios={
             "s": TomlScenario(
                 design_variables=["x"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
             )
         },
     )
-    violations = check_objective_is_scalar(parsed)
-    assert any("y" in v for v in violations)
-    assert any("s" in v for v in violations)
-    assert any("not yet supported" in v for v in violations)
+    errors, _ = run_all(parsed)
+    assert errors == []
 
 
-def test_objective_with_dimension_one_is_valid():
-    parsed = _make(
-        disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
-        variables=[_var("x"), _var("y", dimension=1)],
-        scenarios={
-            "s": TomlScenario(
-                design_variables=["x"],
-                disciplines=["d"],
-                objective=TomlObjective(variable="y"),
-            )
-        },
-    )
-    assert check_objective_is_scalar(parsed) == []
-
-
-def test_objective_scalar_check_skips_unknown_variable():
+def test_sub_scenario_objective_check_skips_unknown_variable():
     """Unknown objective variable is caught by check_variable_refs, not here."""
+    assert check_sub_scenario_single_objective(_nested(["unknown"])) == []
+
+
+def test_every_objective_reference_is_checked():
     parsed = _make(
         disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
         variables=[_var("x"), _var("y")],
@@ -505,11 +546,18 @@ def test_objective_scalar_check_skips_unknown_variable():
             "s": TomlScenario(
                 design_variables=["x"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="unknown"),
+                objectives=[TomlObjective(variable="y"), TomlObjective(variable="yy")],
             )
         },
     )
-    assert check_objective_is_scalar(parsed) == []
+    assert check_variable_refs(parsed) == [
+        "Scenario 's' references unknown variable 'yy' (did you mean 'y'?)"
+    ]
+
+
+def test_scenario_needs_an_objective():
+    with pytest.raises(ValidationError):
+        TomlScenario(design_variables=["x"], disciplines=["d"], objectives=[])
 
 
 # -- check_orphan_variables ---------------------------------------------------
@@ -532,7 +580,7 @@ def test_no_orphan_when_used_as_design_var():
             "s": TomlScenario(
                 design_variables=["dv"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
             )
         },
     )
@@ -547,7 +595,7 @@ def test_no_orphan_when_used_as_objective():
             "s": TomlScenario(
                 design_variables=["x"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
             )
         },
     )
@@ -562,7 +610,7 @@ def test_no_orphan_when_used_as_constraint():
             "s": TomlScenario(
                 design_variables=["x"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
                 constraints=[TomlConstraint(variable="c")],  # c only referenced here
             )
         },
@@ -578,7 +626,7 @@ def test_no_orphan_when_used_as_observable():
             "s": TomlScenario(
                 design_variables=["x"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
                 observables=["obs"],  # obs only referenced here
             )
         },
@@ -667,7 +715,7 @@ def test_design_var_is_discipline_output_error():
             "s": TomlScenario(
                 design_variables=["x"],  # x is also an output of d
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
             )
         },
     )
@@ -685,7 +733,7 @@ def test_design_var_not_discipline_output_ok():
             "s": TomlScenario(
                 design_variables=["x"],
                 disciplines=["d"],
-                objective=TomlObjective(variable="y"),
+                objectives=[TomlObjective(variable="y")],
             )
         },
     )
@@ -772,20 +820,9 @@ def test_run_all_returns_errors_and_warnings():
     assert any("ghost" in v for v in errors)
 
 
-def test_run_all_includes_objective_scalar_violations():
-    parsed = _make(
-        disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
-        variables=[_var("x"), _var("y", dimension=2)],
-        scenarios={
-            "s": TomlScenario(
-                design_variables=["x"],
-                disciplines=["d"],
-                objective=TomlObjective(variable="y"),
-            )
-        },
-    )
-    errors, _ = run_all(parsed)
-    assert any("not yet supported" in e for e in errors)
+def test_run_all_includes_sub_scenario_objective_violations():
+    errors, _ = run_all(_nested(["y", "w"]))
+    assert any("only a root scenario" in e for e in errors)
 
 
 # -- check_missing_units ------------------------------------------------------
@@ -888,7 +925,7 @@ def test_nesting_two_levels_deep_is_not_supported():
         return TomlScenario(
             design_variables=[],
             disciplines=list(disciplines),
-            objective=TomlObjective(variable="y"),
+            objectives=[TomlObjective(variable="y")],
         )
 
     parsed = _make(
@@ -969,7 +1006,7 @@ def test_categorical_objective_constraint_or_observable_rejected(role):
     scenario = TomlScenario(
         design_variables=["m"],
         disciplines=["d"],
-        objective=TomlObjective(variable="m" if role == "objective" else "y"),
+        objectives=[TomlObjective(variable="m" if role == "objective" else "y")],
         constraints=[TomlConstraint(variable="m")] if role == "constraint" else [],
         observables=["m"] if role == "observable" else [],
     )
@@ -985,7 +1022,9 @@ def test_categorical_objective_constraint_or_observable_rejected(role):
 
 def test_categorical_design_variable_and_coupling_pass():
     scenario = TomlScenario(
-        design_variables=["m"], disciplines=["d"], objective=TomlObjective(variable="y")
+        design_variables=["m"],
+        disciplines=["d"],
+        objectives=[TomlObjective(variable="y")],
     )
     assert (
         check_categorical_scenario_roles(
@@ -999,7 +1038,7 @@ def _categorical_scenario(*design_variables):
     return TomlScenario(
         design_variables=list(design_variables),
         disciplines=["d"],
-        objective=TomlObjective(variable="y"),
+        objectives=[TomlObjective(variable="y")],
     )
 
 

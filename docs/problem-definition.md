@@ -13,7 +13,7 @@ outputs = ["y_1"]
 design_variables = ["x_1", "z"]
 disciplines      = ["sellar_1", "sellar_2", "sellar_system"]
 
-[scenarios.sellar.objective]
+[[scenarios.sellar.objectives]]
 variable = "obj"
 maximize = false
 
@@ -48,10 +48,26 @@ Variable names become fields of the generated pydantic grammars and IO classes, 
 |---|---|---|
 | `design_variables` | yes | Variables the scenario optimizes over. |
 | `disciplines` | yes | Disciplines in the scenario. List other scenarios here to nest them (see below). |
-| `objective` | yes | Table with `variable` and optional `maximize` (default `false`). The objective must be a scalar output. |
+| `objectives` | yes | Array of tables with `variable` and optional `maximize` (default `false`), like `constraints`. Several entries make a multi-objective scenario (see below). |
 | `formulation` | no | `MDF`, `IDF`, `BiLevel`, or `BiLevelBCD`. Defaults to `MDF`, or `BiLevelBCD` for a scenario with sub-scenarios. |
 | `constraints` | no | Array of tables with `variable`, `operator` (`"<"`, `">"`, or `"="`; default `"<"`), and `value` (default `0.0`). |
 | `observables` | no | Discipline outputs to record during the run for post-processing. |
+
+### Multiple objectives
+
+List more than one objective to optimize them together. GEMSEO stacks them into one vector objective, in the order you list them, and each entry can be minimized or maximized on its own:
+
+```toml
+[scenarios.binhkorn]
+design_variables = ["x", "y"]
+disciplines      = ["f1", "f2", "g1", "g2"]
+objectives       = [
+    { variable = "f1" },
+    { variable = "f2", maximize = true },
+]
+```
+
+A multi-objective scenario needs a multi-objective algorithm, such as GEMSEO's `MNBI`. The scaffolded executor sets one up as a placeholder whenever the root's objectives add up to more than one component, which includes a single objective with `dimension` above 1. A single-objective algorithm like `SLSQP` fails on it. Only the root scenario can have more than one objective, or an objective with more than one component: a sub-scenario has to hand one design point up to its parent.
 
 ### Nested scenarios
 
@@ -62,7 +78,7 @@ A scenario can list other scenarios in its `disciplines` to build a multi-level 
 design_variables = ["x"]
 disciplines      = ["aero", "structure"]   # both are scenarios
 formulation      = "BiLevelBCD"
-# ...objective and constraints as usual
+# ...objectives and constraints as usual
 ```
 
 ## Variables

@@ -153,7 +153,7 @@ def _problem(
     def scenario(objective: str, members: list[str]) -> dict:
         return {
             "design_variables": design_vars,
-            "objective": {"variable": objective},
+            "objectives": [{"variable": objective}],
             "disciplines": members,
         }
 

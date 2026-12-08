@@ -80,7 +80,7 @@
               CostModel=CostModel(),
               MaterialSelector=MaterialSelector(),
           ),
-          formulation_settings_model=plate_formulation,
+          formulation_settings=plate_formulation,
       )
       # No GEMSEO optimizer handles a categorical design variable, so sample instead.
       # TODO(gantry): placeholder settings

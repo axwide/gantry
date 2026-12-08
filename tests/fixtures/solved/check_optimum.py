@@ -1,4 +1,4 @@
-"""Fail unless a solved project's run reached its reference optimum.
+"""Fail unless a solved project's run reached its reference optimum or front.
 
 Usage: python check_optimum.py REFERENCE_TOML PROJECT_DIR
 
@@ -15,11 +15,9 @@ import numpy as np
 from gemseo.optimization import OptimizationProblem
 
 
-def main(reference_path: Path, project: Path) -> None:
-    """Compare the run's optimum in ``project`` with ``reference_path``."""
-    ref = tomllib.loads(reference_path.read_text())
+def check_single(ref: dict, problem: OptimizationProblem) -> list[str]:
+    """Compare a single-objective run's optimum with the reference optimum."""
     tol = {"rtol": ref["rtol"], "atol": ref["atol"]}
-    problem = OptimizationProblem.from_hdf(project / ref["h5"])
     solution = problem.solution
     if solution is None:
         sys.exit(f"{ref['h5']} holds no solution")
@@ -34,8 +32,36 @@ def main(reference_path: Path, project: Path) -> None:
     for name, expected in ref["design"].items():
         if not np.allclose(design[name], expected, **tol):
             errors.append(f"{name} = {design[name]}, expected {expected}")
+    return errors
+
+
+def check_pareto(ref: dict, problem: OptimizationProblem) -> list[str]:
+    """Compare a multi-objective run's Pareto front with the reference front."""
+    from gemseo.algos.pareto.pareto_front import ParetoFront
+
+    tol = {"rtol": ref["rtol"], "atol": ref["atol"]}
+    front = ParetoFront.from_optimization_problem(problem)
+    expected = ref["pareto"]
+    print(f"pareto points = {len(front.f_optima)}, anchors = {front.f_anchors}")
+    errors = []
+    if len(front.f_optima) < expected["min_points"]:
+        errors.append(
+            f"{len(front.f_optima)} Pareto points, expected at least "
+            f"{expected['min_points']}"
+        )
+    if not np.allclose(front.f_anchors, expected["anchors"], **tol):
+        errors.append(f"anchors = {front.f_anchors}, expected {expected['anchors']}")
+    return errors
+
+
+def main(reference_path: Path, project: Path) -> None:
+    """Compare the run in ``project`` with ``reference_path``."""
+    ref = tomllib.loads(reference_path.read_text())
+    problem = OptimizationProblem.from_hdf(project / ref["h5"])
+    check = check_pareto if "pareto" in ref else check_single
+    errors = check(ref, problem)
     if errors:
-        sys.exit("Not the reference optimum: " + "; ".join(errors))
+        sys.exit("Not the reference result: " + "; ".join(errors))
 
 
 if __name__ == "__main__":

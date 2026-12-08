@@ -78,7 +78,7 @@ def test_placeholder_algorithm(sub_type, root_type, expected):
                 module="sub",
                 design_variables=["s"],
                 disciplines=["D"],
-                objective=Objective(variable="y"),
+                objectives=[Objective(variable="y")],
                 constraints=[],
             )
         )
@@ -88,7 +88,7 @@ def test_placeholder_algorithm(sub_type, root_type, expected):
         module="root",
         design_variables=["r"],
         disciplines=root_disciplines,
-        objective=Objective(variable="y"),
+        objectives=[Objective(variable="y")],
         constraints=[],
     )
     problem = ProblemDefinition(

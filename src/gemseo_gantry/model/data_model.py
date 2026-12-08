@@ -146,14 +146,18 @@ class Constraint(BaseModel):
 
 
 class Objective(BaseModel):
-    """The variable a scenario minimizes, or maximizes."""
+    """An output a scenario minimizes, or maximizes.
+
+    A scenario with several objectives optimizes all of them at once, as one
+    vector objective.
+    """
 
     variable: str
     maximize: bool = False
 
 
 class Scenario(BaseModel):
-    """A scenario: its disciplines, design variables, objective and constraints."""
+    """A scenario: its disciplines, design variables, objectives and constraints."""
 
     name: str
     module: str
@@ -161,7 +165,7 @@ class Scenario(BaseModel):
     design_variables: list[str]
     disciplines: list[str]
     formulation: FormulationType | None = None
-    objective: Objective
+    objectives: list[Objective] = Field(min_length=1)
     constraints: list[Constraint]
     observables: list[str] = Field(default_factory=list)
 

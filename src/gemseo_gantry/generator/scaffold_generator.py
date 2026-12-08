@@ -48,6 +48,16 @@ _FORMULATION_SETTINGS: dict[FormulationType, str] = {
 }
 
 
+def _objective_dimension(problem: ProblemDefinition, scenario: Scenario) -> int:
+    """Return the number of components of a scenario's (vector) objective.
+
+    GEMSEO stacks every objective into one vector, so this is the sum of their
+    dimensions. More than one component needs a multi-objective algorithm.
+    """
+    dimensions = {v.name: v.dimension for v in problem.variables}
+    return sum(dimensions[o.variable] for o in scenario.objectives)
+
+
 class ScaffoldPathConflictError(ValueError):
     """Raised when two scaffold files, or a scaffold file and lib, share a path."""
 
@@ -278,23 +288,41 @@ class _Algorithm:
     """The GEMSEO settings class, which ships with core GEMSEO."""
     is_doe: bool
     """Whether it's a design of experiments, which needs no gradients."""
+    sub_optim: "_Algorithm | None" = None
+    """The single-objective algorithm a multi-objective one runs, if any."""
+    n_sub_optim: int = 0
+    """How many sub-optimizations the multi-objective algorithm runs."""
 
     @property
     def call(self) -> str:
         """The settings constructor call, as source."""
+        if self.sub_optim is not None:
+            return (
+                f"{self.settings_cls}(n_sub_optim={self.n_sub_optim}, "
+                f"sub_optim_algo_settings={self.sub_optim.call})"
+            )
         option = "n_samples" if self.is_doe else "max_iter"
         return f"{self.settings_cls}({option}=3)"
+
+    @property
+    def all(self) -> list["_Algorithm"]:
+        """This algorithm and the one it runs, for the imports."""
+        return [self] if self.sub_optim is None else [self, *self.sub_optim.all]
 
 
 def _placeholder_algorithm(
     problem: ProblemDefinition, scenario: Scenario, *, is_root: bool
 ) -> _Algorithm:
-    """Pick a driver that can run the scenario's design space.
+    """Pick a driver that can run the scenario's design space and objectives.
 
     No GEMSEO optimizer handles a categorical design variable, so a scenario
-    with one gets a design of experiments. Otherwise a root scenario nesting
-    sub-scenarios gets a gradient-free optimizer, since the bilevel
-    formulations give it no gradients, and the others get SLSQP.
+    with one gets a design of experiments, which samples any number of
+    objectives. Otherwise a root scenario nesting sub-scenarios gets a
+    gradient-free optimizer, since the bilevel formulations give it no
+    gradients, and the others get SLSQP. A root scenario whose objectives have
+    more than one component runs that optimizer inside MNBI, which traces the
+    Pareto front with one single-objective sub-optimization per point and
+    needs more of them than the objective has components.
     """
     var_map = {var.name: var for var in problem.variables}
     if any(
@@ -304,8 +332,15 @@ def _placeholder_algorithm(
     ):
         return _Algorithm("LHS_Settings", is_doe=True)
     if is_root and problem.sub_scenario_names_of(scenario):
-        return _Algorithm("COBYQA_Settings", is_doe=False)
-    return _Algorithm("SLSQP_Settings", is_doe=False)
+        single = _Algorithm("COBYQA_Settings", is_doe=False)
+    else:
+        single = _Algorithm("SLSQP_Settings", is_doe=False)
+    dimension = _objective_dimension(problem, scenario)
+    if is_root and dimension > 1:
+        return _Algorithm(
+            "MNBI_Settings", is_doe=False, sub_optim=single, n_sub_optim=dimension + 1
+        )
+    return single
 
 
 def generate_scenario_executor(
@@ -399,7 +434,7 @@ def generate_scenario_executor(
                     ),
                 }
             )
-        algorithms = {ctx["algorithm"] for ctx in scenarios_ctx}
+        algorithms = {a for ctx in scenarios_ctx for a in ctx["algorithm"].all}
 
         content = template.render(
             root_var=root.module,

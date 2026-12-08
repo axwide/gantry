@@ -343,7 +343,7 @@ def test_scenario_structure_and_construct(all_problem_defs, temp_generated_dir):
 
         result = construct_fn(
             disciplines=DisciplinesClass(**disc_kwargs),
-            formulation_settings_model=MDF_Settings(),
+            formulation_settings=MDF_Settings(),
         )
         assert isinstance(result, MDOScenario)
 
@@ -796,6 +796,22 @@ def test_generated_executor_runs_scenario_end_to_end(
             pytest.mark.xfail(
                 strict=True,
                 reason="placeholder optimizer does not handle integer design variables",
+            )
+        )
+
+    if any(
+        len(s.objectives) > 1 and s.constraints for s in all_problem_defs.root_scenarios
+    ):
+        request.node.add_marker(
+            pytest.mark.xfail(
+                strict=True,
+                raises=RuntimeError,
+                reason=(
+                    "MNBI raises when no design point is feasible, and the zero "
+                    "placeholder outputs break a constraint like binh_korn's "
+                    "g2 > 7.7; test_scaffold_e2e runs the MNBI placeholder on a "
+                    "feasible problem"
+                ),
             )
         )
 
