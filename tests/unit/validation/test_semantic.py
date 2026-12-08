@@ -970,3 +970,21 @@ def test_variable_type_gantry_cannot_generate_is_not_supported(data_type):
 @pytest.mark.parametrize("data_type", ["real", "integer"])
 def test_variable_type_gantry_generates_is_supported(data_type):
     assert_supported(_make(variables=[_var("x", data_type=data_type)]))
+
+
+def test_run_all_reports_a_reference_without_letters_alone():
+    parsed = _make(
+        disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
+        variables=[_var("x"), _var("y")],
+        scenarios={
+            "s": TomlScenario(
+                design_variables=["x"],
+                disciplines=["d", "--"],
+                objectives=[TomlObjective(variable="y")],
+            )
+        },
+    )
+    errors, _ = run_all(parsed)
+    assert [(e.code, e.loc) for e in errors] == [
+        (DiagnosticCode.UNKNOWN_DISCIPLINE, "scenarios.s.disciplines[1]")
+    ]

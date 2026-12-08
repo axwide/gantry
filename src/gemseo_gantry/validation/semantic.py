@@ -76,6 +76,22 @@ def check_generatable_names(parsed: TomlProblemDefinition) -> list[Diagnostic]:
         for key in keys
         if not pascalify(key)
     ]
+    # A reference is normalized like a name when it's resolved, so one with no
+    # letters or digits can't name anything. One spelled exactly like a key is
+    # left to that key's own error above.
+    violations.extend(
+        Diagnostic(
+            DiagnosticCode.UNKNOWN_DISCIPLINE,
+            f"Scenario {scenario_name!r} references {disc!r}, which has no "
+            "letters or digits, so it can't name a discipline or scenario",
+            loc=toml_path("scenarios", scenario_name, "disciplines", index),
+        )
+        for scenario_name, scenario in parsed.scenarios.items()
+        for index, disc in enumerate(scenario.disciplines)
+        if not pascalify(disc)
+        and disc not in parsed.disciplines
+        and disc not in parsed.scenarios
+    )
     for index, variable in enumerate(parsed.variables):
         slug = slugify(variable.name, separator="_")
         loc = toml_path("variables", index, "name")
