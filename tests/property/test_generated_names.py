@@ -171,9 +171,9 @@ def _problem(
 def _with_variable(name: str) -> list[dict]:
     """One-discipline problems with ``name`` as an input and as an output.
 
-    The input comes first, since a field clashes with what follows it (a
-    ``from_dict`` field becomes a default), and outputs are where the IO
-    classes' ``__init__`` parameters live.
+    The input comes first, since a field with a default clashes with the
+    names the fields after it read, and the output side covers the classes
+    whose fields have no default.
     """
     return [
         _problem(["Disc"], ("Root", "Sub"), [name, "x"], ["y"]),
@@ -335,9 +335,8 @@ _KNOWN_CLASHES = [
     *(
         raw
         for name in (
-            "self",
-            "super",
-            "from_dict",
+            "np",
+            "str",
             "model_config",
             "copy",
             "model_dump",

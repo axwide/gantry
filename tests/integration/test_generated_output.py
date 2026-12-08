@@ -81,13 +81,10 @@ def test_io_inputs_dataclass_fields(all_problem_defs, temp_generated_dir):
         assert {f.name for f in dataclasses.fields(InputsClass)} == set(
             discipline.inputs
         ), f"{discipline.name}Inputs field mismatch"
-        assert hasattr(InputsClass, "from_dict"), (
-            f"{discipline.name}Inputs missing from_dict"
-        )
 
 
-def test_io_outputs_is_dict_subclass(all_problem_defs, temp_generated_dir):
-    """Generated Outputs class is a dict subclass."""
+def test_io_outputs_dataclass_fields(all_problem_defs, temp_generated_dir):
+    """Generated Outputs is a dataclass whose fields match the discipline's outputs."""
     from gemseo_gantry.generator.lib_generator import (
         generate_discipline_io,
         generate_variables,
@@ -99,9 +96,12 @@ def test_io_outputs_is_dict_subclass(all_problem_defs, temp_generated_dir):
     for discipline in all_problem_defs.disciplines:
         mod = importlib.import_module(f"generated.{discipline.module}_io")
         OutputsClass = getattr(mod, f"{discipline.name}Outputs")
-        assert issubclass(OutputsClass, dict), (
-            f"{discipline.name}Outputs is not a dict subclass"
+        assert dataclasses.is_dataclass(OutputsClass), (
+            f"{discipline.name}Outputs is not a dataclass"
         )
+        assert {f.name for f in dataclasses.fields(OutputsClass)} == set(
+            discipline.outputs
+        ), f"{discipline.name}Outputs field mismatch"
 
 
 # -- Variables enum -------------------------------------------------------------
@@ -355,9 +355,10 @@ def test_generated_lib_basedpyright_clean(tmp_path):
     """Every generated lib/ and its scaffolds pass basedpyright.
 
     The scaffolds are checked alongside the lib because they're the first
-    consumers of its API: the discipline stubs pass GEMSEO's ``input_data`` (a
-    ``StrKeyMapping``) to ``<Discipline>Inputs.from_dict``, so a too-narrow parameter
-    type there shows up as an error in every freshly scaffolded discipline. The
+    consumers of its API: the discipline stubs unpack GEMSEO's ``input_data`` (a
+    ``StrKeyMapping``) into ``<Discipline>Inputs`` and return ``vars()`` of the
+    outputs, so a typing problem there shows up in every freshly scaffolded
+    discipline. The
     executor and post-processing script call GEMSEO's scenario API directly, so a
     GEMSEO signature change (such as ``set_differentiation_method`` taking an enum
     in GEMSEO 7) shows up there first.
@@ -379,7 +380,7 @@ def test_generated_lib_basedpyright_clean(tmp_path):
 
     The scaffolds get two more, scoped to their own execution environment, because
     their placeholder body is meant to be rewritten by the user:
-    - reportUnreachable: ``return outputs`` follows ``raise NotImplementedError``
+    - reportUnreachable: ``return vars(outputs)`` follows ``raise NotImplementedError``
       until the user deletes the raise
     - reportImplicitOverride: ``_run`` has no ``@override``, a style choice left
       to the user's project
@@ -500,8 +501,11 @@ def test_grammar_default_values(all_problem_defs, temp_generated_dir):
 
     generate_discipline_grammars(all_problem_defs, temp_generated_dir)
 
+    # A categorical default is its label as is; the numeric ones broadcast.
     var_defaults = {
-        var.name: var.default_values()
+        var.name: var.default_value
+        if isinstance(var.default_value, str)
+        else np.array(var.default_values())
         for var in all_problem_defs.variables
         if var.default_value is not None
     }
@@ -522,7 +526,7 @@ def test_grammar_default_values(all_problem_defs, temp_generated_dir):
 
                 if var_name in var_defaults:
                     default = field_info.get_default(call_default_factory=True)
-                    expected = np.array(var_defaults[var_name])
+                    expected = var_defaults[var_name]
                     np.testing.assert_array_equal(
                         default,
                         expected,
@@ -773,7 +777,8 @@ def test_generated_executor_runs_scenario_end_to_end(
     if any(
         v.lower_bound is None
         for v in all_problem_defs.variables
-        if v.is_design_variable
+        # A categorical variable has no bounds to miss.
+        if v.is_design_variable and v.data_type != DataType.CATEGORICAL
     ):
         request.node.add_marker(
             pytest.mark.xfail(

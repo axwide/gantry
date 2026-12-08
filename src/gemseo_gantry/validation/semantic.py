@@ -21,6 +21,7 @@ from slugify import slugify
 from ..model.data_model import (
     BILEVEL_FORMULATIONS,
     GENERATABLE_DATA_TYPES,
+    DataType,
     FormulationType,
 )
 from ..naming import (
@@ -367,7 +368,8 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
         if var.data_type not in GENERATABLE_DATA_TYPES:
             raise NotImplementedError(
                 f"Variable {var.name!r}: data_type {var.data_type.value!r} is not "
-                "yet supported; gantry generates only real and integer variables"
+                "yet supported; gantry generates only real, integer and categorical "
+                "variables"
             )
     for name, scenario in parsed.scenarios.items():
         if resolve_formulation(parsed, scenario) == FormulationType.IDF:
@@ -460,16 +462,147 @@ def check_design_variable_has_default(parsed: TomlProblemDefinition) -> list[str
     # A design variable needs a starting point (x0). GEMSEO has no current value
     # for it without a default, so a scenario cannot begin optimizing. Coupling
     # and other non-design variables may omit their default.
-    """Check that every design variable has a default value."""
+    """Check that every numeric design variable has a default value."""
     violations = []
     for name, var in _design_variables(parsed):
-        if var.default_value is None:
+        # A categorical design variable is sampled by a DOE, which needs none.
+        if var.default_value is None and var.data_type != DataType.CATEGORICAL:
             violations.append(
                 f"Design variable {name!r}: default_value is required - it is the "
                 f"optimization starting point (x0); GEMSEO has no current value for "
                 f"the variable without it."
             )
     return violations
+
+
+def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that each variable's settings fit its data_type.
+
+    A categorical variable takes a list of category labels and a label as its
+    default, like GEMSEO's ``add_categorical_variable``. It has no bounds and a
+    single component. The other types take numbers and no categories.
+    """
+    errors = []
+    for var in parsed.variables:
+        where = f"Variable {var.name!r}"
+        if var.data_type != DataType.CATEGORICAL:
+            if var.categories is not None:
+                errors.append(
+                    f"{where}: categories only apply to data_type 'categorical', "
+                    f"not {var.data_type.value!r}."
+                )
+            if isinstance(var.default_value, str):
+                errors.append(
+                    f"{where}: default_value {var.default_value!r} is a string, "
+                    f"which only a categorical variable takes."
+                )
+            continue
+        if not var.categories:
+            errors.append(
+                f"{where}: a categorical variable needs a non-empty categories list."
+            )
+        elif len(set(var.categories)) != len(var.categories):
+            errors.append(f"{where}: categories contain duplicates.")
+        if var.dimension != 1:
+            errors.append(
+                f"{where}: a categorical variable has dimension 1, got {var.dimension}."
+            )
+        if var.lower_bound is not None or var.upper_bound is not None:
+            errors.append(f"{where}: a categorical variable takes no bounds.")
+        if var.default_value is not None:
+            if not isinstance(var.default_value, str):
+                errors.append(
+                    f"{where}: default_value must be one of the categories, "
+                    f"got {var.default_value!r}."
+                )
+            elif var.categories and var.default_value not in var.categories:
+                errors.append(
+                    f"{where}: default_value {var.default_value!r} is not one of "
+                    f"the categories {var.categories}."
+                )
+    return errors
+
+
+def check_categorical_scenario_roles(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that no objective, constraint or observable is categorical.
+
+    GEMSEO can't evaluate a categorical objective or constraint, and a
+    categorical observable breaks exporting the results to a dataset.
+    """
+    categorical = {
+        v.name for v in parsed.variables if v.data_type == DataType.CATEGORICAL
+    }
+    errors = []
+    for scenario_name, scenario in parsed.scenarios.items():
+        roles = [("objective", o.variable) for o in scenario.objectives]
+        roles += [("constraint", c.variable) for c in scenario.constraints]
+        roles += [("observable", name) for name in scenario.observables]
+        errors.extend(
+            f"Scenario {scenario_name!r}: {role} {name!r} is categorical; "
+            f"only design variables and couplings can be categorical."
+            for role, name in roles
+            if name in categorical
+        )
+    return errors
+
+
+def check_categorical_single_objective(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that a scenario with a categorical design variable has one objective.
+
+    GEMSEO can't compute the Pareto front of such a scenario, and
+    ``OptimizationProblem.from_hdf`` computes it for a multi-objective problem,
+    so the results could be written but never loaded back.
+    """
+    var_map = {v.name: v for v in parsed.variables}
+    errors = []
+    for scenario_name, scenario in parsed.scenarios.items():
+        categorical = [
+            name
+            for name in scenario.design_variables
+            if name in var_map and var_map[name].data_type == DataType.CATEGORICAL
+        ]
+        dimension = sum(
+            var_map[o.variable].dimension
+            for o in scenario.objectives
+            if o.variable in var_map
+        )
+        if categorical and dimension > 1:
+            errors.append(
+                f"Scenario {scenario_name!r}: categorical design variables "
+                f"{categorical} can't go with several objectives or a vector "
+                f"objective; GEMSEO can't compute the Pareto front of such a "
+                f"problem, so its results can't be loaded back."
+            )
+    return errors
+
+
+def check_categorical_scenario_bounds(parsed: TomlProblemDefinition) -> list[str]:
+    """Warn about unbounded design variables next to a categorical one.
+
+    No GEMSEO optimizer handles a categorical design variable, so such a
+    scenario is sampled by a design of experiments, and GEMSEO's DOEs refuse a
+    design space with an unbounded component.
+    """
+    var_map = {v.name: v for v in parsed.variables}
+    warnings = []
+    for scenario_name, scenario in parsed.scenarios.items():
+        variables = [var_map[n] for n in scenario.design_variables if n in var_map]
+        if not any(v.data_type == DataType.CATEGORICAL for v in variables):
+            continue
+        unbounded = [
+            v.name
+            for v in variables
+            if v.data_type != DataType.CATEGORICAL
+            and (v.lower_bound is None or v.upper_bound is None)
+        ]
+        if unbounded:
+            warnings.append(
+                f"Scenario {scenario_name!r}: design variables {unbounded} have no "
+                f"lower or upper bound, but the scenario has a categorical design "
+                f"variable, so it needs a DOE, and GEMSEO's DOEs need every "
+                f"component bounded."
+            )
+    return warnings
 
 
 def check_sub_scenario_single_objective(parsed: TomlProblemDefinition) -> list[str]:
@@ -603,12 +736,16 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     errors.extend(check_nesting_formulation(parsed))
     errors.extend(check_root_exists(parsed))
     errors.extend(check_sub_scenario_single_objective(parsed))
+    errors.extend(check_variable_type_settings(parsed))
+    errors.extend(check_categorical_scenario_roles(parsed))
+    errors.extend(check_categorical_single_objective(parsed))
     errors.extend(check_orphan_variables(parsed))
     errors.extend(check_discipline_inputs(parsed))
     errors.extend(check_design_variable_not_output(parsed))
     warnings.extend(check_discipline_outputs(parsed))
     warnings.extend(check_missing_units(parsed))
     warnings.extend(check_equal_bounds(parsed))
+    warnings.extend(check_categorical_scenario_bounds(parsed))
     return errors, warnings
 
 
