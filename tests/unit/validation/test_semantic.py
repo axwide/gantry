@@ -13,6 +13,7 @@ from gemseo_gantry.validation.semantic import (
     assert_supported,
     check_categorical_scenario_bounds,
     check_categorical_scenario_roles,
+    check_categorical_single_objective,
     check_design_variable_has_default,
     check_design_variable_not_output,
     check_discipline_inputs,
@@ -1063,3 +1064,23 @@ def test_unbounded_design_variable_next_to_a_categorical_one_warns():
 def test_unbounded_design_variable_without_a_categorical_one_passes():
     parsed = _make(variables=[_var("x")], scenarios={"s": _categorical_scenario("x")})
     assert check_categorical_scenario_bounds(parsed) == []
+
+
+@pytest.mark.parametrize(
+    ("objectives", "dimension", "rejected"),
+    [(["y"], 1, False), (["y", "z"], 1, True), (["y"], 2, True)],
+)
+def test_categorical_design_variable_needs_a_single_scalar_objective(
+    objectives, dimension, rejected
+):
+    scenario = TomlScenario(
+        design_variables=["m"],
+        disciplines=["d"],
+        objectives=[TomlObjective(variable=name) for name in objectives],
+    )
+    parsed = _make(
+        variables=[_categorical(), _var("y", dimension=dimension), _var("z")],
+        scenarios={"s": scenario},
+    )
+    errors = check_categorical_single_objective(parsed)
+    assert bool(errors) is rejected

@@ -82,10 +82,10 @@
           ),
           formulation_settings=plate_formulation,
       )
+  
       # No GEMSEO optimizer handles a categorical design variable, so sample instead.
       # TODO(gantry): placeholder settings
       plate_algorithm = LHS_Settings(n_samples=3)
-  
       _ = plate.execute(plate_algorithm)
       return plate
   

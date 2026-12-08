@@ -297,9 +297,10 @@ class _Algorithm:
     def call(self) -> str:
         """The settings constructor call, as source."""
         if self.sub_optim is not None:
+            # The trailing comma keeps one argument per line once formatted.
             return (
                 f"{self.settings_cls}(n_sub_optim={self.n_sub_optim}, "
-                f"sub_optim_algo_settings={self.sub_optim.call})"
+                f"sub_optim_algo_settings={self.sub_optim.call},)"
             )
         option = "n_samples" if self.is_doe else "max_iter"
         return f"{self.settings_cls}({option}=3)"

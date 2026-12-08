@@ -43,17 +43,22 @@ def test_categorical_output(generated, snapshot, path):
 
 
 @pytest.mark.parametrize(
-    ("sub_type", "root_type", "expected"),
+    ("sub_type", "root_type", "objective_dimension", "expected"),
     [
-        (None, "real", ("SLSQP_Settings", "SLSQP_Settings")),
-        (None, "categorical", ("SLSQP_Settings", "LHS_Settings")),
-        ("real", "real", ("SLSQP_Settings", "COBYQA_Settings")),
-        ("categorical", "real", ("LHS_Settings", "COBYQA_Settings")),
-        ("categorical", "categorical", ("LHS_Settings", "LHS_Settings")),
+        (None, "real", 1, ("SLSQP_Settings", "SLSQP_Settings")),
+        (None, "categorical", 1, ("SLSQP_Settings", "LHS_Settings")),
+        ("real", "real", 1, ("SLSQP_Settings", "COBYQA_Settings")),
+        ("categorical", "real", 1, ("LHS_Settings", "COBYQA_Settings")),
+        ("categorical", "categorical", 1, ("LHS_Settings", "LHS_Settings")),
+        (None, "real", 2, ("SLSQP_Settings", "MNBI_Settings(SLSQP_Settings)")),
+        ("real", "real", 2, ("SLSQP_Settings", "MNBI_Settings(COBYQA_Settings)")),
     ],
 )
-def test_placeholder_algorithm(sub_type, root_type, expected):
-    """A categorical design variable gets a DOE, a bilevel root COBYQA, else SLSQP."""
+def test_placeholder_algorithm(sub_type, root_type, objective_dimension, expected):
+    """A categorical design variable gets a DOE, a bilevel root COBYQA, else SLSQP.
+
+    A root with a vector objective runs that optimizer inside MNBI.
+    """
     from gemseo_gantry.generator.scaffold_generator import _placeholder_algorithm
     from gemseo_gantry.model.data_model import (
         Discipline,
@@ -63,11 +68,16 @@ def test_placeholder_algorithm(sub_type, root_type, expected):
         Variable,
     )
 
-    def var(name, data_type):
+    def var(name, data_type, dimension=1):
         categories = ["a", "b"] if data_type == "categorical" else None
         return Variable(
-            name=name, data_type=data_type, dimension=1, categories=categories
+            name=name, data_type=data_type, dimension=dimension, categories=categories
         )
+
+    def described(algorithm):
+        if algorithm.sub_optim is None:
+            return algorithm.settings_cls
+        return f"{algorithm.settings_cls}({algorithm.sub_optim.settings_cls})"
 
     root_disciplines = ["D"]
     scenarios = []
@@ -92,16 +102,20 @@ def test_placeholder_algorithm(sub_type, root_type, expected):
         constraints=[],
     )
     problem = ProblemDefinition(
-        variables=[var("s", sub_type or "real"), var("r", root_type), var("y", "real")],
+        variables=[
+            var("s", sub_type or "real"),
+            var("r", root_type),
+            var("y", "real", objective_dimension),
+        ],
         disciplines=[
             Discipline(name="D", module="d", inputs=["s", "r"], outputs=["y"])
         ],
         scenarios=[*scenarios, root],
     )
     got = (
-        _placeholder_algorithm(problem, scenarios[0], is_root=False).settings_cls
+        described(_placeholder_algorithm(problem, scenarios[0], is_root=False))
         if scenarios
         else "SLSQP_Settings",
-        _placeholder_algorithm(problem, root, is_root=True).settings_cls,
+        described(_placeholder_algorithm(problem, root, is_root=True)),
     )
     assert got == expected

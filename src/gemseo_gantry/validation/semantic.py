@@ -546,6 +546,36 @@ def check_categorical_scenario_roles(parsed: TomlProblemDefinition) -> list[str]
     return errors
 
 
+def check_categorical_single_objective(parsed: TomlProblemDefinition) -> list[str]:
+    """Check that a scenario with a categorical design variable has one objective.
+
+    GEMSEO can't compute the Pareto front of such a scenario, and
+    ``OptimizationProblem.from_hdf`` computes it for a multi-objective problem,
+    so the results could be written but never loaded back.
+    """
+    var_map = {v.name: v for v in parsed.variables}
+    errors = []
+    for scenario_name, scenario in parsed.scenarios.items():
+        categorical = [
+            name
+            for name in scenario.design_variables
+            if name in var_map and var_map[name].data_type == DataType.CATEGORICAL
+        ]
+        dimension = sum(
+            var_map[o.variable].dimension
+            for o in scenario.objectives
+            if o.variable in var_map
+        )
+        if categorical and dimension > 1:
+            errors.append(
+                f"Scenario {scenario_name!r}: categorical design variables "
+                f"{categorical} can't go with several objectives or a vector "
+                f"objective; GEMSEO can't compute the Pareto front of such a "
+                f"problem, so its results can't be loaded back."
+            )
+    return errors
+
+
 def check_categorical_scenario_bounds(parsed: TomlProblemDefinition) -> list[str]:
     """Warn about unbounded design variables next to a categorical one.
 
@@ -708,6 +738,7 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     errors.extend(check_sub_scenario_single_objective(parsed))
     errors.extend(check_variable_type_settings(parsed))
     errors.extend(check_categorical_scenario_roles(parsed))
+    errors.extend(check_categorical_single_objective(parsed))
     errors.extend(check_orphan_variables(parsed))
     errors.extend(check_discipline_inputs(parsed))
     errors.extend(check_design_variable_not_output(parsed))

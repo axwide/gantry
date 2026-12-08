@@ -41,6 +41,9 @@ def execute_{{ root_var }}():
 {%- endif %}
         formulation_settings={{ sc.var }}_formulation,
     )
+{%- if sc.is_root %}
+{# The root's driver stands apart from the scenario construction. #}
+{%- endif %}
 {%- if not (sc.is_root and root_has_sub_scenarios) and not sc.algorithm.is_doe %}
     # No analytic Jacobians: approximate the gradients by finite differences.
     {{ sc.var }}.set_differentiation_method({{ sc.var }}.DifferentiationMethod.FINITE_DIFFERENCES)
@@ -56,8 +59,8 @@ def execute_{{ root_var }}():
     {{ sc.var }}_algorithm = {{ sc.algorithm.call }}
 {%- if not sc.is_root %}
     {{ sc.var }}.set_algorithm({{ sc.var }}_algorithm)
-{%- endif %}
-{% endfor %}
+{% endif %}
+{%- endfor %}
 {%- if not root_is_doe %}
     # Or a design of experiments instead of an optimization:
     # from gemseo.doe import LHS_Settings
