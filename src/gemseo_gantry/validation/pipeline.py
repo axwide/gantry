@@ -49,10 +49,13 @@ class InvalidProblemError(ValueError):
         """Initialize the error.
 
         Args:
-            errors: The errors, whose messages make up the exception's message.
+            errors: The errors, whose locations and messages make up the
+                exception's message.
             warnings: The warnings found in the same pass.
         """
-        super().__init__("\n".join(e.message for e in errors))
+        super().__init__(
+            "\n".join(f"{e.loc}: {e.message}" if e.loc else e.message for e in errors)
+        )
         self.errors = errors
         self.warnings = warnings or []
 
@@ -150,13 +153,8 @@ def _structural_diagnostics(errors: list[ErrorDetails]) -> list[Diagnostic]:
     for loc, (codes, messages) in merged.items():
         msg = _join_alternatives(messages)
         code = codes.pop() if len(codes) == 1 else DiagnosticCode.WRONG_TYPE
-        diagnostics.append(
-            Diagnostic(
-                code,
-                f"{' -> '.join(str(p) for p in loc)}: {msg}" if loc else msg,
-                loc=toml_path(*loc) if loc else None,
-            )
-        )
+        # The message leaves the location to `loc`, which every renderer shows.
+        diagnostics.append(Diagnostic(code, msg, loc=toml_path(*loc) if loc else None))
     return diagnostics
 
 

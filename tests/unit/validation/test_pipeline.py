@@ -173,8 +173,7 @@ unit = "-"
     assert len(locs) == len(set(locs)) > 2
 
 
-def test_structural_error_uses_arrow_location_separator(tmp_path):
-    """Pydantic errors are formatted with ' -> ' joining the loc path (ASCII only)."""
+def test_structural_message_leaves_the_location_to_loc(tmp_path):
     p = _write(
         tmp_path,
         """
@@ -184,15 +183,13 @@ outputs = ["duty_cycle"]
 unknown_key = "oops"
 """,
     )
-    with pytest.raises(
-        ValueError, match="disciplines -> drag -> unknown_key"
-    ) as exc_info:
+    with pytest.raises(InvalidProblemError) as exc_info:
         validate_toml(p)
-    msg = str(exc_info.value)
-    # loc is ('disciplines', 'drag', 'unknown_key') -> "disciplines -> drag -> unknown_key"
-    assert " -> " in msg
-    assert "disciplines -> drag -> unknown_key" in msg
-    assert msg.isascii()
+    (error,) = [e for e in exc_info.value.errors if e.code == "unknown_field"]
+    assert error.loc == "disciplines.drag.unknown_key"
+    assert error.message == "Extra inputs are not permitted"
+    # The exception's own message still says where, for Python callers.
+    assert "disciplines.drag.unknown_key: Extra inputs" in str(exc_info.value)
 
 
 def test_extra_field_in_variable_raises(tmp_path):
