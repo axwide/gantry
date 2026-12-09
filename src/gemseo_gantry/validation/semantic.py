@@ -1,7 +1,8 @@
 """Semantic checks on a parsed problem definition.
 
-Each ``check_*`` function takes the parsed TOML and returns one message per
-violation, or an empty list when the check passes. ``run_all`` decides which
+Each ``check_*`` function takes the parsed TOML and returns one diagnostic per
+violation, each with the check's code and, when one TOML entry is at fault, its
+location, or an empty list when the check passes. ``run_all`` decides which
 checks are errors and which are warnings.
 
 These are the checks GEMSEO can't make: references between TOML entries, names
@@ -18,6 +19,7 @@ from collections.abc import Iterable
 
 from slugify import slugify
 
+from ..diagnostics import Diagnostic, DiagnosticCode, toml_path
 from ..model.data_model import (
     BILEVEL_FORMULATIONS,
     GENERATABLE_DATA_TYPES,
@@ -52,7 +54,7 @@ def resolve(keys: Iterable[str], ref: str) -> str | None:
     return by_name.get(_normalize(ref))
 
 
-def check_generatable_names(parsed: TomlProblemDefinition) -> list[str]:
+def check_generatable_names(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that every name can become the identifiers gantry generates from it.
 
     A name with no letters or digits normalizes to nothing. A variable becomes a
@@ -61,132 +63,203 @@ def check_generatable_names(parsed: TomlProblemDefinition) -> list[str]:
     already define, or reuse a ``BaseModel`` attribute or protected prefix.
     """
     violations = [
-        f"{label} name {key!r} has no letters or digits, so it can't become a "
-        "Python name"
-        for label, keys in (
-            ("Discipline", parsed.disciplines),
-            ("Scenario", parsed.scenarios),
+        Diagnostic(
+            DiagnosticCode.UNGENERATABLE_NAME,
+            f"{label} name {key!r} has no letters or digits, so it can't become a "
+            "Python name",
+            loc=toml_path(table, key),
+        )
+        for label, table, keys in (
+            ("Discipline", "disciplines", parsed.disciplines),
+            ("Scenario", "scenarios", parsed.scenarios),
         )
         for key in keys
         if not pascalify(key)
     ]
-    for variable in parsed.variables:
+    # A reference is normalized like a name when it's resolved, so one with no
+    # letters or digits can't name anything. One spelled exactly like a key is
+    # left to that key's own error above.
+    violations.extend(
+        Diagnostic(
+            DiagnosticCode.UNKNOWN_DISCIPLINE,
+            f"Scenario {scenario_name!r} references {disc!r}, which has no "
+            "letters or digits, so it can't name a discipline or scenario",
+            loc=toml_path("scenarios", scenario_name, "disciplines", index),
+        )
+        for scenario_name, scenario in parsed.scenarios.items()
+        for index, disc in enumerate(scenario.disciplines)
+        if not pascalify(disc)
+        and disc not in parsed.disciplines
+        and disc not in parsed.scenarios
+    )
+    for index, variable in enumerate(parsed.variables):
         slug = slugify(variable.name, separator="_")
+        loc = toml_path("variables", index, "name")
         if not slug:
             violations.append(
-                f"Variable name {variable.name!r} has no letters or digits, so it "
-                "can't become a Python name"
+                Diagnostic(
+                    DiagnosticCode.UNGENERATABLE_NAME,
+                    f"Variable name {variable.name!r} has no letters or digits, so "
+                    "it can't become a Python name",
+                    loc=loc,
+                )
             )
         elif slug[0].isdigit():
             violations.append(
-                f"Variable {variable.name!r} starts with a digit, and its grammar "
-                "field can't start with the underscore gantry would add; start "
-                "the name with a letter"
+                Diagnostic(
+                    DiagnosticCode.UNGENERATABLE_NAME,
+                    f"Variable {variable.name!r} starts with a digit, and its "
+                    "grammar field can't start with the underscore gantry would "
+                    "add; start the name with a letter",
+                    loc=loc,
+                )
             )
         elif slug in template_reserved_names():
             violations.append(
-                f"Variable {variable.name!r} becomes {slug!r}, which the generated "
-                "grammar or IO classes already use; rename the variable"
+                Diagnostic(
+                    DiagnosticCode.RESERVED_NAME,
+                    f"Variable {variable.name!r} becomes {slug!r}, which the "
+                    "generated grammar or IO classes already use; rename the "
+                    "variable",
+                    loc=loc,
+                )
             )
         elif slug in pydantic_reserved_names() or slug.startswith(
             PYDANTIC_PROTECTED_PREFIXES
         ):
             violations.append(
-                f"Variable {variable.name!r} becomes {slug!r}, which clashes with "
-                "pydantic's BaseModel attributes in the generated grammar; "
-                "rename the variable"
+                Diagnostic(
+                    DiagnosticCode.RESERVED_NAME,
+                    f"Variable {variable.name!r} becomes {slug!r}, which clashes "
+                    "with pydantic's BaseModel attributes in the generated "
+                    "grammar; rename the variable",
+                    loc=loc,
+                )
             )
     return violations
 
 
-def check_duplicate_variable_names(parsed: TomlProblemDefinition) -> list[str]:
+def check_duplicate_variable_names(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that no variable name is declared twice."""
     seen: set[str] = set()
     violations = []
-    for var in parsed.variables:
+    for index, var in enumerate(parsed.variables):
         if var.name in seen:
             violations.append(
-                f"Duplicate variable name {var.name!r} in [[variables]] - "
-                f"each variable name must be unique."
+                Diagnostic(
+                    DiagnosticCode.DUPLICATE_VARIABLE,
+                    f"Duplicate variable name {var.name!r} in [[variables]] - "
+                    f"each variable name must be unique.",
+                    loc=toml_path("variables", index, "name"),
+                )
             )
         seen.add(var.name)
     return violations
 
 
-def check_double_outputs(parsed: TomlProblemDefinition) -> list[str]:
+def check_double_outputs(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that no variable is output by more than one discipline."""
     output_by: dict[str, list[str]] = {}
     for disc_name, disc in parsed.disciplines.items():
         for var in disc.outputs:
             output_by.setdefault(var, []).append(disc_name)
+    # Several disciplines are at fault, so there's no single location.
     return [
-        f"Variable {var!r} is output by multiple disciplines: {', '.join(producers)}"
+        Diagnostic(
+            DiagnosticCode.DUPLICATE_OUTPUT,
+            f"Variable {var!r} is output by multiple disciplines: "
+            f"{', '.join(producers)}",
+        )
         for var, producers in output_by.items()
         if len(producers) > 1
     ]
 
 
-def check_variable_refs(parsed: TomlProblemDefinition) -> list[str]:
+def check_variable_refs(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that disciplines and scenarios only reference declared variables."""
     known = {v.name for v in parsed.variables}
     violations = []
 
-    def _check(name: str, context: str) -> None:
-        if name not in known:
-            suggestions = difflib.get_close_matches(name, known, n=1)
-            msg = f"{context} references unknown variable {name!r}"
-            if suggestions:
-                msg += f" (did you mean {suggestions[0]!r}?)"
-            violations.append(msg)
+    def _check(name: str, context: str, *loc: str | int) -> None:
+        if name in known:
+            return
+        suggestions = difflib.get_close_matches(name, known, n=1)
+        msg = f"{context} references unknown variable {name!r}"
+        if suggestions:
+            msg += f" (did you mean {suggestions[0]!r}?)"
+        violations.append(
+            Diagnostic(DiagnosticCode.UNKNOWN_VARIABLE, msg, loc=toml_path(*loc))
+        )
 
     for disc_name, disc in parsed.disciplines.items():
-        for var in dict.fromkeys(disc.inputs + disc.outputs):
-            _check(var, f"Discipline {disc_name!r}")
+        ctx = f"Discipline {disc_name!r}"
+        # A name the discipline both reads and writes is reported once.
+        seen: set[str] = set()
+        for field in ("inputs", "outputs"):
+            for index, var in enumerate(getattr(disc, field)):
+                if var not in seen:
+                    seen.add(var)
+                    _check(var, ctx, "disciplines", disc_name, field, index)
 
     for scenario_name, scenario in parsed.scenarios.items():
         ctx = f"Scenario {scenario_name!r}"
-        for var in scenario.design_variables:
-            _check(var, ctx)
-        for objective in scenario.objectives:
-            _check(objective.variable, ctx)
-        for constraint in scenario.constraints:
-            _check(constraint.variable, ctx)
-        for var in scenario.observables:
-            _check(var, ctx)
+        at = ("scenarios", scenario_name)
+        for index, var in enumerate(scenario.design_variables):
+            _check(var, ctx, *at, "design_variables", index)
+        for index, objective in enumerate(scenario.objectives):
+            _check(objective.variable, ctx, *at, "objectives", index, "variable")
+        for index, constraint in enumerate(scenario.constraints):
+            _check(constraint.variable, ctx, *at, "constraints", index, "variable")
+        for index, var in enumerate(scenario.observables):
+            _check(var, ctx, *at, "observables", index)
 
     return violations
 
 
-def check_scenario_disciplines(parsed: TomlProblemDefinition) -> list[str]:
-    # Build a set of known discipline/scenario names, including both raw and pascalified versions
+def check_scenario_disciplines(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that scenarios only list known disciplines or scenarios."""
     # Resolve references exactly as the parser does, so that a reference
     # accepted here always resolves when the problem is built.
     known = [*parsed.disciplines, *parsed.scenarios]
     return [
-        f"Scenario {scenario_name!r} references unknown discipline {disc!r}"
+        Diagnostic(
+            DiagnosticCode.UNKNOWN_DISCIPLINE,
+            f"Scenario {scenario_name!r} references unknown discipline {disc!r}",
+            loc=toml_path("scenarios", scenario_name, "disciplines", index),
+        )
         for scenario_name, scenario in parsed.scenarios.items()
-        for disc in scenario.disciplines
+        for index, disc in enumerate(scenario.disciplines)
         if resolve(known, disc) is None
     ]
 
 
-def check_normalized_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
-    """Check that no two names become the same once turned into identifiers."""
-    violations: list[str] = []
+def check_normalized_name_collisions(
+    parsed: TomlProblemDefinition,
+) -> list[Diagnostic]:
+    """Check that no two names become the same once turned into identifiers.
 
-    def _check(names: list[str], normalize_fn, label: str) -> list[str]:
+    Each collision is located at the later of the two names.
+    """
+    violations: list[Diagnostic] = []
+
+    def _check(
+        names: list[tuple[str, str]], normalize_fn, label: str
+    ) -> list[Diagnostic]:
         seen: dict[str, str] = {}
         result = []
-        for name in names:
+        for name, loc in names:
             normalized = normalize_fn(name)
             # An exact repeat is reported by `check_duplicate_variable_names`.
             if seen.get(normalized) == name:
                 continue
             if normalized in seen:
                 result.append(
-                    f"{label} names {seen[normalized]!r} and {name!r} "
-                    f"both normalize to {normalized!r}"
+                    Diagnostic(
+                        DiagnosticCode.NAME_COLLISION,
+                        f"{label} names {seen[normalized]!r} and {name!r} "
+                        f"both normalize to {normalized!r}",
+                        loc=loc,
+                    )
                 )
             else:
                 seen[normalized] = name
@@ -198,13 +271,22 @@ def check_normalized_name_collisions(parsed: TomlProblemDefinition) -> list[str]
     def _slug(name: str) -> str:
         return sanitize_identifier(slugify(name, separator="_"))
 
-    violations.extend(_check(list(parsed.disciplines), _pascal, "Discipline"))
-    violations.extend(_check(list(parsed.scenarios), _pascal, "Scenario"))
-    violations.extend(_check([v.name for v in parsed.variables], _slug, "Variable"))
+    for label, table, keys in (
+        ("Discipline", "disciplines", parsed.disciplines),
+        ("Scenario", "scenarios", parsed.scenarios),
+    ):
+        violations.extend(
+            _check([(key, toml_path(table, key)) for key in keys], _pascal, label)
+        )
+    variables = [
+        (v.name, toml_path("variables", index, "name"))
+        for index, v in enumerate(parsed.variables)
+    ]
+    violations.extend(_check(variables, _slug, "Variable"))
     return violations
 
 
-def check_module_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
+def check_module_name_collisions(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that no two generated lib modules get the same file name.
 
     File names are snake_case, so names that are distinct as classes can still
@@ -222,15 +304,21 @@ def check_module_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
         origins.setdefault(module, []).append(origin)
     # Equal origins are two names that normalize to the same class name, which
     # `check_normalized_name_collisions` already reports.
+    # Two entries are at fault, so there's no single location.
     return [
-        f"{' and '.join(sources)} both generate the module {module}.py; "
-        "rename a discipline or scenario so that each file name is unique"
+        Diagnostic(
+            DiagnosticCode.MODULE_NAME_COLLISION,
+            f"{' and '.join(sources)} both generate the module {module}.py; "
+            "rename a discipline or scenario so that each file name is unique",
+        )
         for module, sources in origins.items()
         if len(set(sources)) > 1
     ]
 
 
-def check_executor_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
+def check_executor_name_collisions(
+    parsed: TomlProblemDefinition,
+) -> list[Diagnostic]:
     """Check that every name in the generated executor means one thing.
 
     The executor names a scenario's variables after its module and imports each
@@ -240,15 +328,19 @@ def check_executor_name_collisions(parsed: TomlProblemDefinition) -> list[str]:
     """
     modules = {key: sanitize_identifier(snakify(key)) for key in parsed.scenarios}
     owners: dict[str, str] = {constructor_name(m): key for key, m in modules.items()}
-    violations: list[str] = []
+    violations: list[Diagnostic] = []
     for key, module in modules.items():
         for var in executor_variables(module):
             other = owners.setdefault(var, key)
             if other == key:
                 continue
             violations.append(
-                f"Scenarios {key!r} and {other!r} clash in the generated executor: "
-                f"both need the name {var}; rename one of them"
+                Diagnostic(
+                    DiagnosticCode.EXECUTOR_NAME_COLLISION,
+                    f"Scenarios {key!r} and {other!r} clash in the generated "
+                    f"executor: both need the name {var}; rename one of them",
+                    loc=toml_path("scenarios", key),
+                )
             )
     return violations
 
@@ -275,48 +367,61 @@ def resolve_formulation(parsed: TomlProblemDefinition, scenario) -> FormulationT
     return FormulationType.MDF
 
 
-def check_nesting_formulation(parsed: TomlProblemDefinition) -> list[str]:
+def check_nesting_formulation(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Validate that nesting and formulation type are consistent.
 
     A scenario containing sub-scenarios must use a bilevel formulation.
     A scenario using a bilevel formulation must contain at least one sub-scenario.
     """
-    violations: list[str] = []
+    violations: list[Diagnostic] = []
     for name, scenario in parsed.scenarios.items():
         has_sub = _scenario_has_sub(parsed, scenario)
         formulation = resolve_formulation(parsed, scenario)
+        loc = toml_path("scenarios", name)
         if has_sub and formulation not in BILEVEL_FORMULATIONS:
             violations.append(
-                f"Scenario {name!r} contains sub-scenarios but uses formulation "
-                f"{formulation.value!r}; nested scenarios require 'BiLevel' or "
-                f"'BiLevelBCD'"
+                Diagnostic(
+                    DiagnosticCode.FORMULATION_MISMATCH,
+                    f"Scenario {name!r} contains sub-scenarios but uses formulation "
+                    f"{formulation.value!r}; nested scenarios require 'BiLevel' or "
+                    f"'BiLevelBCD'",
+                    loc=loc,
+                )
             )
         if not has_sub and formulation in BILEVEL_FORMULATIONS:
             violations.append(
-                f"Scenario {name!r} uses bilevel formulation "
-                f"{formulation.value!r} but has no sub-scenarios; "
-                f"'BiLevel'/'BiLevelBCD' require at least one nested scenario"
+                Diagnostic(
+                    DiagnosticCode.FORMULATION_MISMATCH,
+                    f"Scenario {name!r} uses bilevel formulation "
+                    f"{formulation.value!r} but has no sub-scenarios; "
+                    f"'BiLevel'/'BiLevelBCD' require at least one nested scenario",
+                    loc=loc,
+                )
             )
     return violations
 
 
 def check_disjoint_discipline_scenario_names(
     parsed: TomlProblemDefinition,
-) -> list[str]:
+) -> list[Diagnostic]:
     """Discipline and scenario names must not collide after normalization.
 
     Nesting resolves a name in a scenario's ``disciplines`` against the union of
     discipline and scenario names, so a shared name would be ambiguous.
     """
     disc_by_norm = {_normalize(name): name for name in parsed.disciplines}
-    violations: list[str] = []
+    violations: list[Diagnostic] = []
     for scenario_name in parsed.scenarios:
         norm = _normalize(scenario_name)
         if norm in disc_by_norm:
             violations.append(
-                f"Scenario {scenario_name!r} and discipline "
-                f"{disc_by_norm[norm]!r} both normalize to {norm!r}; "
-                f"discipline and scenario names must be distinct"
+                Diagnostic(
+                    DiagnosticCode.NAME_COLLISION,
+                    f"Scenario {scenario_name!r} and discipline "
+                    f"{disc_by_norm[norm]!r} both normalize to {norm!r}; "
+                    f"discipline and scenario names must be distinct",
+                    loc=toml_path("scenarios", scenario_name),
+                )
             )
     return violations
 
@@ -335,7 +440,7 @@ def _sub_scenario_names(parsed: TomlProblemDefinition) -> set[str]:
     }
 
 
-def check_root_exists(parsed: TomlProblemDefinition) -> list[str]:
+def check_root_exists(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that at least one root scenario exists.
 
     A root scenario is one that is not nested under any other scenario. If all
@@ -348,9 +453,10 @@ def check_root_exists(parsed: TomlProblemDefinition) -> list[str]:
     roots = [name for name in parsed.scenarios if name not in subs]
     if not roots:
         return [
-            (
+            Diagnostic(
+                DiagnosticCode.NO_ROOT_SCENARIO,
                 "No root scenario found: every scenario is nested under another "
-                "(a cycle); exactly one top-level scenario is required"
+                "(a cycle); exactly one top-level scenario is required",
             )
         ]
     return []
@@ -417,20 +523,18 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
 
 
 def _design_variables(parsed: TomlProblemDefinition):
-    """Yield (name, Variable) for each variable used as a design variable."""
+    """Yield (index, Variable) for each variable used as a design variable."""
     design_var_names: set[str] = set()
     for scenario in parsed.scenarios.values():
         design_var_names.update(scenario.design_variables)
 
-    var_map = {v.name: v for v in parsed.variables}
-    for name in design_var_names:
-        var = var_map.get(name)
-        if var is None:
-            continue  # caught by check_variable_refs
-        yield name, var
+    # Unknown design variables are caught by check_variable_refs.
+    for index, var in enumerate(parsed.variables):
+        if var.name in design_var_names:
+            yield index, var
 
 
-def check_equal_bounds(parsed: TomlProblemDefinition) -> list[str]:
+def check_equal_bounds(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Warn about variables pinned by equal lower and upper bounds.
 
     GEMSEO accepts it, but a component with equal bounds is a constant, so
@@ -438,15 +542,19 @@ def check_equal_bounds(parsed: TomlProblemDefinition) -> list[str]:
     variable today.
     """
     warnings = []
-    for var in parsed.variables:
+    for index, var in enumerate(parsed.variables):
         if var.lower_bound is None or var.upper_bound is None:
             continue
         lowers = _per_component(var.lower_bound, var.dimension)
         uppers = _per_component(var.upper_bound, var.dimension)
         if any(lower == upper for lower, upper in zip(lowers, uppers, strict=False)):
             warnings.append(
-                f"Variable {var.name!r}: lower_bound equals upper_bound for at "
-                f"least one component, which pins it to a constant."
+                Diagnostic(
+                    DiagnosticCode.EQUAL_BOUNDS,
+                    f"Variable {var.name!r}: lower_bound equals upper_bound for at "
+                    f"least one component, which pins it to a constant.",
+                    loc=toml_path("variables", index),
+                )
             )
     return warnings
 
@@ -456,23 +564,29 @@ def _per_component(value: float | list[float], dimension: int) -> list[float]:
     return value if isinstance(value, list) else [value] * dimension
 
 
-def check_design_variable_has_default(parsed: TomlProblemDefinition) -> list[str]:
+def check_design_variable_has_default(
+    parsed: TomlProblemDefinition,
+) -> list[Diagnostic]:
     # A design variable needs a starting point (x0). GEMSEO has no current value
     # for it without a default, so a scenario cannot begin optimizing. Coupling
     # and other non-design variables may omit their default.
     """Check that every design variable has a default value."""
-    violations = []
-    for name, var in _design_variables(parsed):
-        if var.default_value is None:
-            violations.append(
-                f"Design variable {name!r}: default_value is required - it is the "
-                f"optimization starting point (x0); GEMSEO has no current value for "
-                f"the variable without it."
-            )
-    return violations
+    return [
+        Diagnostic(
+            DiagnosticCode.DESIGN_VARIABLE_WITHOUT_DEFAULT,
+            f"Design variable {var.name!r}: default_value is required - it is the "
+            f"optimization starting point (x0); GEMSEO has no current value for "
+            f"the variable without it.",
+            loc=toml_path("variables", index),
+        )
+        for index, var in _design_variables(parsed)
+        if var.default_value is None
+    ]
 
 
-def check_sub_scenario_single_objective(parsed: TomlProblemDefinition) -> list[str]:
+def check_sub_scenario_single_objective(
+    parsed: TomlProblemDefinition,
+) -> list[Diagnostic]:
     """Check that every sub-scenario has a single, scalar objective.
 
     GEMSEO builds and runs a multi-objective sub-scenario without complaint, but
@@ -487,22 +601,30 @@ def check_sub_scenario_single_objective(parsed: TomlProblemDefinition) -> list[s
         objectives = parsed.scenarios[name].objectives
         if len(objectives) > 1:
             violations.append(
-                f"Scenario {name!r} is a sub-scenario with "
-                f"{len(objectives)} objectives; only a root scenario can have "
-                f"more than one objective."
+                Diagnostic(
+                    DiagnosticCode.MULTI_OBJECTIVE_SUB_SCENARIO,
+                    f"Scenario {name!r} is a sub-scenario with "
+                    f"{len(objectives)} objectives; only a root scenario can have "
+                    f"more than one objective.",
+                    loc=toml_path("scenarios", name, "objectives"),
+                )
             )
             continue
         var = var_map.get(objectives[0].variable)
         if var is not None and var.dimension > 1:
             violations.append(
-                f"Scenario {name!r} is a sub-scenario whose objective "
-                f"{var.name!r} has dimension {var.dimension}; only a root "
-                f"scenario can have a vector objective."
+                Diagnostic(
+                    DiagnosticCode.MULTI_OBJECTIVE_SUB_SCENARIO,
+                    f"Scenario {name!r} is a sub-scenario whose objective "
+                    f"{var.name!r} has dimension {var.dimension}; only a root "
+                    f"scenario can have a vector objective.",
+                    loc=toml_path("scenarios", name, "objectives", 0, "variable"),
+                )
             )
     return violations
 
 
-def check_orphan_variables(parsed: TomlProblemDefinition) -> list[str]:
+def check_orphan_variables(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that every declared variable is used somewhere."""
     referenced: set[str] = set()
     for disc in parsed.disciplines.values():
@@ -516,63 +638,84 @@ def check_orphan_variables(parsed: TomlProblemDefinition) -> list[str]:
         referenced.update(scenario.observables)
 
     return [
-        f"Variable {var.name!r} is declared in [[variables]] but never referenced "
-        f"by any discipline or scenario."
-        for var in parsed.variables
+        Diagnostic(
+            DiagnosticCode.UNUSED_VARIABLE,
+            f"Variable {var.name!r} is declared in [[variables]] but never "
+            f"referenced by any discipline or scenario.",
+            loc=toml_path("variables", index),
+        )
+        for index, var in enumerate(parsed.variables)
         if var.name not in referenced
     ]
 
 
-def check_discipline_inputs(parsed: TomlProblemDefinition) -> list[str]:
+def check_discipline_inputs(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that every discipline has at least one input."""
-    violations = []
-    for disc_name, disc in parsed.disciplines.items():
-        if not disc.inputs:
-            violations.append(
-                f"Discipline {disc_name!r} has no inputs - "
-                f"a discipline must declare at least one input."
-            )
-    return violations
+    return [
+        Diagnostic(
+            DiagnosticCode.DISCIPLINE_WITHOUT_INPUTS,
+            f"Discipline {disc_name!r} has no inputs - "
+            f"a discipline must declare at least one input.",
+            loc=toml_path("disciplines", disc_name),
+        )
+        for disc_name, disc in parsed.disciplines.items()
+        if not disc.inputs
+    ]
 
 
-def check_discipline_outputs(parsed: TomlProblemDefinition) -> list[str]:
+def check_discipline_outputs(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Warn about disciplines with no outputs."""
-    warnings = []
-    for disc_name, disc in parsed.disciplines.items():
-        if not disc.outputs:
-            warnings.append(
-                f"Discipline {disc_name!r} has no outputs - it produces nothing "
-                f"that other disciplines or the scenario can consume. This may be a mistake."
-            )
-    return warnings
+    return [
+        Diagnostic(
+            DiagnosticCode.DISCIPLINE_WITHOUT_OUTPUTS,
+            f"Discipline {disc_name!r} has no outputs - it produces nothing that "
+            f"other disciplines or the scenario can consume. This may be a "
+            f"mistake.",
+            loc=toml_path("disciplines", disc_name),
+        )
+        for disc_name, disc in parsed.disciplines.items()
+        if not disc.outputs
+    ]
 
 
-def check_missing_units(parsed: TomlProblemDefinition) -> list[str]:
+def check_missing_units(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Warn about variables with no unit."""
     return [
-        f"Variable {var.name!r} has no unit defined - units improve the "
-        f"generated documentation. Set unit to an empty string to suppress "
-        f"this warning."
-        for var in parsed.variables
+        Diagnostic(
+            DiagnosticCode.MISSING_UNIT,
+            f"Variable {var.name!r} has no unit defined - units improve the "
+            f"generated documentation. Set unit to an empty string to suppress "
+            f"this warning.",
+            loc=toml_path("variables", index),
+        )
+        for index, var in enumerate(parsed.variables)
         if var.unit is None
     ]
 
 
-def check_design_variable_not_output(parsed: TomlProblemDefinition) -> list[str]:
+def check_design_variable_not_output(
+    parsed: TomlProblemDefinition,
+) -> list[Diagnostic]:
     """Check that no design variable is computed by a discipline of its scenario."""
     return [
-        f"Scenario {scenario_name!r}: design variable {dv!r} is also "
-        f"an output of discipline {disc_name!r} - a design variable "
-        f"cannot be computed by a discipline."
+        Diagnostic(
+            DiagnosticCode.DESIGN_VARIABLE_IS_OUTPUT,
+            f"Scenario {scenario_name!r}: design variable {dv!r} is also "
+            f"an output of discipline {disc_name!r} - a design variable "
+            f"cannot be computed by a discipline.",
+            loc=toml_path("scenarios", scenario_name, "design_variables", index),
+        )
         for scenario_name, scenario in parsed.scenarios.items()
         for ref in scenario.disciplines
         if (disc_name := resolve(parsed.disciplines, ref)) is not None
-        for dv in scenario.design_variables
+        for index, dv in enumerate(scenario.design_variables)
         if dv in parsed.disciplines[disc_name].outputs
     ]
 
 
-def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
+def run_all(
+    parsed: TomlProblemDefinition,
+) -> tuple[list[Diagnostic], list[Diagnostic]]:
     """Run every semantic check.
 
     Args:
@@ -590,7 +733,7 @@ def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
     if errors:
         return errors, []
     assert_supported(parsed)
-    warnings: list[str] = []
+    warnings: list[Diagnostic] = []
     errors.extend(check_duplicate_variable_names(parsed))
     errors.extend(check_double_outputs(parsed))
     errors.extend(check_variable_refs(parsed))

@@ -201,6 +201,38 @@ def test_json_invalid_file(tmp_path: Path) -> None:
     assert len(data["errors"]) > 0
 
 
+def test_json_reports_each_semantic_error_separately(tmp_path: Path) -> None:
+    toml = tmp_path / "bad.toml"
+    toml.write_text(
+        "[disciplines.drag]\ninputs = ['h', 'hh']\noutputs = ['duty_cycle']\n"
+        "[disciplines.idle]\noutputs = ['unused_out']\n" + _VARIABLES
+    )
+    result = runner.invoke(get_app(), ["validate", str(toml), "--json"])
+    assert result.exit_code == 1
+    errors = json.loads(result.output)["errors"]
+    assert [(e["code"], e.get("loc")) for e in errors] == [
+        ("unknown_variable", "disciplines.drag.inputs[1]"),
+        ("unknown_variable", "disciplines.idle.outputs[0]"),
+        ("discipline_without_inputs", "disciplines.idle"),
+    ]
+
+
+def test_human_output_groups_semantic_errors_in_one_panel(tmp_path: Path) -> None:
+    toml = tmp_path / "bad.toml"
+    toml.write_text(
+        "[disciplines.drag]\ninputs = ['h', 'hh']\noutputs = ['duty_cycle']\n"
+        "[disciplines.idle]\noutputs = ['unused_out']\n" + _VARIABLES
+    )
+    con, out = _console()
+    from gemseo_gantry.cli.validate import _run
+
+    _run(toml, invocation=_inv(toml), watch=False, console=con, json_mode=False)
+    text = out.getvalue()
+    assert text.count("Semantic error") == 1
+    assert text.count("•") == 3
+    assert "bad.toml is invalid" in text
+
+
 def test_json_missing_file(tmp_path: Path) -> None:
     result = runner.invoke(
         get_app(), ["validate", str(tmp_path / "ghost.toml"), "--json"]
@@ -509,5 +541,6 @@ def test_json_output_includes_warnings(tmp_path: Path) -> None:
     data = json.loads(result.output)
     assert data["success"] is True
     assert len(data["warnings"]) == 1
-    assert data["warnings"][0]["code"] == "validation_warning"
+    assert data["warnings"][0]["code"] == "discipline_without_outputs"
+    assert data["warnings"][0]["loc"] == "disciplines.sink"
     assert "sink" in data["warnings"][0]["message"]

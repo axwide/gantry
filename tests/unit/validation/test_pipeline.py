@@ -5,9 +5,10 @@ from tomllib import TOMLDecodeError
 
 import pytest
 
+from gemseo_gantry.diagnostics import Diagnostic, DiagnosticCode
 from gemseo_gantry.model.data_model import ProblemDefinition
 from gemseo_gantry.validation import (
-    SemanticValidationError,
+    InvalidProblemError,
     ValidationResult,
     validate_toml,
 )
@@ -78,18 +79,101 @@ key = "value"
         validate_toml(p)
 
 
-def test_fmt_pydantic_error_without_location() -> None:
-    """_fmt_pydantic_error returns just the message when loc is empty (line 44)."""
-    from gemseo_gantry.validation.pipeline import _fmt_pydantic_error
+def test_structural_error_without_location() -> None:
+    from gemseo_gantry.validation.pipeline import _structural_diagnostics
 
     error = {"loc": (), "msg": "Value error, something bad", "type": "value_error"}
-    result = _fmt_pydantic_error(error)  # type: ignore[arg-type]
-    assert result == "something bad"
-    assert " -> " not in result
+    diagnostics = _structural_diagnostics([error])  # type: ignore[list-item]
+    assert diagnostics == [Diagnostic(DiagnosticCode.INVALID_VALUE, "something bad")]
 
 
-def test_structural_error_uses_arrow_location_separator(tmp_path):
-    """Pydantic errors are formatted with ' -> ' joining the loc path (ASCII only)."""
+_STRUCTURE_BASE = """
+[disciplines.drag]
+inputs = ["h"]
+outputs = ["duty_cycle"]
+
+[[variables]]
+name = "h"
+unit = "m"
+
+[[variables]]
+unit = "-"
+{field}
+"""
+
+
+@pytest.mark.parametrize(
+    ("field", "code", "loc"),
+    [
+        pytest.param("", DiagnosticCode.MISSING_FIELD, "variables[1].name"),
+        pytest.param(
+            "name = 'duty_cycle'\ndimension = 1\ncolour = 'red'",
+            DiagnosticCode.UNKNOWN_FIELD,
+            "variables[1].colour",
+        ),
+        pytest.param(
+            "name = 'duty_cycle'\ndimension = 'one'",
+            DiagnosticCode.WRONG_TYPE,
+            "variables[1].dimension",
+        ),
+        pytest.param(
+            "name = 'duty_cycle'\ndimension = 0",
+            DiagnosticCode.INVALID_VALUE,
+            "variables[1].dimension",
+        ),
+        pytest.param(
+            "name = 'duty_cycle'\ndimension = 1.5",
+            DiagnosticCode.WRONG_TYPE,
+            "variables[1].dimension",
+        ),
+        pytest.param(
+            "name = 'duty_cycle'\ndimension = 1\nlower_bound = 'abc'",
+            DiagnosticCode.WRONG_TYPE,
+            "variables[1].lower_bound",
+            id="value fitting no member of a union",
+        ),
+        pytest.param(
+            "name = 'duty_cycle'\ndimension = 2\ndefault_value = [1.0, 'a']",
+            DiagnosticCode.WRONG_TYPE,
+            "variables[1].default_value[1]",
+            id="bad item in the list member of a union",
+        ),
+    ],
+)
+def test_structural_errors_carry_a_code_and_location(tmp_path, field, code, loc):
+    p = _write(tmp_path, _STRUCTURE_BASE.format(field=field))
+    with pytest.raises(InvalidProblemError) as excinfo:
+        validate_toml(p)
+    assert [(e.code, e.loc) for e in excinfo.value.errors] == [(code, loc)]
+
+
+def test_every_structural_error_is_its_own_diagnostic(tmp_path):
+    p = _write(
+        tmp_path,
+        """
+[disciplines."My Drag"]
+inputs = ["h"]
+outputs = ["duty_cycle"]
+unknown_key = "oops"
+
+[[variables]]
+name = "h"
+dimension = 0
+
+[[variables]]
+unit = "-"
+""",
+    )
+    with pytest.raises(InvalidProblemError) as excinfo:
+        validate_toml(p)
+    locs = [e.loc for e in excinfo.value.errors]
+    assert 'disciplines."My Drag".unknown_key' in locs
+    assert "variables[0].dimension" in locs
+    assert "variables[1].name" in locs
+    assert len(locs) == len(set(locs)) > 2
+
+
+def test_structural_message_leaves_the_location_to_loc(tmp_path):
     p = _write(
         tmp_path,
         """
@@ -99,15 +183,13 @@ outputs = ["duty_cycle"]
 unknown_key = "oops"
 """,
     )
-    with pytest.raises(
-        ValueError, match="disciplines -> drag -> unknown_key"
-    ) as exc_info:
+    with pytest.raises(InvalidProblemError) as exc_info:
         validate_toml(p)
-    msg = str(exc_info.value)
-    # loc is ('disciplines', 'drag', 'unknown_key') -> "disciplines -> drag -> unknown_key"
-    assert " -> " in msg
-    assert "disciplines -> drag -> unknown_key" in msg
-    assert msg.isascii()
+    (error,) = [e for e in exc_info.value.errors if e.code == "unknown_field"]
+    assert error.loc == "disciplines.drag.unknown_key"
+    assert error.message == "Extra inputs are not permitted"
+    # The exception's own message still says where, for Python callers.
+    assert "disciplines.drag.unknown_key: Extra inputs" in str(exc_info.value)
 
 
 def test_extra_field_in_variable_raises(tmp_path):
@@ -396,7 +478,7 @@ dimension = 1
 
 def test_gemseo_stage_errors_raise(tmp_path):
     p = _write(tmp_path, _ONE_DISCIPLINE.format(lower=2.0, default=1.5, extra=""))
-    with pytest.raises(SemanticValidationError, match="Variable 'h'"):
+    with pytest.raises(InvalidProblemError, match="Variable 'h'"):
         validate_toml(p)
 
 
@@ -411,7 +493,7 @@ dimension = 1
     p = _write(
         tmp_path, _ONE_DISCIPLINE.format(lower=2.0, default=1.5, extra=duplicate)
     )
-    with pytest.raises(SemanticValidationError) as excinfo:
+    with pytest.raises(InvalidProblemError) as excinfo:
         validate_toml(p)
     assert "duty_cycle" in str(excinfo.value)
     assert "Variable 'h'" not in str(excinfo.value)
