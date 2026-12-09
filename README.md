@@ -31,7 +31,7 @@
 uv tool install gemseo-gantry
 ```
 
-This puts the `gantry` command on your path.
+This puts the `gantry` command on your path. `gantry` needs Python 3.13, which `uv` downloads for you if you don't have it. It also brings its own GEMSEO 7.0.0rc0, which it uses to check your problem, so you don't need GEMSEO installed to generate code.
 
 ## Quickstart
 
@@ -39,8 +39,10 @@ This puts the `gantry` command on your path.
 gantry init                # 1. write a starter problem.toml (plus its JSON Schema)
 gantry validate --watch    # 2. edit problem.toml with live feedback (q/Esc to stop)
 gantry build               # 3. generate the disposable lib/ package
-gantry scaffold            # 4. write your discipline stubs and scenario executor, once
+gantry scaffold            # 4. write your discipline stubs, scenario executor and post-processing script, once
 ```
+
+Already have a problem TOML? Skip `init` and pass its path to each command instead, e.g. `gantry validate --watch my_problem.toml`, `gantry build my_problem.toml` and `gantry scaffold my_problem.toml`. Run `gantry schema` to get the JSON Schema for editor autocomplete, then put `#:schema ./schema/problem.schema.json` on the TOML's first line. The [problem definition](https://github.com/axwide/gantry/blob/main/docs/problem-definition.md) guide describes the format.
 
 Then fill in the physics and the solver settings. Every spot you're meant to edit is marked with a `TODO(gantry)` comment, so `grep -rn "TODO(gantry)"` (or your editor's TODO list) shows what's left. A scaffolded discipline is a thin subclass of a generated base class and works with typed inputs and outputs:
 
@@ -77,7 +79,7 @@ You manage that environment yourself, and it's separate from the one `gantry` is
 flowchart LR
     toml["problem.toml<br/>(source of truth)"]
     lib["lib/<br/>(regenerated on every build)"]
-    yours["disciplines/, execute_*.py<br/>(yours, written once)"]
+    yours["disciplines/, execute_*.py, postprocess_*.py<br/>(yours, written once)"]
     toml -->|gantry build| lib
     toml -->|gantry scaffold| yours
     yours -.->|imports| lib
