@@ -33,17 +33,12 @@ from ..naming import (
     lib_modules,
 )
 from ..parser.toml_data_model import TomlProblemDefinition, TomlVariable
-from ..parser.utils import pascalify, sanitize_identifier, snakify
+from ..parser.utils import class_name, module_name, pascalify, variable_name
 from ..reserved_names import (
     PYDANTIC_PROTECTED_PREFIXES,
     pydantic_reserved_names,
     template_reserved_names,
 )
-
-
-def _normalize(name: str) -> str:
-    """Normalize a discipline or scenario name the way the parser does."""
-    return sanitize_identifier(pascalify(name))
 
 
 def resolve(keys: Iterable[str], ref: str) -> str | None:
@@ -52,8 +47,8 @@ def resolve(keys: Iterable[str], ref: str) -> str | None:
     A reference resolves to a key when both normalize to the same class name, so
     raw keys and class names both work, exactly as in the built problem.
     """
-    by_name = {_normalize(key): key for key in keys}
-    return by_name.get(_normalize(ref))
+    by_name = {class_name(key): key for key in keys}
+    return by_name.get(class_name(ref))
 
 
 def check_generatable_names(parsed: TomlProblemDefinition) -> list[Diagnostic]:
@@ -267,24 +262,18 @@ def check_normalized_name_collisions(
                 seen[normalized] = name
         return result
 
-    def _pascal(name: str) -> str:
-        return _normalize(name)
-
-    def _slug(name: str) -> str:
-        return sanitize_identifier(slugify(name, separator="_"))
-
     for label, table, keys in (
         ("Discipline", "disciplines", parsed.disciplines),
         ("Scenario", "scenarios", parsed.scenarios),
     ):
         violations.extend(
-            _check([(key, toml_path(table, key)) for key in keys], _pascal, label)
+            _check([(key, toml_path(table, key)) for key in keys], class_name, label)
         )
     variables = [
         (v.name, toml_path("variables", index, "name"))
         for index, v in enumerate(parsed.variables)
     ]
-    violations.extend(_check(variables, _slug, "Variable"))
+    violations.extend(_check(variables, variable_name, "Variable"))
     return violations
 
 
@@ -297,7 +286,7 @@ def check_module_name_collisions(parsed: TomlProblemDefinition) -> list[Diagnost
     """
 
     def _forms(key: str) -> tuple[str, str]:
-        return _normalize(key), sanitize_identifier(snakify(key))
+        return class_name(key), module_name(key)
 
     disciplines = [_forms(key) for key in parsed.disciplines]
     scenarios = [_forms(key) for key in parsed.scenarios]
@@ -328,7 +317,7 @@ def check_executor_name_collisions(
     next to a scenario ``Root`` would make ``construct_root`` a variable, and
     scenarios ``X`` and ``XFormulation`` would both use ``x_formulation``.
     """
-    modules = {key: sanitize_identifier(snakify(key)) for key in parsed.scenarios}
+    modules = {key: module_name(key) for key in parsed.scenarios}
     owners: dict[str, str] = {constructor_name(m): key for key, m in modules.items()}
     violations: list[Diagnostic] = []
     for key, module in modules.items():
@@ -411,10 +400,10 @@ def check_disjoint_discipline_scenario_names(
     Nesting resolves a name in a scenario's ``disciplines`` against the union of
     discipline and scenario names, so a shared name would be ambiguous.
     """
-    disc_by_norm = {_normalize(name): name for name in parsed.disciplines}
+    disc_by_norm = {class_name(name): name for name in parsed.disciplines}
     violations: list[Diagnostic] = []
     for scenario_name in parsed.scenarios:
-        norm = _normalize(scenario_name)
+        norm = class_name(scenario_name)
         if norm in disc_by_norm:
             violations.append(
                 Diagnostic(
@@ -513,7 +502,7 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
         for disc in scenario.disciplines:
             if resolve(parsed.scenarios, disc) is not None:
                 continue
-            key = _normalize(disc)
+            key = class_name(disc)
             used_by.setdefault(key, []).append(scenario_name)
             display.setdefault(key, disc)
     for key, scenarios in used_by.items():

@@ -6,8 +6,6 @@ import tomllib
 from os import PathLike
 from pathlib import Path
 
-from slugify import slugify
-
 from ..model.data_model import (
     Constraint,
     Discipline,
@@ -17,30 +15,24 @@ from ..model.data_model import (
     Variable,
 )
 from .toml_data_model import TomlProblemDefinition
-from .utils import pascalify, sanitize_identifier, snakify
+from .utils import class_name, module_name, variable_name
 
 
 def build_problem_definition(validated: TomlProblemDefinition) -> ProblemDefinition:
     """Transform a validated TomlProblemDefinition into the internal ProblemDefinition."""
     disciplines = [
         Discipline(
-            name=sanitize_identifier(pascalify(key)),
-            module=sanitize_identifier(snakify(key)),
-            inputs=[
-                sanitize_identifier(slugify(var, separator="_"))
-                for var in toml_disc.inputs
-            ],
-            outputs=[
-                sanitize_identifier(slugify(var, separator="_"))
-                for var in toml_disc.outputs
-            ],
+            name=class_name(key),
+            module=module_name(key),
+            inputs=[variable_name(var) for var in toml_disc.inputs],
+            outputs=[variable_name(var) for var in toml_disc.outputs],
         )
         for key, toml_disc in validated.disciplines.items()
     ]
 
     variables: list[Variable] = [
         Variable(
-            name=sanitize_identifier(slugify(var.name, separator="_")),
+            name=variable_name(var.name),
             unit=var.unit,
             data_type=var.data_type,
             dimension=var.dimension,
@@ -55,35 +47,27 @@ def build_problem_definition(validated: TomlProblemDefinition) -> ProblemDefinit
 
     scenarios: list[Scenario] = [
         Scenario(
-            name=sanitize_identifier(pascalify(key)),
-            module=sanitize_identifier(snakify(key)),
-            design_variables=[
-                sanitize_identifier(slugify(var, separator="_"))
-                for var in ts.design_variables
-            ],
-            disciplines=[
-                sanitize_identifier(pascalify(disc)) for disc in ts.disciplines
-            ],
+            name=class_name(key),
+            module=module_name(key),
+            design_variables=[variable_name(var) for var in ts.design_variables],
+            disciplines=[class_name(disc) for disc in ts.disciplines],
             formulation=ts.formulation,
             objectives=[
                 Objective(
-                    variable=sanitize_identifier(slugify(obj.variable, separator="_")),
+                    variable=variable_name(obj.variable),
                     maximize=obj.maximize,
                 )
                 for obj in ts.objectives
             ],
             constraints=[
                 Constraint(
-                    variable=sanitize_identifier(slugify(con.variable, separator="_")),
+                    variable=variable_name(con.variable),
                     operator=con.operator,
                     value=con.value,
                 )
                 for con in ts.constraints
             ],
-            observables=[
-                sanitize_identifier(slugify(obs, separator="_"))
-                for obs in ts.observables
-            ],
+            observables=[variable_name(obs) for obs in ts.observables],
         )
         for key, ts in validated.scenarios.items()
     ]
