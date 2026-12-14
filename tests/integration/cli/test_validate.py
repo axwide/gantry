@@ -8,13 +8,10 @@ from unittest.mock import patch
 from rich.console import Console
 from typer.testing import CliRunner
 
+from gemseo_gantry.cli.main import app
+from tests.integration.cli._envelope import assert_valid_envelope
+
 runner = CliRunner()
-
-
-def get_app():
-    from gemseo_gantry.cli.main import app
-
-    return app
 
 
 def _console() -> tuple[Console, StringIO]:
@@ -167,7 +164,7 @@ def test_rich_error_output_is_bulleted_even_for_single_error(tmp_path: Path) -> 
 def test_json_valid_file(tmp_path: Path, capsys) -> None:
     toml = tmp_path / "problem.toml"
     toml.write_text(VALID_TOML)
-    result = runner.invoke(get_app(), ["validate", str(toml), "--json"])
+    result = runner.invoke(app, ["validate", str(toml), "--json"])
     assert result.exit_code == 0
     data = json.loads(result.output)
     assert data["invocation"]["command"] == ["validate"]
@@ -180,7 +177,7 @@ def test_json_output_is_plain_ascii_and_bullet_free(tmp_path: Path) -> None:
     """JSON message text must be plain ASCII with no rich bullet decoration."""
     toml = tmp_path / "bad.toml"
     toml.write_text(_SINGLE_ERROR_TOML)
-    result = runner.invoke(get_app(), ["validate", str(toml), "--json"])
+    result = runner.invoke(app, ["validate", str(toml), "--json"])
     assert result.exit_code != 0
     data = json.loads(result.output)
     message = data["errors"][0]["message"]
@@ -194,7 +191,7 @@ def test_json_invalid_file(tmp_path: Path) -> None:
         "[disciplines.drag]\ninputs = ['h']\noutputs = ['f']\n"
         "[disciplines.power]\ninputs = ['h']\noutputs = ['f']\n"  # double output
     )
-    result = runner.invoke(get_app(), ["validate", str(toml), "--json"])
+    result = runner.invoke(app, ["validate", str(toml), "--json"])
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
@@ -207,7 +204,7 @@ def test_json_reports_each_semantic_error_separately(tmp_path: Path) -> None:
         "[disciplines.drag]\ninputs = ['h', 'hh']\noutputs = ['duty_cycle']\n"
         "[disciplines.idle]\noutputs = ['unused_out']\n" + _VARIABLES
     )
-    result = runner.invoke(get_app(), ["validate", str(toml), "--json"])
+    result = runner.invoke(app, ["validate", str(toml), "--json"])
     assert result.exit_code == 1
     errors = json.loads(result.output)["errors"]
     assert [(e["code"], e.get("loc")) for e in errors] == [
@@ -234,9 +231,7 @@ def test_human_output_groups_semantic_errors_in_one_panel(tmp_path: Path) -> Non
 
 
 def test_json_missing_file(tmp_path: Path) -> None:
-    result = runner.invoke(
-        get_app(), ["validate", str(tmp_path / "ghost.toml"), "--json"]
-    )
+    result = runner.invoke(app, ["validate", str(tmp_path / "ghost.toml"), "--json"])
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
@@ -244,7 +239,7 @@ def test_json_missing_file(tmp_path: Path) -> None:
 
 
 def test_json_resolve_error_no_toml(tmp_wd: Path) -> None:
-    result = runner.invoke(get_app(), ["validate", "--json"])
+    result = runner.invoke(app, ["validate", "--json"])
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
@@ -254,7 +249,7 @@ def test_json_resolve_error_no_toml(tmp_wd: Path) -> None:
 def test_json_and_quiet_are_mutually_exclusive(tmp_path: Path) -> None:
     toml = tmp_path / "problem.toml"
     toml.write_text(VALID_TOML)
-    result = runner.invoke(get_app(), ["validate", str(toml), "--json", "--quiet"])
+    result = runner.invoke(app, ["validate", str(toml), "--json", "--quiet"])
     assert result.exit_code != 0
 
 
@@ -536,7 +531,7 @@ def test_json_output_includes_warnings(tmp_path: Path) -> None:
     """Warnings are emitted in the JSON output, not just rich mode."""
     toml = tmp_path / "problem.toml"
     toml.write_text(_WARNING_TOML)
-    result = runner.invoke(get_app(), ["validate", str(toml), "--json"])
+    result = runner.invoke(app, ["validate", str(toml), "--json"])
     assert result.exit_code == 0
     data = json.loads(result.output)
     assert data["success"] is True
@@ -571,3 +566,80 @@ def test_a_single_top_level_scenario_is_not_named() -> None:
 
     _run(toml, invocation=_inv(toml), watch=False, console=con, json_mode=False)
     assert "top-level" not in out.getvalue()
+
+
+def test_validate_json_success(tmp_path):
+    toml = tmp_path / "problem.toml"
+    from gemseo_gantry.cli.init import _TEMPLATE
+
+    toml.write_text(_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+    result = runner.invoke(app, ["validate", str(toml), "-j"])
+    assert result.exit_code == 0
+    data = assert_valid_envelope(result.stdout)
+    assert data["invocation"]["params"]["toml"] == "problem.toml"
+    assert data == {
+        "invocation": {
+            "command": ["validate"],
+            "params": {
+                "toml": "problem.toml",
+                "watch": False,
+                "quiet": False,
+                "json": True,
+            },
+        },
+        "success": True,
+        "artifacts": [],
+        "warnings": [],
+        "errors": [],
+        "next_steps": [],
+    }
+
+
+def test_validate_json_missing_file(tmp_path):
+    result = runner.invoke(app, ["validate", str(tmp_path / "nope.toml"), "-j"])
+    assert result.exit_code == 1
+    data = assert_valid_envelope(result.stdout)
+    assert data["success"] is False
+    assert data["errors"][0]["code"] == "toml_not_found"
+
+
+def test_validate_json_resolve_error(tmp_wd):
+    result = runner.invoke(app, ["validate", "-j"])
+    assert result.exit_code == 1
+    data = assert_valid_envelope(result.stdout)
+    assert data["invocation"]["command"] == ["validate"]
+    assert data["success"] is False
+    assert data["errors"][0]["code"] == "no_toml_found"
+
+
+def test_validate_json_reports_unsupported_features(tmp_path):
+    from gemseo_gantry.cli.init import _TEMPLATE
+
+    toml = tmp_path / "problem.toml"
+    content = _TEMPLATE.read_text(encoding="utf-8").replace(
+        "[scenarios.my_scenario]\n", '[scenarios.my_scenario]\nformulation = "IDF"\n'
+    )
+    toml.write_text(content, encoding="utf-8")
+    result = runner.invoke(app, ["validate", str(toml), "-j"])
+    assert result.exit_code == 1
+    data = assert_valid_envelope(result.stdout)
+    [error] = data["errors"]
+    assert error["code"] == "unsupported"
+    assert "IDF" in error["message"]
+    assert error["loc"] == "scenarios.my_scenario.formulation"
+
+
+FIXTURES_TOML = Path(__file__).parent.parent.parent / "fixtures" / "sellar.toml"
+
+
+def test_validate_exits_zero():
+    result = runner.invoke(app, ["validate", str(FIXTURES_TOML)])
+    assert "not yet implemented" not in result.output
+    assert result.exit_code == 0
+
+
+def test_validate_watch_flag_exits_zero():
+    with patch("watchfiles.watch", side_effect=KeyboardInterrupt):
+        result = runner.invoke(app, ["validate", str(FIXTURES_TOML), "--watch"])
+    assert "not yet implemented" not in result.output
+    assert result.exit_code == 0

@@ -6,7 +6,7 @@ from tomllib import TOMLDecodeError
 import pytest
 
 from gemseo_gantry.diagnostics import Diagnostic, DiagnosticCode
-from gemseo_gantry.model.data_model import ProblemDefinition
+from gemseo_gantry.model.data_model import FormulationType, ProblemDefinition
 from gemseo_gantry.validation import (
     InvalidProblemError,
     ValidationResult,
@@ -497,3 +497,69 @@ dimension = 1
         validate_toml(p)
     assert "duty_cycle" in str(excinfo.value)
     assert "Variable 'h'" not in str(excinfo.value)
+
+
+TOML = """
+[disciplines.disc_a]
+inputs = ["x"]
+outputs = ["sub_obj"]
+
+[disciplines.disc_b]
+inputs = ["x"]
+outputs = ["obj"]
+
+[scenarios.sub]
+design_variables = ["x"]
+disciplines = ["disc_a"]
+objectives = [{ variable = "sub_obj" }]
+
+[scenarios.root]
+design_variables = ["x"]
+disciplines = ["disc_b", "Sub"]
+formulation = "BiLevel"
+objectives = [{ variable = "obj" }]
+
+[[variables]]
+name = "x"
+data_type = "real"
+dimension = 1
+lower_bound = 0.0
+upper_bound = 1.0
+default_value = 0.5
+
+[[variables]]
+name = "sub_obj"
+data_type = "real"
+dimension = 1
+
+[[variables]]
+name = "obj"
+data_type = "real"
+dimension = 1
+"""
+
+
+def test_formulation_is_parsed(tmp_path: Path):
+    toml = tmp_path / "p.toml"
+    toml.write_text(TOML)
+    result = validate_toml(toml)
+    by_name = {s.name: s for s in result.problem.scenarios}
+    assert by_name["Root"].formulation == FormulationType.BILEVEL
+    assert by_name["Sub"].formulation is None
+
+
+def test_valid_toml_with_warning_returns_non_empty_warnings(tmp_path):
+    """A discipline with no outputs produces a warning, not an error (pipeline-level)."""
+    p = tmp_path / "problem.toml"
+    p.write_text(
+        '[disciplines.drag]\ninputs = ["h"]\noutputs = ["duty_cycle"]\n'
+        '[disciplines.sink]\ninputs = ["duty_cycle"]\noutputs = []\n\n'
+        '[[variables]]\nname = "h"\nunit = "m"\ndata_type = "real"\ndimension = 1\n\n'
+        '[[variables]]\nname = "duty_cycle"\nunit = "-"\ndata_type = "real"\ndimension = 1\n'
+    )
+    from gemseo_gantry.validation import ValidationResult, validate_toml
+
+    result = validate_toml(p)
+    assert isinstance(result, ValidationResult)
+    assert result.problem is not None
+    assert any("sink" in w.message for w in result.warnings)
