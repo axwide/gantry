@@ -50,10 +50,13 @@ def test_categorical_output(generated, snapshot, path):
         ("real", "real", ("SLSQP_Settings", "COBYQA_Settings")),
         ("categorical", "real", ("LHS_Settings", "COBYQA_Settings")),
         ("categorical", "categorical", ("LHS_Settings", "LHS_Settings")),
+        (None, "integer", ("SLSQP_Settings", "LHS_Settings")),
+        ("integer", "real", ("LHS_Settings", "COBYQA_Settings")),
+        ("real", "integer", ("SLSQP_Settings", "LHS_Settings")),
     ],
 )
 def test_placeholder_algorithm(sub_type, root_type, expected):
-    """A categorical design variable gets a DOE, a bilevel root COBYQA, else SLSQP."""
+    """A categorical or integer design variable gets a DOE, a bilevel root COBYQA, else SLSQP."""
     from gemseo_gantry.generator.scaffold_generator import _placeholder_algorithm
     from gemseo_gantry.model.data_model import (
         Discipline,
