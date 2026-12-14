@@ -5,59 +5,25 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-import pydantic
 from pydantic import BaseModel, ConfigDict
 
 from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus
+from gemseo_gantry.diagnostics import Diagnostic, DiagnosticCode
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..model.data_model import ProblemDefinition
 
-
-class DiagnosticCode(StrEnum):
-    """Stable, machine-readable identity of a diagnostic.
-
-    ``--json`` consumers, such as agents, branch on the code instead of parsing
-    the message. Codes are part of the CLI's output contract: rename one only as
-    a breaking change.
-    """
-
-    # The TOML argument
-    NOT_A_TOML_FILE = "not_a_toml_file"
-    NO_TOML_FOUND = "no_toml_found"
-    AMBIGUOUS_TOML = "ambiguous_toml"
-    TOML_NOT_FOUND = "toml_not_found"
-    # Validation. Per-error codes are tracked in axwide/gantry-internal#66.
-    TOML_SYNTAX = "toml_syntax"
-    TOML_STRUCTURE = "toml_structure"
-    TOML_SEMANTIC = "toml_semantic"
-    UNSUPPORTED = "unsupported"
-    VALIDATION_WARNING = "validation_warning"
-    # Command options and output targets
-    INVALID_LIB_NAME = "invalid_lib_name"
-    TARGET_EXISTS = "target_exists"
-    LIB_NOT_FOUND = "lib_not_found"
-    SCAFFOLD_PATH_CONFLICT = "scaffold_path_conflict"
-    IMPORT_PATH = "import_path"
-    N2_TOO_FEW_DISCIPLINES = "n2_too_few_disciplines"
-    XDSM_NO_SCENARIOS = "xdsm_no_scenarios"
-    # Anything unexpected
-    INTERNAL = "internal"
-
-
-@pydantic.dataclasses.dataclass(config=ConfigDict(extra="forbid"))
-class Diagnostic:
-    """One error or warning reported by a CLI command.
-
-    Attributes:
-        code: The stable identity of the diagnostic.
-        message: The human-readable explanation.
-        loc: Where in the input the diagnostic applies, if known.
-    """
-
-    code: DiagnosticCode
-    message: str
-    loc: str | None = None
+__all__ = [
+    "Artifact",
+    "CliFailure",
+    "CliResult",
+    "Command",
+    "Diagnostic",
+    "DiagnosticCode",
+    "Invocation",
+    "NextStep",
+    "ValidateResult",
+]
 
 
 class CliFailure(Exception):

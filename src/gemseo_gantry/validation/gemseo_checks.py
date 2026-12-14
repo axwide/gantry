@@ -5,7 +5,7 @@ sizes and default values, that the objectives, constraints and observables are
 outputs, and that no function name is used twice. Rather than repeat those
 rules, gantry builds the problem from placeholder disciplines whose inputs and
 outputs come from the TOML, and reports what GEMSEO raises, prefixed with the
-TOML entry it came from.
+TOML entry it came from and located at that entry.
 
 The problem's formulation settings live in the user's code, so scenarios are
 built with GEMSEO's default settings. Objectives and constraints are added the
@@ -27,6 +27,7 @@ from gemseo.space import DesignSpace
 from gemseo.util.discipline import DummyDiscipline
 from pydantic import ValidationError
 
+from ..diagnostics import Diagnostic, DiagnosticCode, toml_path
 from ..model.data_model import ADD_VARIABLE_METHODS, Constraint
 from ..parser.toml_data_model import TomlProblemDefinition, TomlScenario
 from .semantic import resolve, resolve_formulation
@@ -34,8 +35,8 @@ from .semantic import resolve, resolve_formulation
 
 @dataclass
 class _Report:
-    errors: list[str] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
+    errors: list[Diagnostic] = field(default_factory=list)
+    warnings: list[Diagnostic] = field(default_factory=list)
 
 
 def _message(exc: Exception) -> str:
@@ -68,7 +69,7 @@ def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpa
     surface new errors.
     """
     space = create_design_space()
-    for var in parsed.variables:
+    for index, var in enumerate(parsed.variables):
         # The same method the generated design space calls for this type.
         add_variable = getattr(space, ADD_VARIABLE_METHODS[var.data_type])
         settings = {
@@ -83,7 +84,13 @@ def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpa
         try:
             add_variable(var.name, size=var.dimension, **settings)
         except (ValueError, TypeError) as exc:
-            report.errors.append(f"Variable {var.name!r}: {_message(exc)}")
+            report.errors.append(
+                Diagnostic(
+                    DiagnosticCode.REJECTED_VARIABLE,
+                    f"Variable {var.name!r}: {_message(exc)}",
+                    loc=toml_path("variables", index),
+                )
+            )
             # A stand-in without the rejected bounds and default, so the
             # scenarios using the variable still get built and checked.
             add_variable(var.name, size=var.dimension)
@@ -161,26 +168,36 @@ class _ScenarioBuilder:
                 formulation_settings=settings,
             )
         except (ValueError, TypeError, KeyError) as exc:
-            self._report.errors.append(f"{context}: {_message(exc)}")
+            self._report.errors.append(
+                Diagnostic(
+                    DiagnosticCode.REJECTED_SCENARIO,
+                    f"{context}: {_message(exc)}",
+                    loc=toml_path("scenarios", key),
+                )
+            )
             return None
 
         # As in the generated code: one add_objective per objective, which GEMSEO
         # stacks into a vector objective when there are several.
         objectives_ok = True
-        for objective in scenario.objectives:
+        for index, objective in enumerate(scenario.objectives):
             try:
                 built.add_objective(objective.variable, minimize=not objective.maximize)
             except (ValueError, KeyError) as exc:
                 objectives_ok = False
                 self._report.errors.append(
-                    f"{context}, objective {objective.variable!r}: {_message(exc)}"
+                    Diagnostic(
+                        DiagnosticCode.REJECTED_OBJECTIVE,
+                        f"{context}, objective {objective.variable!r}: {_message(exc)}",
+                        loc=toml_path("scenarios", key, "objectives", index),
+                    )
                 )
         if not objectives_ok:
             # A scenario without its objective would only fail again in its parent.
             return None
 
         sub_outputs = self._sub_scenario_outputs(scenario)
-        for toml_constraint in scenario.constraints:
+        for index, toml_constraint in enumerate(scenario.constraints):
             constraint = Constraint(**toml_constraint.model_dump())
             # As in the generated code: a constraint no sub-scenario computes
             # stays at this level, where a bilevel formulation would otherwise
@@ -200,19 +217,30 @@ class _ScenarioBuilder:
                 )
             except ValueError as exc:
                 self._report.errors.append(
-                    f"{context}, constraint {constraint.variable!r}: {_message(exc)}"
+                    Diagnostic(
+                        DiagnosticCode.REJECTED_CONSTRAINT,
+                        f"{context}, constraint {constraint.variable!r}: "
+                        f"{_message(exc)}",
+                        loc=toml_path("scenarios", key, "constraints", index),
+                    )
                 )
-        for observable in scenario.observables:
+        for index, observable in enumerate(scenario.observables):
             try:
                 built.add_observable(observable)
             except ValueError as exc:
                 self._report.errors.append(
-                    f"{context}, observable {observable!r}: {_message(exc)}"
+                    Diagnostic(
+                        DiagnosticCode.REJECTED_OBSERVABLE,
+                        f"{context}, observable {observable!r}: {_message(exc)}",
+                        loc=toml_path("scenarios", key, "observables", index),
+                    )
                 )
         return built
 
 
-def run_all(parsed: TomlProblemDefinition) -> tuple[list[str], list[str]]:
+def run_all(
+    parsed: TomlProblemDefinition,
+) -> tuple[list[Diagnostic], list[Diagnostic]]:
     """Build the problem in GEMSEO and report what GEMSEO rejects.
 
     Run this only once the semantic checks pass: it relies on every reference
