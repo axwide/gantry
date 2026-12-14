@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from slugify import slugify
 
 from ...diagnostics import Diagnostic, DiagnosticCode, toml_path
@@ -128,7 +130,7 @@ def check_normalized_name_collisions(
     violations: list[Diagnostic] = []
 
     def _check(
-        names: list[tuple[str, str]], normalize_fn, label: str
+        names: list[tuple[str, str]], normalize_fn: Callable[[str], str], label: str
     ) -> list[Diagnostic]:
         seen: dict[str, str] = {}
         result = []

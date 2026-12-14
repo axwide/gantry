@@ -55,6 +55,15 @@ dev = [
 requires = ["uv_build>=0.9.15,<0.14.0"]
 build-backend = "uv_build"
 
+[tool.basedpyright]
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+extraPaths = ["src"]
+# Standard mode lets an unannotated parameter through as an unknown type, which
+# hides mistakes at call sites. Every parameter gets an annotation instead.
+reportMissingParameterType = "error"
+
 [tool.pytest.ini_options]
 addopts = ["--snapshot-warn-unused", "--import-mode=importlib", "--cov=src/gemseo_gantry", "--cov-fail-under=90"]
 filterwarnings = [
