@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 
 from ...model.data_model import DataType, FormulationType
-from ...parser.toml_data_model import TomlProblemDefinition, TomlVariable
+from ...parser.toml_data_model import (
+    TomlProblemDefinition,
+    TomlScenario,
+    TomlVariable,
+)
 from ...parser.utils import class_name
 
 
@@ -20,7 +24,7 @@ def resolve(keys: Iterable[str], ref: str) -> str | None:
     return by_name.get(class_name(ref))
 
 
-def scenario_has_sub(parsed: TomlProblemDefinition, scenario) -> bool:
+def scenario_has_sub(parsed: TomlProblemDefinition, scenario: TomlScenario) -> bool:
     """Check if a scenario contains any sub-scenarios.
 
     A scenario contains sub-scenarios if any of its disciplines references another
@@ -29,7 +33,9 @@ def scenario_has_sub(parsed: TomlProblemDefinition, scenario) -> bool:
     return any(resolve(parsed.scenarios, disc) for disc in scenario.disciplines)
 
 
-def resolve_formulation(parsed: TomlProblemDefinition, scenario) -> FormulationType:
+def resolve_formulation(
+    parsed: TomlProblemDefinition, scenario: TomlScenario
+) -> FormulationType:
     """Resolve the effective formulation type for a scenario.
 
     If the scenario explicitly specifies a formulation, use it. Otherwise, if it
@@ -56,7 +62,9 @@ def sub_scenario_names(parsed: TomlProblemDefinition) -> set[str]:
     }
 
 
-def indexed_design_variables(parsed: TomlProblemDefinition):
+def indexed_design_variables(
+    parsed: TomlProblemDefinition,
+) -> Iterator[tuple[int, TomlVariable]]:
     """Yield (index, Variable) for each variable used as a design variable."""
     design_var_names: set[str] = set()
     for scenario in parsed.scenarios.values():
