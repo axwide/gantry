@@ -54,6 +54,10 @@ def test_solved_project_reaches_reference_optimum(solved, tmp_path):
     executors = sorted(tmp_path.glob("execute_*.py"))
     postprocessors = sorted(tmp_path.glob("postprocess_*.py"))
     assert executors
+    # Every top-level scenario gets both scripts.
+    assert [p.stem.removeprefix("postprocess_") for p in postprocessors] == [
+        p.stem.removeprefix("execute_") for p in executors
+    ]
     for script in (*executors, *postprocessors):
         proc = _run(script, cwd=tmp_path)
         assert proc.returncode == 0, (
