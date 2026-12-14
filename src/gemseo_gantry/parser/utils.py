@@ -72,3 +72,42 @@ def snakify(s: str) -> str:
         The snake_case name (e.g. ``"beam_mass"``).
     """
     return "_".join(name_words(s))
+
+
+def class_name(key: str) -> str:
+    """Return the class name gantry generates for a discipline or scenario key.
+
+    Args:
+        key: The key as written in the TOML (e.g. ``"beam mass"``).
+
+    Returns:
+        The PascalCase identifier (e.g. ``"BeamMass"``).
+    """
+    return sanitize_identifier(pascalify(key))
+
+
+def module_name(key: str) -> str:
+    """Return the module name gantry generates for a discipline or scenario key.
+
+    Args:
+        key: The key as written in the TOML (e.g. ``"BeamMass"``).
+
+    Returns:
+        The snake_case identifier (e.g. ``"beam_mass"``).
+    """
+    return sanitize_identifier(snakify(key))
+
+
+def variable_name(name: str) -> str:
+    """Return the identifier gantry generates for a variable.
+
+    Unlike discipline and scenario keys, variable names aren't split at case
+    changes, so a symbol such as ``AoA`` keeps its capitals.
+
+    Args:
+        name: The variable name as written in the TOML (e.g. ``"wing area"``).
+
+    Returns:
+        The identifier (e.g. ``"wing_area"``).
+    """
+    return sanitize_identifier(slugify(name, separator="_"))
