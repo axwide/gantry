@@ -69,6 +69,7 @@ The TOML is well-formed but the problem is inconsistent. Gantry's own checks run
 | `rejected_objective` | GEMSEO rejects an objective, for example because it isn't an output. |
 | `rejected_constraint` | GEMSEO rejects a constraint. |
 | `rejected_observable` | GEMSEO rejects an observable. |
+| `empty_design_space` | A scenario has no design variable left once GEMSEO builds it, so it can't run. |
 
 ### Unsupported features
 
@@ -86,6 +87,7 @@ These arrive in `warnings`, never `errors`.
 | `missing_unit` | A variable has no `unit`. Set it to `""` to silence the warning. |
 | `equal_bounds` | A variable's lower and upper bounds are equal for some component, which pins it. |
 | `unbounded_doe_variable` | A scenario with a categorical design variable, which needs a DOE, has an unbounded design variable. |
+| `dropped_design_variable` | GEMSEO drops a scenario's design variable when it builds the scenario: none of its disciplines takes it, or a sub-scenario optimizes it. |
 
 ### Command options and output targets
 

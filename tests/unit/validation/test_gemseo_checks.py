@@ -253,6 +253,52 @@ def test_constraint_nothing_computes_is_an_error_under_bilevel():
     assert errors[0].startswith("Scenario 'root', constraint 'z': ")
 
 
+def test_design_variable_no_discipline_takes_is_dropped():
+    def edit(raw):
+        raw["disciplines"]["d1"]["inputs"] = ["z", "y2"]
+        raw["disciplines"]["system"]["inputs"] = ["z", "y1", "y2"]
+
+    errors, warnings = _diagnostics(edit)
+    assert errors == []
+    assert [(w.code, w.loc) for w in warnings] == [
+        (DiagnosticCode.DROPPED_DESIGN_VARIABLE, "scenarios.sellar.design_variables[0]")
+    ]
+    assert "none of the scenario's disciplines takes it" in warnings[0].message
+
+
+def test_scenario_left_without_design_variables_is_an_error():
+    def edit(raw):
+        raw["disciplines"]["d1"]["inputs"] = ["y2"]
+        raw["disciplines"]["d2"]["inputs"] = ["y1"]
+        raw["disciplines"]["system"]["inputs"] = ["y1", "y2"]
+
+    errors, warnings = _diagnostics(edit)
+    assert [(e.code, e.loc) for e in errors] == [
+        (DiagnosticCode.EMPTY_DESIGN_SPACE, "scenarios.sellar.design_variables")
+    ]
+    assert [w.code for w in warnings] == [DiagnosticCode.DROPPED_DESIGN_VARIABLE] * 2
+
+
+def test_root_design_variable_a_sub_scenario_optimizes_is_dropped():
+    def edit(raw):
+        _nested(raw)
+        raw["scenarios"]["root"]["design_variables"] = ["x"]
+
+    errors, warnings = _check(edit)
+    assert errors == [
+        (
+            "Scenario 'root': no design variable is left once GEMSEO builds it, "
+            "so it can't run"
+        )
+    ]
+    assert warnings == [
+        (
+            "Scenario 'root': GEMSEO drops design variable 'x', "
+            "since sub-scenario 'sub' optimizes it"
+        )
+    ]
+
+
 def _suite(raw):
     # A second top-level scenario over the same disciplines, with x held fixed.
     raw["scenarios"]["z_only"] = {

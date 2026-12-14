@@ -505,7 +505,7 @@ inputs = ["x"]
 outputs = ["sub_obj"]
 
 [disciplines.disc_b]
-inputs = ["x"]
+inputs = ["x", "w"]
 outputs = ["obj"]
 
 [scenarios.sub]
@@ -514,13 +514,21 @@ disciplines = ["disc_a"]
 objectives = [{ variable = "sub_obj" }]
 
 [scenarios.root]
-design_variables = ["x"]
+design_variables = ["w"]
 disciplines = ["disc_b", "Sub"]
 formulation = "BiLevel"
 objectives = [{ variable = "obj" }]
 
 [[variables]]
 name = "x"
+data_type = "real"
+dimension = 1
+lower_bound = 0.0
+upper_bound = 1.0
+default_value = 0.5
+
+[[variables]]
+name = "w"
 data_type = "real"
 dimension = 1
 lower_bound = 0.0
