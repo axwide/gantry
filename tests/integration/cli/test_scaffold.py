@@ -4,15 +4,13 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+from gemseo_gantry.cli.init import _TEMPLATE
+from gemseo_gantry.cli.main import app
+from tests.integration.cli._envelope import assert_valid_envelope
+
 runner = CliRunner()
 
 FIXTURES_TOML = Path(__file__).parent.parent.parent / "fixtures" / "sellar.toml"
-
-
-def get_app():
-    from gemseo_gantry.cli.main import app
-
-    return app
 
 
 def _setup(tmp_path: Path) -> Path:
@@ -30,7 +28,7 @@ def test_scaffold_default_writes_disciplines_and_executor(tmp_path):
     toml_path = _setup(tmp_path)
 
     result = runner.invoke(
-        get_app(),
+        app,
         ["scaffold", str(toml_path)],
     )
 
@@ -44,7 +42,7 @@ def test_scaffold_write_once_skips_existing(tmp_path):
     toml_path = _setup(tmp_path)
     # First call - writes
     runner.invoke(
-        get_app(),
+        app,
         ["scaffold", str(toml_path)],
     )
     stub = tmp_path / "disciplines" / "sellar_1.py"
@@ -52,7 +50,7 @@ def test_scaffold_write_once_skips_existing(tmp_path):
 
     # Second call - should skip
     result = runner.invoke(
-        get_app(),
+        app,
         ["scaffold", str(toml_path)],
     )
 
@@ -64,14 +62,14 @@ def test_scaffold_write_once_skips_existing(tmp_path):
 def test_scaffold_keeps_edits_and_has_no_force_option(tmp_path):
     toml_path = _setup(tmp_path)
     runner.invoke(
-        get_app(),
+        app,
         ["scaffold", str(toml_path)],
     )
     stub = tmp_path / "disciplines" / "sellar_1.py"
     stub.write_text("# modified", encoding="utf-8")
 
     result = runner.invoke(
-        get_app(),
+        app,
         ["scaffold", str(toml_path), "--force"],
     )
 
@@ -84,7 +82,7 @@ def test_scaffold_custom_disciplines_dir(tmp_path):
     disc_dir = tmp_path / "my_stubs"
 
     result = runner.invoke(
-        get_app(),
+        app,
         ["scaffold", str(toml_path), "--disciplines-into", str(disc_dir)],
     )
 
@@ -105,7 +103,7 @@ def test_scaffold_custom_lib_dir(tmp_path):
     generate_lib(parse_toml(toml_path), custom_lib_dir.parent, lib_name="custom_lib")
 
     result = runner.invoke(
-        get_app(),
+        app,
         [
             "scaffold",
             str(toml_path),
@@ -122,7 +120,7 @@ def test_scaffold_quiet_suppresses_output(tmp_path):
     toml_path = _setup(tmp_path)
 
     result = runner.invoke(
-        get_app(),
+        app,
         ["scaffold", str(toml_path), "--quiet"],
     )
 
@@ -134,30 +132,15 @@ def test_scaffold_fails_on_invalid_toml(tmp_path):
     bad_toml = tmp_path / "bad.toml"
     bad_toml.write_text("not valid toml [[[", encoding="utf-8")
 
-    result = runner.invoke(get_app(), ["scaffold", str(bad_toml)])
+    result = runner.invoke(app, ["scaffold", str(bad_toml)])
 
     assert result.exit_code != 0
-
-
-def test_scaffold_json_success(tmp_path):
-    toml_path = _setup(tmp_path)
-    result = runner.invoke(
-        get_app(),
-        ["scaffold", str(toml_path), "--json"],
-    )
-    assert result.exit_code == 0
-    data = json.loads(result.output)
-    assert data["success"] is True
-    assert data["invocation"]["command"] == ["scaffold"]
-    assert isinstance(data["artifacts"], list)
-    assert len(data["artifacts"]) > 0
-    assert all(a["status"] in ("written", "skipped") for a in data["artifacts"])
 
 
 def test_scaffold_json_invalid_toml(tmp_path):
     bad = tmp_path / "bad.toml"
     bad.write_text("[disciplines.drag]\noutputs=['f']\n", encoding="utf-8")
-    result = runner.invoke(get_app(), ["scaffold", str(bad), "--json"])
+    result = runner.invoke(app, ["scaffold", str(bad), "--json"])
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
@@ -165,7 +148,7 @@ def test_scaffold_json_invalid_toml(tmp_path):
 
 
 def test_scaffold_json_resolve_error(tmp_wd):
-    result = runner.invoke(get_app(), ["scaffold", "--json"])
+    result = runner.invoke(app, ["scaffold", "--json"])
     assert result.exit_code != 0
     data = json.loads(result.output)
     assert data["success"] is False
@@ -175,7 +158,7 @@ def test_scaffold_json_resolve_error(tmp_wd):
 def test_scaffold_json_and_quiet_mutually_exclusive(tmp_path):
     toml_path = _setup(tmp_path)
     result = runner.invoke(
-        get_app(),
+        app,
         [
             "scaffold",
             str(toml_path),
@@ -190,7 +173,7 @@ def test_scaffold_rich_output_is_rich_specific(tmp_path):
     """Rich output path contains ✓ - definitively not JSON."""
     toml_path = _setup(tmp_path)
     result = runner.invoke(
-        get_app(),
+        app,
         ["scaffold", str(toml_path)],
     )
     assert result.exit_code == 0
@@ -213,7 +196,7 @@ def test_warnings_displayed_before_scaffold_success(tmp_path: Path) -> None:
     toml = tmp_path / "problem.toml"
     toml.write_text(_WARNING_TOML)
     generate_lib(parse_toml(toml), tmp_path)
-    result = runner.invoke(get_app(), ["scaffold", str(toml)])
+    result = runner.invoke(app, ["scaffold", str(toml)])
     assert result.exit_code == 0
     assert "sink" in result.output
     # Warning must appear before the success panel ("✓ problem.toml is valid")
@@ -225,7 +208,7 @@ def test_scaffold_without_build_fails_with_hint(tmp_path):
     shutil.copy(FIXTURES_TOML, toml_path)
 
     result = runner.invoke(
-        get_app(),
+        app,
         ["scaffold", str(toml_path)],
     )
 
@@ -250,7 +233,7 @@ def test_scaffold_dry_run_says_so_and_writes_nothing(tmp_wd):
     toml_path = _setup(tmp_wd)
     before = sorted(tmp_wd.rglob("*"))
 
-    result = runner.invoke(get_app(), ["scaffold", toml_path.name, "--dry-run"])
+    result = runner.invoke(app, ["scaffold", toml_path.name, "--dry-run"])
 
     assert result.exit_code == 0
     assert "gantry scaffold (dry run)" in result.output
@@ -274,7 +257,7 @@ def _setup_in(project: Path, toml_dir: Path) -> Path:
 
 
 def _scaffold_json(*args: str) -> dict:
-    result = runner.invoke(get_app(), ["scaffold", *args, "--json"])
+    result = runner.invoke(app, ["scaffold", *args, "--json"])
     assert result.exit_code == 0, result.output
     return json.loads(result.output)
 
@@ -377,7 +360,7 @@ def test_scaffold_disciplines_outside_import_root_is_a_usage_error(tmp_wd):
     toml = _setup_in(tmp_wd, tmp_wd / "mdo")
 
     result = runner.invoke(
-        get_app(), ["scaffold", str(toml), "--disciplines-into", "disc", "--json"]
+        app, ["scaffold", str(toml), "--disciplines-into", "disc", "--json"]
     )
 
     assert result.exit_code == 1
@@ -390,7 +373,7 @@ def test_scaffold_disciplines_outside_import_root_is_a_usage_error(tmp_wd):
 def test_scaffold_human_output_shows_next_steps(tmp_wd):
     toml = _setup_in(tmp_wd, tmp_wd / "mdo")
 
-    result = runner.invoke(get_app(), ["scaffold", str(toml)])
+    result = runner.invoke(app, ["scaffold", str(toml)])
 
     assert result.exit_code == 0
     assert "Next:" in result.output
@@ -400,7 +383,80 @@ def test_scaffold_human_output_shows_next_steps(tmp_wd):
 def test_scaffold_has_no_import_root_option(tmp_wd):
     toml = _setup_in(tmp_wd, tmp_wd / "mdo")
 
-    result = runner.invoke(get_app(), ["scaffold", str(toml), "--import-root", "."])
+    result = runner.invoke(app, ["scaffold", str(toml), "--import-root", "."])
 
     assert result.exit_code != 0
     assert "No such option" in result.output
+
+
+def _write_template(tmp_path):
+    toml = tmp_path / "problem.toml"
+    toml.write_text(_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+    return toml
+
+
+def test_scaffold_json_success(tmp_wd):
+    toml_path = _write_template(tmp_wd)
+    runner.invoke(app, ["build", "problem.toml"])  # scaffold needs lib/
+    result = runner.invoke(app, ["scaffold", "problem.toml", "-j"])
+    assert result.exit_code == 0
+    data = assert_valid_envelope(result.stdout)
+    assert data["invocation"]["command"] == ["scaffold"]
+    kinds = {a["kind"] for a in data["artifacts"]}
+    assert "discipline_scaffold" in kinds
+    assert "executor" in kinds
+    assert "postprocessor" in kinds
+    # executor and post-processing script for the same scenario are distinct paths, not duplicates
+    paths = [a["path"] for a in data["artifacts"]]
+    assert len(paths) == len(set(paths))
+    assert all(a["status"] in ("written", "skipped") for a in data["artifacts"])
+    assert data["invocation"]["params"]["toml"] == toml_path.name
+
+
+def test_scaffold_json_skipped_on_second_run(tmp_wd):
+    _write_template(tmp_wd)
+    runner.invoke(app, ["build", "problem.toml"])
+    runner.invoke(app, ["scaffold", "problem.toml"])  # first write
+    result = runner.invoke(app, ["scaffold", "problem.toml", "-j"])  # all skipped
+    assert result.exit_code == 0
+    data = assert_valid_envelope(result.stdout)
+    assert any(a["status"] == "skipped" for a in data["artifacts"])
+
+
+def test_scaffold_json_without_build_is_usage_error(tmp_wd):
+    _write_template(tmp_wd)
+    result = runner.invoke(app, ["scaffold", "problem.toml", "-j"])
+    assert result.exit_code == 1
+    data = assert_valid_envelope(result.stdout)
+    assert data["success"] is False
+    assert [e["code"] for e in data["errors"]] == ["lib_not_found"]
+    assert "--lib-dir" in data["errors"][0]["message"]
+
+
+def _without_dry_run(data: dict) -> dict:
+    data["invocation"]["params"].pop("dry-run")
+    return data
+
+
+def test_scaffold_dry_run_reports_the_real_artifacts_and_writes_nothing(tmp_wd):
+    _write_template(tmp_wd)
+    runner.invoke(app, ["build", "problem.toml"])
+    before = sorted(tmp_wd.rglob("*"))
+    dry = runner.invoke(app, ["scaffold", "problem.toml", "-j", "--dry-run"])
+    assert dry.exit_code == 0
+    assert sorted(tmp_wd.rglob("*")) == before
+    real = runner.invoke(app, ["scaffold", "problem.toml", "-j"])
+    assert _without_dry_run(assert_valid_envelope(dry.stdout)) == _without_dry_run(
+        assert_valid_envelope(real.stdout)
+    )
+
+
+def test_scaffold_dry_run_without_build_fails_like_a_real_run(tmp_wd):
+    _write_template(tmp_wd)
+    dry = runner.invoke(app, ["scaffold", "problem.toml", "-j", "--dry-run"])
+    real = runner.invoke(app, ["scaffold", "problem.toml", "-j"])
+    assert dry.exit_code == real.exit_code == 1
+    assert (
+        assert_valid_envelope(dry.stdout)["errors"]
+        == (assert_valid_envelope(real.stdout)["errors"])
+    )

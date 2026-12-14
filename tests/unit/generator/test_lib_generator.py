@@ -2,6 +2,16 @@ from pathlib import Path
 
 import pytest
 
+from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus, GeneratedArtifact
+from gemseo_gantry.generator.lib_generator import (
+    generate_design_space,
+    generate_discipline_bases,
+    generate_discipline_grammars,
+    generate_discipline_io,
+    generate_scenario,
+    generate_variables,
+)
+
 _TOML_PATH = Path(__file__).parent.parent.parent / "fixtures" / "sellar.toml"
 
 
@@ -412,3 +422,44 @@ def test_generate_grammar_scalar_default_unchanged(tmp_path):
     generate_discipline_grammars(problem, tmp_path)
     content = (tmp_path / "disc_grammar.py").read_text()
     assert "np.array([5.0])" in content
+
+
+def test_helpers_return_written_artifacts(problem_def, tmp_path):
+    assert generate_variables(problem_def, tmp_path) == [
+        GeneratedArtifact(tmp_path / "variables.py", ArtifactKind.VARIABLES)
+    ]
+    assert generate_design_space(problem_def, tmp_path) == [
+        GeneratedArtifact(tmp_path / "design_space.py", ArtifactKind.DESIGN_SPACE)
+    ]
+
+    grammars = generate_discipline_grammars(problem_def, tmp_path)
+    assert grammars == [
+        GeneratedArtifact(
+            tmp_path / f"{d.module}_grammar.py", ArtifactKind.DISCIPLINE_GRAMMAR
+        )
+        for d in problem_def.disciplines
+    ]
+
+    ios = generate_discipline_io(problem_def, tmp_path)
+    assert ios == [
+        GeneratedArtifact(tmp_path / f"{d.module}_io.py", ArtifactKind.DISCIPLINE_IO)
+        for d in problem_def.disciplines
+    ]
+
+    bases = generate_discipline_bases(problem_def, tmp_path)
+    assert bases == [
+        GeneratedArtifact(
+            tmp_path / f"{d.module}_base.py", ArtifactKind.DISCIPLINE_BASE
+        )
+        for d in problem_def.disciplines
+    ]
+
+    scenarios = generate_scenario(problem_def, tmp_path)
+    assert scenarios == [
+        GeneratedArtifact(tmp_path / f"{s.module}.py", ArtifactKind.SCENARIO)
+        for s in problem_def.scenarios
+    ]
+
+    # all lib helpers report WRITTEN status
+    for artifact in [*grammars, *ios, *bases, *scenarios]:
+        assert artifact.status is ArtifactStatus.WRITTEN

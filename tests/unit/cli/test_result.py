@@ -3,6 +3,8 @@ import json
 import pytest
 from pydantic import ValidationError
 
+from gemseo_gantry import artifacts
+from gemseo_gantry.cli import _result
 from gemseo_gantry.cli._result import (
     Artifact,
     ArtifactKind,
@@ -102,3 +104,8 @@ def test_every_diagnostic_code_is_documented():
 
     docs = (Path(__file__).parents[3] / "docs" / "cli.md").read_text(encoding="utf-8")
     assert [c for c in DiagnosticCode if f"| `{c}` |" not in docs] == []
+
+
+def test_cli_result_reexports_the_neutral_enums():
+    assert _result.ArtifactKind is artifacts.ArtifactKind
+    assert _result.ArtifactStatus is artifacts.ArtifactStatus

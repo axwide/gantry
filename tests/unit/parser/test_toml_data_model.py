@@ -1,9 +1,34 @@
 import pytest
 from pydantic import ValidationError
 
-from gemseo_gantry.model.data_model import DataType
-from gemseo_gantry.parser.toml_data_model import TomlVariable
+from gemseo_gantry.model.data_model import DataType, Variable
+from gemseo_gantry.parser.toml_data_model import TomlScenario, TomlVariable
 from gemseo_gantry.parser.toml_parser import parse_toml
+
+
+def test_toml_variable_unit_defaults_to_none():
+    v = TomlVariable(name="x", data_type="real", dimension=1)
+    assert v.unit is None
+
+
+def test_toml_variable_unit_accepts_string():
+    v = TomlVariable(name="x", unit="km", data_type="real", dimension=1)
+    assert v.unit == "km"
+
+
+def test_toml_variable_unit_accepts_empty_string():
+    v = TomlVariable(name="x", unit="", data_type="real", dimension=1)
+    assert v.unit == ""
+
+
+def test_variable_unit_defaults_to_none():
+    v = Variable(name="x", data_type="real", dimension=1)
+    assert v.unit is None
+
+
+def test_variable_unit_accepts_string():
+    v = Variable(name="x", unit="km", data_type="real", dimension=1)
+    assert v.unit == "km"
 
 
 def test_toml_variable_defaults_to_a_real_scalar():
@@ -30,3 +55,8 @@ def test_parse_toml_fills_in_variable_defaults(tmp_path):
         DataType.INTEGER,
         3,
     )
+
+
+def test_scenario_needs_an_objective():
+    with pytest.raises(ValidationError):
+        TomlScenario(design_variables=["x"], disciplines=["d"], objectives=[])
