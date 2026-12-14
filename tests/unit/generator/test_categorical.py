@@ -43,22 +43,17 @@ def test_categorical_output(generated, snapshot, path):
 
 
 @pytest.mark.parametrize(
-    ("sub_type", "root_type", "objective_dimension", "expected"),
+    ("sub_type", "root_type", "expected"),
     [
-        (None, "real", 1, ("SLSQP_Settings", "SLSQP_Settings")),
-        (None, "categorical", 1, ("SLSQP_Settings", "LHS_Settings")),
-        ("real", "real", 1, ("SLSQP_Settings", "COBYQA_Settings")),
-        ("categorical", "real", 1, ("LHS_Settings", "COBYQA_Settings")),
-        ("categorical", "categorical", 1, ("LHS_Settings", "LHS_Settings")),
-        (None, "real", 2, ("SLSQP_Settings", "MNBI_Settings(SLSQP_Settings)")),
-        ("real", "real", 2, ("SLSQP_Settings", "MNBI_Settings(COBYQA_Settings)")),
+        (None, "real", ("SLSQP_Settings", "SLSQP_Settings")),
+        (None, "categorical", ("SLSQP_Settings", "LHS_Settings")),
+        ("real", "real", ("SLSQP_Settings", "COBYQA_Settings")),
+        ("categorical", "real", ("LHS_Settings", "COBYQA_Settings")),
+        ("categorical", "categorical", ("LHS_Settings", "LHS_Settings")),
     ],
 )
-def test_placeholder_algorithm(sub_type, root_type, objective_dimension, expected):
-    """A categorical design variable gets a DOE, a bilevel root COBYQA, else SLSQP.
-
-    A root with a vector objective runs that optimizer inside MNBI.
-    """
+def test_placeholder_algorithm(sub_type, root_type, expected):
+    """A categorical design variable gets a DOE, a bilevel root COBYQA, else SLSQP."""
     from gemseo_gantry.generator.scaffold_generator import _placeholder_algorithm
     from gemseo_gantry.model.data_model import (
         Discipline,
@@ -68,55 +63,36 @@ def test_placeholder_algorithm(sub_type, root_type, objective_dimension, expecte
         Variable,
     )
 
-    def var(name, data_type, dimension=1):
+    def var(name, data_type):
         categories = ["a", "b"] if data_type == "categorical" else None
         return Variable(
-            name=name, data_type=data_type, dimension=dimension, categories=categories
+            name=name, data_type=data_type, dimension=1, categories=categories
         )
 
-    def described(algorithm):
-        if algorithm.sub_optim is None:
-            return algorithm.settings_cls
-        return f"{algorithm.settings_cls}({algorithm.sub_optim.settings_cls})"
-
-    root_disciplines = ["D"]
-    scenarios = []
-    if sub_type is not None:
-        scenarios.append(
-            Scenario(
-                name="Sub",
-                module="sub",
-                design_variables=["s"],
-                disciplines=["D"],
-                objectives=[Objective(variable="y")],
-                constraints=[],
-            )
+    def scenario(name, design_variable, disciplines):
+        return Scenario(
+            name=name,
+            module=name.lower(),
+            design_variables=[design_variable],
+            disciplines=disciplines,
+            objectives=[Objective(variable="y")],
+            constraints=[],
         )
-        root_disciplines = ["Sub"]
-    root = Scenario(
-        name="Root",
-        module="root",
-        design_variables=["r"],
-        disciplines=root_disciplines,
-        objectives=[Objective(variable="y")],
-        constraints=[],
-    )
+
+    sub = scenario("Sub", "s", ["D"]) if sub_type is not None else None
+    root = scenario("Root", "r", ["Sub"] if sub else ["D"])
     problem = ProblemDefinition(
-        variables=[
-            var("s", sub_type or "real"),
-            var("r", root_type),
-            var("y", "real", objective_dimension),
-        ],
+        variables=[var("s", sub_type or "real"), var("r", root_type), var("y", "real")],
         disciplines=[
             Discipline(name="D", module="d", inputs=["s", "r"], outputs=["y"])
         ],
-        scenarios=[*scenarios, root],
+        scenarios=[sub, root] if sub else [root],
     )
     got = (
-        described(_placeholder_algorithm(problem, scenarios[0], is_root=False))
-        if scenarios
+        _placeholder_algorithm(problem, sub, is_root=False)
+        if sub
         else "SLSQP_Settings",
-        described(_placeholder_algorithm(problem, root, is_root=True)),
+        _placeholder_algorithm(problem, root, is_root=True),
     )
     assert got == expected
 

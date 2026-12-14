@@ -7,7 +7,6 @@ that already exists is reported as skipped.
 
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass
 from importlib.machinery import PathFinder
 from pathlib import Path
 from typing import Any
@@ -280,50 +279,19 @@ def generate_disciplines(
     return out
 
 
-@dataclass(frozen=True)
-class _Algorithm:
-    """A placeholder driver for one scenario of the executor scaffold."""
-
-    settings_cls: str
-    """The GEMSEO settings class, which ships with core GEMSEO."""
-    is_doe: bool
-    """Whether it's a design of experiments, which needs no gradients."""
-    sub_optim: "_Algorithm | None" = None
-    """The single-objective algorithm a multi-objective one runs, if any."""
-    n_sub_optim: int = 0
-    """How many sub-optimizations the multi-objective algorithm runs."""
-
-    @property
-    def call(self) -> str:
-        """The settings constructor call, as source."""
-        if self.sub_optim is not None:
-            # The trailing comma keeps one argument per line once formatted.
-            return (
-                f"{self.settings_cls}(n_sub_optim={self.n_sub_optim}, "
-                f"sub_optim_algo_settings={self.sub_optim.call},)"
-            )
-        option = "n_samples" if self.is_doe else "max_iter"
-        return f"{self.settings_cls}({option}=3)"
-
-    @property
-    def all(self) -> list["_Algorithm"]:
-        """This algorithm and the one it runs, for the imports."""
-        return [self] if self.sub_optim is None else [self, *self.sub_optim.all]
+_DOE_SETTINGS = frozenset({"LHS_Settings"})
+"""The placeholder drivers that are designs of experiments, from ``gemseo.doe``."""
 
 
 def _placeholder_algorithm(
     problem: ProblemDefinition, scenario: Scenario, *, is_root: bool
-) -> _Algorithm:
-    """Pick a driver that can run the scenario's design space and objectives.
+) -> str:
+    """Pick the settings class of a driver that can run the scenario.
 
     No GEMSEO optimizer handles a categorical design variable, so a scenario
-    with one gets a design of experiments, which samples any number of
-    objectives. Otherwise a root scenario nesting sub-scenarios gets a
-    gradient-free optimizer, since the bilevel formulations give it no
-    gradients, and the others get SLSQP. A root scenario whose objectives have
-    more than one component runs that optimizer inside MNBI, which traces the
-    Pareto front with one single-objective sub-optimization per point and
-    needs more of them than the objective has components.
+    with one is sampled by a DOE. A bilevel root gets no gradients, so it gets
+    a gradient-free optimizer; the rest get SLSQP. The template wraps a root's
+    optimizer in MNBI when its objectives have several components.
     """
     var_map = {var.name: var for var in problem.variables}
     if any(
@@ -331,17 +299,10 @@ def _placeholder_algorithm(
         for name in scenario.design_variables
         if name in var_map
     ):
-        return _Algorithm("LHS_Settings", is_doe=True)
+        return "LHS_Settings"
     if is_root and problem.sub_scenario_names_of(scenario):
-        single = _Algorithm("COBYQA_Settings", is_doe=False)
-    else:
-        single = _Algorithm("SLSQP_Settings", is_doe=False)
-    dimension = _objective_dimension(problem, scenario)
-    if is_root and dimension > 1:
-        return _Algorithm(
-            "MNBI_Settings", is_doe=False, sub_optim=single, n_sub_optim=dimension + 1
-        )
-    return single
+        return "COBYQA_Settings"
+    return "SLSQP_Settings"
 
 
 def generate_scenario_executor(
@@ -435,12 +396,19 @@ def generate_scenario_executor(
                     ),
                 }
             )
-        algorithms = {a for ctx in scenarios_ctx for a in ctx["algorithm"].all}
+        for ctx in scenarios_ctx:
+            ctx["is_doe"] = ctx["algorithm"] in _DOE_SETTINGS
+        root_is_doe = scenarios_ctx[-1]["is_doe"]
+        root_objective_dimension = _objective_dimension(problem, root)
+        algorithms = {ctx["algorithm"] for ctx in scenarios_ctx}
+        if root_objective_dimension > 1 and not root_is_doe:
+            algorithms.add("MNBI_Settings")
 
         content = template.render(
             root_var=root.module,
             root_has_sub_scenarios=bool(problem.sub_scenario_names_of(root)),
-            root_is_doe=scenarios_ctx[-1]["algorithm"].is_doe,
+            root_is_doe=root_is_doe,
+            root_objective_dimension=root_objective_dimension,
             scenarios=scenarios_ctx,
             disciplines=[
                 {"name": d, "module": disciplines_by_name[d].module}
@@ -450,10 +418,8 @@ def generate_scenario_executor(
             lib_package=lib_package,
             discipline_package=discipline_package,
             formulation_imports=formulation_imports,
-            optimization_imports=sorted(
-                a.settings_cls for a in algorithms if not a.is_doe
-            ),
-            doe_imports=sorted(a.settings_cls for a in algorithms if a.is_doe),
+            optimization_imports=sorted(algorithms - _DOE_SETTINGS),
+            doe_imports=sorted(algorithms & _DOE_SETTINGS),
         )
         first_party = first_party_roots(lib_package) | first_party_roots(
             discipline_package,
@@ -507,11 +473,10 @@ def generate_postprocess_script(
             )
             continue
 
-        # GEMSEO's history plots need numeric design variables, so a sampled
-        # categorical design space gets a scatter plot matrix instead. It plots
-        # only the design variables by default and can't plot a label, so it's
-        # given the numeric design variables and the objectives.
-        is_doe = _placeholder_algorithm(problem, scenario, is_root=True).is_doe
+        # History plots can't show labels: plot the numeric columns instead.
+        is_doe = (
+            _placeholder_algorithm(problem, scenario, is_root=True) in _DOE_SETTINGS
+        )
         plotted: list[str] | None = None
         if is_doe:
             var_map = {var.name: var for var in problem.variables}
