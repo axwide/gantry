@@ -31,7 +31,7 @@
 uv tool install gemseo-gantry
 ```
 
-This puts the `gantry` command on your path. `gantry` needs Python 3.13, which `uv` downloads for you if you don't have it. It also brings its own GEMSEO 7.0.0rc0, which it uses to check your problem, so you don't need GEMSEO installed to generate code.
+This puts the `gantry` command on your path. `gantry` needs Python 3.13, which `uv` downloads for you if you don't have it.
 
 ## Quickstart
 
