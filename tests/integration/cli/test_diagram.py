@@ -28,7 +28,7 @@ def test_diagram_n2_only(tmp_path):
 
     assert result.exit_code == 0
     assert (tmp_path / "n2.pdf").exists()
-    assert not (tmp_path / "xdsm.html").exists()
+    assert not (tmp_path / "xdsm_sellar.html").exists()
 
 
 def test_diagram_xdsm_only(tmp_path):
@@ -40,7 +40,7 @@ def test_diagram_xdsm_only(tmp_path):
     )
 
     assert result.exit_code == 0
-    assert (tmp_path / "xdsm.html").exists()
+    assert (tmp_path / "xdsm_sellar.html").exists()
     assert not (tmp_path / "n2.pdf").exists()
 
 

@@ -103,7 +103,7 @@ def test_idf_is_reported_unsupported():
     assert warnings == []
 
 
-def test_multiple_roots_are_reported_unsupported():
+def test_several_roots_are_valid():
     data = _base()
     data["disciplines"]["disc_b"] = {"inputs": ["x"], "outputs": ["obj2"]}
     data["variables"].append({"name": "obj2", "data_type": "real", "dimension": 1})
@@ -112,12 +112,43 @@ def test_multiple_roots_are_reported_unsupported():
         "disciplines": ["disc_b"],
         "objectives": [{"variable": "obj2"}],
     }
-    errors, warnings = semantic.run_all(_parsed(data))
-    [diagnostic] = errors
-    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
-    assert "Multiple root" in diagnostic.message
-    assert diagnostic.loc is None
-    assert warnings == []
+    parsed = _parsed(data)
+    assert semantic.run_all(parsed)[0] == []
+    assert semantic.root_scenario_names(parsed) == ["main", "second"]
+
+
+def test_roots_share_a_discipline():
+    data = _base()
+    data["scenarios"]["second"] = {
+        "design_variables": ["x"],
+        "disciplines": ["DiscA"],
+        "objectives": [{"variable": "obj", "maximize": True}],
+    }
+    assert semantic.run_all(_parsed(data))[0] == []
+
+
+def test_roots_share_a_sub_scenario():
+    data = _base()
+    data["disciplines"]["disc_b"] = {"inputs": ["x"], "outputs": ["obj2"]}
+    data["disciplines"]["disc_c"] = {"inputs": ["x"], "outputs": ["obj3"]}
+    data["variables"] += [
+        {"name": "obj2", "data_type": "real", "dimension": 1},
+        {"name": "obj3", "data_type": "real", "dimension": 1},
+    ]
+    data["scenarios"]["sub"] = {
+        "design_variables": ["x"],
+        "disciplines": ["disc_a"],
+        "objectives": [{"variable": "obj"}],
+    }
+    for name, disc, obj in (("main", "disc_b", "obj2"), ("other", "disc_c", "obj3")):
+        data["scenarios"][name] = {
+            "design_variables": ["x"],
+            "disciplines": [disc, "sub"],
+            "objectives": [{"variable": obj}],
+        }
+    parsed = _parsed(data)
+    assert semantic.run_all(parsed)[0] == []
+    assert semantic.root_scenario_names(parsed) == ["main", "other"]
 
 
 def test_discipline_reused_across_scenarios_is_reported_unsupported():
@@ -171,5 +202,31 @@ def test_cycle_has_no_root():
         "formulation": "BiLevel",
         "objectives": [{"variable": "obj2"}],
     }
-    violations = semantic.check_root_exists(_parsed(data))
-    assert any("root" in v.message.lower() for v in violations)
+    (violation,) = semantic.check_root_exists(_parsed(data))
+    assert violation.code is DiagnosticCode.NO_ROOT_SCENARIO
+    assert semantic.root_scenario_names(_parsed(data)) == []
+
+
+def test_reuse_inside_a_sub_scenario_shared_by_roots_is_reported_once():
+    data = _base()
+    data["disciplines"]["disc_b"] = {"inputs": ["x"], "outputs": ["obj2"]}
+    data["disciplines"]["disc_c"] = {"inputs": ["x"], "outputs": ["obj3"]}
+    data["variables"] += [
+        {"name": "obj2", "data_type": "real", "dimension": 1},
+        {"name": "obj3", "data_type": "real", "dimension": 1},
+    ]
+    data["scenarios"]["sub"] = {
+        "design_variables": ["x"],
+        "disciplines": ["disc_a", "disc_a"],
+        "objectives": [{"variable": "obj"}],
+    }
+    for name, disc, obj in (("main", "disc_b", "obj2"), ("other", "disc_c", "obj3")):
+        data["scenarios"][name] = {
+            "design_variables": ["x"],
+            "disciplines": [disc, "sub"],
+            "objectives": [{"variable": obj}],
+        }
+    errors, _ = semantic.run_all(_parsed(data))
+    [diagnostic] = errors
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert diagnostic.loc == "scenarios.sub.disciplines[1]"

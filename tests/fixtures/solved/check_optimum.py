@@ -1,4 +1,4 @@
-"""Fail unless a solved project's run reached its reference optimum or front.
+"""Fail unless a solved project's runs reached their reference optima or fronts.
 
 Usage: python check_optimum.py REFERENCE_TOML PROJECT_DIR
 
@@ -55,11 +55,12 @@ def check_pareto(ref: dict, problem: OptimizationProblem) -> list[str]:
 
 
 def main(reference_path: Path, project: Path) -> None:
-    """Compare the run in ``project`` with ``reference_path``."""
-    ref = tomllib.loads(reference_path.read_text())
-    problem = OptimizationProblem.from_hdf(project / ref["h5"])
-    check = check_pareto if "pareto" in ref else check_single
-    errors = check(ref, problem)
+    """Compare each run in ``project`` with its entry in ``reference_path``."""
+    errors = []
+    for ref in tomllib.loads(reference_path.read_text())["results"]:
+        problem = OptimizationProblem.from_hdf(project / ref["h5"])
+        check = check_pareto if "pareto" in ref else check_single
+        errors += [f"{ref['h5']}: {error}" for error in check(ref, problem)]
     if errors:
         sys.exit("Not the reference result: " + "; ".join(errors))
 

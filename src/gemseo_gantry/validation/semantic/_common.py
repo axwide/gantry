@@ -62,6 +62,33 @@ def sub_scenario_names(parsed: TomlProblemDefinition) -> set[str]:
     }
 
 
+def root_scenario_names(parsed: TomlProblemDefinition) -> list[str]:
+    """Return the TOML keys of the top-level scenarios, in TOML order.
+
+    A top-level (root) scenario is one that no other scenario lists in its
+    disciplines. Each one is a problem of its own, with its own executor.
+    """
+    subs = sub_scenario_names(parsed)
+    return [name for name in parsed.scenarios if name not in subs]
+
+
+def tree_scenario_names(parsed: TomlProblemDefinition, root: str) -> list[str]:
+    """Return ``root`` and every scenario nested under it, each once."""
+    names: list[str] = []
+    pending = [root]
+    while pending:
+        name = pending.pop()
+        if name in names:
+            continue
+        names.append(name)
+        pending.extend(
+            sub
+            for ref in parsed.scenarios[name].disciplines
+            if (sub := resolve(parsed.scenarios, ref)) is not None
+        )
+    return names
+
+
 def indexed_design_variables(
     parsed: TomlProblemDefinition,
 ) -> Iterator[tuple[int, TomlVariable]]:

@@ -10,7 +10,14 @@ from ...model.data_model import (
 )
 from ...parser.toml_data_model import TomlProblemDefinition
 from ...parser.utils import class_name
-from ._common import resolve, resolve_formulation, scenario_has_sub, sub_scenario_names
+from ._common import (
+    resolve,
+    resolve_formulation,
+    root_scenario_names,
+    scenario_has_sub,
+    sub_scenario_names,
+    tree_scenario_names,
+)
 
 
 def check_nesting_formulation(parsed: TomlProblemDefinition) -> list[Diagnostic]:
@@ -54,16 +61,12 @@ def check_root_exists(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     scenarios are nested (e.g., due to a cycle), there is no root and the
     problem definition is invalid.
     """
-    if not parsed.scenarios:
-        return []
-    subs = sub_scenario_names(parsed)
-    roots = [name for name in parsed.scenarios if name not in subs]
-    if not roots:
+    if parsed.scenarios and not root_scenario_names(parsed):
         return [
             Diagnostic(
                 DiagnosticCode.NO_ROOT_SCENARIO,
-                "No root scenario found: every scenario is nested under another "
-                "(a cycle); exactly one top-level scenario is required",
+                "No top-level scenario found: every scenario is nested under "
+                "another (a cycle)",
             )
         ]
     return []
@@ -72,10 +75,10 @@ def check_root_exists(parsed: TomlProblemDefinition) -> list[Diagnostic]:
 def check_supported(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check for valid features that gantry doesn't support yet.
 
-    IDF, several root scenarios, nesting more than one level deep, a discipline
-    used more than once and the variable types gantry can't generate yet are
+    IDF, nesting more than one level deep, a discipline used twice in one
+    top-level scenario and the variable types gantry can't generate yet are
     valid, recognized inputs that aren't implemented. Each use gets its own
-    diagnostic, located at the TOML entry that uses it where there is one.
+    diagnostic, located at the TOML entry that uses it.
     """
     unsupported: list[Diagnostic] = []
 
@@ -84,7 +87,7 @@ def check_supported(parsed: TomlProblemDefinition) -> list[Diagnostic]:
             Diagnostic(
                 DiagnosticCode.UNSUPPORTED,
                 message,
-                loc=toml_path(*loc) if loc else None,
+                loc=toml_path(*loc),
             )
         )
 
@@ -107,14 +110,7 @@ def check_supported(parsed: TomlProblemDefinition) -> list[Diagnostic]:
                 "formulation",
             )
 
-    subs = sub_scenario_names(parsed)
-    roots = sorted(name for name in parsed.scenarios if name not in subs)
-    # Every root is equally at fault, so there's no single location.
-    if len(roots) > 1:
-        report(
-            f"Multiple root scenarios are not yet supported: found {roots}; "
-            f"define a single top-level scenario"
-        )
+    roots = root_scenario_names(parsed)
 
     # GEMSEO 7's bilevel formulations take scenarios one level deep: a scenario
     # nested in a sub-scenario crashes it while it builds the coupling structure.
@@ -131,29 +127,37 @@ def check_supported(parsed: TomlProblemDefinition) -> list[Diagnostic]:
                     index,
                 )
 
-    # A discipline may currently be instantiated only once across the whole
-    # problem: the same discipline appearing in more than one scenario (or
-    # twice in a single scenario) is not yet supported. Scenario references
-    # (sub-scenarios) are excluded, however they are spelled. The first use is
-    # fine, so each later one is reported where it appears.
-    first_use: dict[str, tuple[str, str]] = {}
-    for scenario_name, scenario in parsed.scenarios.items():
-        for index, disc in enumerate(scenario.disciplines):
-            if resolve(parsed.scenarios, disc) is not None:
-                continue
-            key = class_name(disc)
-            if key not in first_use:
-                first_use[key] = (disc, scenario_name)
-                continue
-            first_disc, first_scenario = first_use[key]
-            report(
-                f"Discipline {first_disc!r} is already used by scenario "
-                f"{first_scenario!r}; a discipline may only be used once per problem",
-                "scenarios",
-                scenario_name,
-                "disciplines",
-                index,
-            )
+    # Within one top-level scenario, a discipline may be used only once: using
+    # it in two of its scenarios (or twice in one) needs namespaces, which
+    # gantry doesn't support yet. Separate top-level scenarios can share a
+    # discipline, since each executor builds its own instances. Scenario
+    # references (sub-scenarios) are excluded, however they are spelled. The
+    # first use is fine, so each later one is reported where it appears; a
+    # sub-scenario shared by several roots is reported once.
+    reported: set[tuple[str, int]] = set()
+    for root in roots:
+        first_use: dict[str, tuple[str, str]] = {}
+        for scenario_name in tree_scenario_names(parsed, root):
+            for index, disc in enumerate(parsed.scenarios[scenario_name].disciplines):
+                if resolve(parsed.scenarios, disc) is not None:
+                    continue
+                key = class_name(disc)
+                if key not in first_use:
+                    first_use[key] = (disc, scenario_name)
+                    continue
+                if (scenario_name, index) in reported:
+                    continue
+                reported.add((scenario_name, index))
+                first_disc, first_scenario = first_use[key]
+                report(
+                    f"Discipline {first_disc!r} is already used by scenario "
+                    f"{first_scenario!r} in top-level scenario {root!r}; a "
+                    "discipline may only be used once per top-level scenario",
+                    "scenarios",
+                    scenario_name,
+                    "disciplines",
+                    index,
+                )
     return unsupported
 
 

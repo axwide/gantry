@@ -50,22 +50,37 @@ def test_solved_project_reaches_reference_optimum(solved, tmp_path):
     fill_in = _run(SOLVED / "fill_in.py", solved, tmp_path, cwd=tmp_path)
     assert fill_in.returncode == 0, f"fill_in.py failed:\n{fill_in.stderr}"
 
-    (executor,) = tmp_path.glob("execute_*.py")
-    (postprocess,) = tmp_path.glob("postprocess_*.py")
-    for script in (executor, postprocess):
+    # A problem with several top-level scenarios has a pair of scripts for each.
+    executors = sorted(tmp_path.glob("execute_*.py"))
+    postprocessors = sorted(tmp_path.glob("postprocess_*.py"))
+    assert executors
+    # Every top-level scenario gets both scripts.
+    assert [p.stem.removeprefix("postprocess_") for p in postprocessors] == [
+        p.stem.removeprefix("execute_") for p in executors
+    ]
+    for script in (*executors, *postprocessors):
         proc = _run(script, cwd=tmp_path)
         assert proc.returncode == 0, (
             f"{script.name} failed (exit {proc.returncode}):\n"
             f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
         )
-    # The post-processing script writes its plots under output/<scenario>/.
-    scenario_module = postprocess.stem.removeprefix("postprocess_")
-    assert list((tmp_path / "output" / scenario_module).glob("*.png"))
+    # Each post-processing script writes its plots under output/<scenario>/.
+    for postprocess in postprocessors:
+        scenario_module = postprocess.stem.removeprefix("postprocess_")
+        assert list((tmp_path / "output" / scenario_module).glob("*.png"))
 
     from gemseo.optimization import OptimizationProblem
 
-    ref = tomllib.loads((solved / "reference.toml").read_text())
-    problem = OptimizationProblem.from_hdf(tmp_path / ref["h5"])
+    results = tomllib.loads((solved / "reference.toml").read_text())["results"]
+    assert {ref["h5"] for ref in results} == {
+        f"{p.stem.removeprefix('execute_')}.h5" for p in executors
+    }
+    for ref in results:
+        _check_result(ref, OptimizationProblem.from_hdf(tmp_path / ref["h5"]))
+
+
+def _check_result(ref, problem):
+    """Compare one run with its reference optimum or Pareto front."""
 
     def approx(expected):
         return pytest.approx(expected, rel=ref["rtol"], abs=ref["atol"])

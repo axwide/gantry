@@ -81,6 +81,26 @@ formulation      = "BiLevelBCD"
 # ...objectives and constraints as usual
 ```
 
+### Several top-level scenarios
+
+A problem can hold several independent scenarios, for instance to compare formulations or design-variable choices over the same disciplines. Every scenario that no other scenario lists in its `disciplines` is a top-level scenario, and each one gets its own executor, post-processing script, results file and XDSM:
+
+```toml
+[scenarios.sellar]
+design_variables = ["x_1", "z"]
+disciplines      = ["sellar_1", "sellar_2", "sellar_system"]
+# ...objectives and constraints as usual
+
+[scenarios.sellar_z_only]                  # x_1 stays at its default_value
+design_variables = ["z"]
+disciplines      = ["sellar_1", "sellar_2", "sellar_system"]
+# ...objectives and constraints as usual
+```
+
+Top-level scenarios can share disciplines and sub-scenarios, since each executor builds its own instances. Within one top-level scenario, including its sub-scenarios, a discipline can only be used once for now. `gantry validate` names the top-level scenarios when there are several, so a sub-scenario you forgot to list in its parent shows up there.
+
+What differs between the scenarios of a suite beyond the TOML, such as algorithm and formulation settings, goes in each executor. To change bounds for one scenario, pass its constructor your own `design_space`.
+
 ## Variables
 
 Every variable referenced by a discipline or scenario must be declared.

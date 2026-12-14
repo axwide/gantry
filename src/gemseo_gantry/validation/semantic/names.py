@@ -15,6 +15,7 @@ from ...reserved_names import (
     pydantic_reserved_names,
     template_reserved_names,
 )
+from ._common import root_scenario_names, tree_scenario_names
 
 
 def check_generatable_names(parsed: TomlProblemDefinition) -> list[Diagnostic]:
@@ -200,29 +201,34 @@ def check_module_name_collisions(parsed: TomlProblemDefinition) -> list[Diagnost
 def check_executor_name_collisions(
     parsed: TomlProblemDefinition,
 ) -> list[Diagnostic]:
-    """Check that every name in the generated executor means one thing.
+    """Check that every name in each generated executor means one thing.
 
     The executor names a scenario's variables after its module and imports each
     scenario's ``construct_<module>`` function. So a scenario ``ConstructRoot``
     next to a scenario ``Root`` would make ``construct_root`` a variable, and
-    scenarios ``X`` and ``XFormulation`` would both use ``x_formulation``.
+    scenarios ``X`` and ``XFormulation`` would both use ``x_formulation``. Each
+    top-level scenario has an executor of its own, holding only the scenarios
+    nested under it, so only scenarios of the same top-level scenario can clash.
     """
     modules = {key: module_name(key) for key in parsed.scenarios}
-    owners: dict[str, str] = {constructor_name(m): key for key, m in modules.items()}
     violations: list[Diagnostic] = []
-    for key, module in modules.items():
-        for var in executor_variables(module):
-            other = owners.setdefault(var, key)
-            if other == key:
-                continue
-            violations.append(
-                Diagnostic(
+    for root in root_scenario_names(parsed):
+        tree = tree_scenario_names(parsed, root)
+        owners = {constructor_name(modules[key]): key for key in tree}
+        for key in tree:
+            for var in executor_variables(modules[key]):
+                other = owners.setdefault(var, key)
+                if other == key:
+                    continue
+                violation = Diagnostic(
                     DiagnosticCode.EXECUTOR_NAME_COLLISION,
                     f"Scenarios {key!r} and {other!r} clash in the generated "
                     f"executor: both need the name {var}; rename one of them",
                     loc=toml_path("scenarios", key),
                 )
-            )
+                # Two top-level scenarios can share the clashing sub-scenarios.
+                if violation not in violations:
+                    violations.append(violation)
     return violations
 
 

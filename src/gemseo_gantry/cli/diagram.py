@@ -178,7 +178,8 @@ def xdsm_command(
 ) -> None:
     """Generate XDSM diagram from a problem definition TOML.
 
-    Writes xdsm.html. Requires at least one scenario.
+    Writes xdsm_<scenario>.html for each top-level scenario. Requires at least
+    one scenario.
     """
     toml_path = resolve_toml(toml)
 
@@ -210,7 +211,7 @@ def xdsm_command(
         with make_spinner(
             console, "Generating XDSM…", quiet=quiet, json_mode=json_mode
         ):
-            _gantry.generate_xdsm(problem, out)
+            generated_files = _gantry.generate_xdsm(problem, out)
     # Report any failure in the CLI result, so --json always gets an envelope.
     except Exception as exc:  # noqa: BLE001
         raise CliFailure(
@@ -218,7 +219,6 @@ def xdsm_command(
             warnings=val_result.warnings,
             toml=toml_path.name,
         ) from None
-    generated_files = [out / "xdsm.html"]
 
     if not quiet:
         envelope = CliResult(

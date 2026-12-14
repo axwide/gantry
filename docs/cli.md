@@ -74,7 +74,7 @@ The TOML is well-formed but the problem is inconsistent. Gantry's own checks run
 
 | `code` | When |
 |---|---|
-| `unsupported` | The problem is valid but uses a feature gantry doesn't support yet, such as IDF or several root scenarios. Reported without other errors, one per use, at the TOML entry that uses it (several root scenarios have no `loc`). |
+| `unsupported` | The problem is valid but uses a feature gantry doesn't support yet, such as IDF or a discipline used twice in one top-level scenario. Reported without other errors, one per use, at the TOML entry that uses it. |
 
 ### Validation warnings
 
@@ -125,7 +125,7 @@ Writes an annotated starter problem definition (default `./problem.toml`) with a
 gantry validate [TOML] [--watch]
 ```
 
-Runs structural and semantic validation and reports any errors and warnings. Once gantry's own checks pass, it also builds the problem in GEMSEO from placeholder disciplines, without running anything, and reports what GEMSEO rejects (bounds, default values, objectives and constraints that aren't outputs, and so on) with the TOML entry each error comes from. That build uses GEMSEO's default formulation settings, since yours live in your code. `--watch`/`-w` re-validates on every save (q/Esc to stop).
+Runs structural and semantic validation and reports any errors and warnings. Once gantry's own checks pass, it also builds the problem in GEMSEO from placeholder disciplines, without running anything, and reports what GEMSEO rejects (bounds, default values, objectives and constraints that aren't outputs, and so on) with the TOML entry each error comes from. That build uses GEMSEO's default formulation settings, since yours live in your code, and builds each top-level scenario on its own, as its executor does. When the problem has several top-level scenarios, a successful run names them. `--watch`/`-w` re-validates on every save (q/Esc to stop).
 
 ### `build`
 
@@ -180,4 +180,4 @@ gantry diagram n2   [TOML] [--format pdf|png|svg] [--output-dir DIR]
 gantry diagram xdsm [TOML] [--output-dir DIR]
 ```
 
-Draws the coupling topology without touching your scaffold files. `n2` writes an interactive `n2.html` alongside a static file in the chosen format (default `pdf`) and requires at least two disciplines. Output goes to `<toml-dir>/diagrams` by default.
+Draws the coupling topology without touching your scaffold files. `n2` writes an interactive `n2.html` alongside a static file in the chosen format (default `pdf`) and requires at least two disciplines. `xdsm` writes `xdsm_<scenario>.html` for each top-level scenario. Output goes to `<toml-dir>/diagrams` by default.

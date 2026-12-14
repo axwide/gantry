@@ -421,6 +421,30 @@ def test_scenarios_sharing_an_executor_variable_are_rejected():
     assert "x_formulation" in violation.message
 
 
+def test_top_level_scenarios_have_executors_of_their_own():
+    # "X" and "XFormulation" both use x_formulation, but each is top-level, so
+    # each gets its own executor.
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"])},
+        scenarios={"X": _scenario(["d"]), "XFormulation": _scenario(["d"])},
+    )
+    assert check_executor_name_collisions(parsed) == []
+
+
+def test_clash_in_a_shared_sub_scenario_is_reported_once():
+    parsed = _make(
+        disciplines={"d": _disc(outputs=["y"]), "e": _disc(outputs=["z"])},
+        scenarios={
+            "X": _scenario(["d"]),
+            "XFormulation": _scenario(["e"]),
+            "Root": _scenario(["X", "XFormulation"]),
+            "Other": _scenario(["X", "XFormulation"]),
+        },
+    )
+    (violation,) = check_executor_name_collisions(parsed)
+    assert "x_formulation" in violation.message
+
+
 def test_distinct_executor_names_pass():
     parsed = _make(
         disciplines={"d": _disc(outputs=["y"])},

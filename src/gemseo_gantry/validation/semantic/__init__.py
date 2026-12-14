@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from ...diagnostics import Diagnostic
 from ...parser.toml_data_model import TomlProblemDefinition
-from ._common import resolve, resolve_formulation
+from ._common import resolve, resolve_formulation, root_scenario_names
 from .names import (
     check_disjoint_discipline_scenario_names,
     check_duplicate_variable_names,
@@ -77,6 +77,7 @@ __all__ = [
     "check_variable_type_settings",
     "resolve",
     "resolve_formulation",
+    "root_scenario_names",
     "run_all",
 ]
 

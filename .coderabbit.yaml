@@ -49,6 +49,9 @@ reviews:
         snapshot update in the same PR.
         Docstrings are optional here (ruff ignores the D rules in tests); a
         descriptive test name is enough.
+        The lazy-import convention in CONTRIBUTING.md is for the package in
+        src/. Tests import normally, and tests/fixtures/solved/ stands in for
+        a user's own project code, so it uses plain imports too.
     - path: ".github/workflows/**"
       instructions: |
         Actions must be pinned to a full commit SHA with a version comment

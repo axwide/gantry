@@ -10,6 +10,7 @@ from gemseo.scenario import MDOScenario
 from gemseo.util.discipline import DummyDiscipline
 
 from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Scenario
+from gemseo_gantry.naming import xdsm_filename
 
 
 def generate_n2(problem: ProblemDefinition, output_dir: Path, fmt: str = "pdf") -> None:
@@ -95,12 +96,16 @@ def _build_dummy_scenario(
     return scenario
 
 
-def generate_xdsm(problem: ProblemDefinition, output_dir: Path) -> None:
-    """Draw the XDSM of the problem's root scenario.
+def generate_xdsm(problem: ProblemDefinition, output_dir: Path) -> list[Path]:
+    """Draw one XDSM per top-level scenario of the problem.
 
     Args:
         problem: The problem definition.
-        output_dir: The directory to write the XDSM into, created if needed.
+        output_dir: The directory to write the XDSMs into, created if needed.
+
+    Returns:
+        The HTML file written for each top-level scenario, named
+        ``xdsm_<scenario>.html``, in TOML order.
 
     Raises:
         ValueError: If the problem defines no scenario.
@@ -116,13 +121,15 @@ def generate_xdsm(problem: ProblemDefinition, output_dir: Path) -> None:
     disc_map = {d.name: d for d in problem.disciplines}
     scen_map = {s.name: s for s in problem.scenarios}
 
-    # TODO: support multiple root scenarios (one XDSM per root). Multi-root is
-    # currently blocked upstream in `validate`, so taking the first root keeps
-    # this graceful for the single-root case until that restriction is lifted.
-    if len(problem.root_scenarios) > 1:
-        raise NotImplementedError(
-            "Multiple root scenarios defined in the problem definition, not yet supported."
+    written = []
+    for root in problem.root_scenarios:
+        file_path = output_dir / xdsm_filename(root.module)
+        scenario = _build_dummy_scenario(problem, root, disc_map, scen_map)
+        scenario.xdsmize(
+            directory_path=output_dir,
+            file_name=file_path.stem,
+            save_html=True,
+            show_html=False,
         )
-    root_scenario = problem.root_scenarios[0]
-    scenario = _build_dummy_scenario(problem, root_scenario, disc_map, scen_map)
-    scenario.xdsmize(directory_path=output_dir, save_html=True, show_html=False)
+        written.append(file_path)
+    return written
