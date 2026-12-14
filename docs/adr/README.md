@@ -24,3 +24,4 @@ a new one from [`template.md`](template.md), taking the next free number.
 | [0012](0012-cli-failures-and-diagnostic-codes.md) | CLI failures are always reported, with stable codes | Accepted |
 | [0013](0013-multiple-objectives-via-native-add-objective.md) | Multiple objectives use GEMSEO's `add_objective` | Accepted |
 | [0014](0014-finite-differences-by-default.md) | Gradients default to finite differences per discipline | Accepted |
+| [0015](0015-several-top-level-scenarios.md) | A problem can hold several top-level scenarios, each with its own executor | Accepted |
