@@ -253,6 +253,57 @@ def test_constraint_nothing_computes_is_an_error_under_bilevel():
     assert errors[0].startswith("Scenario 'root', constraint 'z': ")
 
 
+def _suite(raw):
+    # A second top-level scenario over the same disciplines, with x held fixed.
+    raw["scenarios"]["z_only"] = {
+        "design_variables": ["z"],
+        "disciplines": ["d1", "d2", "system"],
+        "objectives": [{"variable": "obj"}],
+        "constraints": [{"variable": "c"}],
+    }
+
+
+def test_suite_sharing_disciplines_passes():
+    assert _check(_suite) == ([], [])
+
+
+def test_each_top_level_scenario_is_checked():
+    def edit(raw):
+        _suite(raw)
+        raw["scenarios"]["z_only"]["objectives"][0]["variable"] = "x"
+
+    errors, _ = _check(edit)
+    assert len(errors) == 1
+    assert errors[0].startswith("Scenario 'z_only', objective 'x': ")
+
+
+def _shared_sub(raw):
+    # Two bilevel top-level scenarios nest the same sub-scenario, and both hand
+    # the constraint down to it.
+    _nested(raw)
+    raw["scenarios"]["root"]["constraints"] = [{"variable": "c"}]
+    raw["scenarios"]["other"] = {
+        "design_variables": ["z"],
+        "disciplines": ["sub"],
+        "objectives": [{"variable": "obj", "maximize": True}],
+        "constraints": [{"variable": "c"}],
+    }
+
+
+def test_top_level_scenarios_can_share_a_sub_scenario():
+    assert _check(_shared_sub) == ([], [])
+
+
+def test_shared_sub_scenario_failure_is_reported_once():
+    def edit(raw):
+        _shared_sub(raw)
+        raw["scenarios"]["sub"]["objectives"][0]["variable"] = "x"
+
+    errors, _ = _check(edit)
+    assert len(errors) == 1
+    assert errors[0].startswith("Scenario 'sub', objective 'x': ")
+
+
 @pytest.mark.parametrize(
     ("edit", "code", "loc"),
     [

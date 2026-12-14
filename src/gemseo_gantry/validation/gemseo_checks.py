@@ -30,7 +30,7 @@ from pydantic import ValidationError
 from ..diagnostics import Diagnostic, DiagnosticCode, toml_path
 from ..model.data_model import ADD_VARIABLE_METHODS, Constraint, DataType
 from ..parser.toml_data_model import TomlProblemDefinition, TomlScenario
-from .semantic import resolve, resolve_formulation
+from .semantic import resolve, resolve_formulation, root_scenario_names
 
 
 @dataclass
@@ -264,7 +264,21 @@ def run_all(
     report = _Report()
     with _quiet_gemseo():
         space = _variable_space(parsed, report)
-        builder = _ScenarioBuilder(parsed, space, report)
-        for key in parsed.scenarios:
-            builder.build(key)
-    return report.errors, report.warnings
+        # Each top-level scenario gets its own disciplines and sub-scenarios, as
+        # in its executor: a bilevel formulation hands constraints down to its
+        # sub-scenarios, so a sub-scenario shared between two builds would
+        # collect both parents' constraints.
+        for root in root_scenario_names(parsed):
+            _ScenarioBuilder(parsed, space, report).build(root)
+    # A sub-scenario shared by several top-level scenarios reports its own
+    # problems once per build.
+    return _unique(report.errors), _unique(report.warnings)
+
+
+def _unique(diagnostics: list[Diagnostic]) -> list[Diagnostic]:
+    """Drop repeated diagnostics, keeping the first of each."""
+    unique: list[Diagnostic] = []
+    for diagnostic in diagnostics:
+        if diagnostic not in unique:
+            unique.append(diagnostic)
+    return unique

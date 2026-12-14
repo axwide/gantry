@@ -5,10 +5,11 @@ from __future__ import annotations
 import sys
 import threading
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 
 from ._common import (
     invocation_from_ctx,
@@ -18,6 +19,9 @@ from ._common import (
 )
 from ._render import emit_human, emit_json
 from ._result import CliResult, Invocation, ValidateResult
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..model.data_model import Scenario
 
 console = Console()
 
@@ -47,6 +51,21 @@ def _report(
         return
     else:
         emit_human(envelope, console)
+        if result.problem is not None:
+            _list_top_level_scenarios(result.problem.root_scenarios, console)
+
+
+def _list_top_level_scenarios(roots: list[Scenario], console: Console) -> None:
+    """Name the top-level scenarios when there are several.
+
+    Each one gets its own executor. A sub-scenario left out of its parent's
+    disciplines silently becomes one, so showing them makes that visible.
+    """
+    if len(roots) > 1:
+        names = ", ".join(escape(root.module) for root in roots)
+        console.print(
+            f"  {len(roots)} top-level scenarios, each with its own executor: {names}"
+        )
 
 
 def _is_quit_key(key: str) -> bool:
