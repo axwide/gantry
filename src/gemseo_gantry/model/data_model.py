@@ -36,6 +36,7 @@ class DataType(StrEnum):
 ADD_VARIABLE_METHODS: dict[DataType, str] = {
     DataType.REAL: "add_real_variable",
     DataType.INTEGER: "add_integer_variable",
+    DataType.CATEGORICAL: "add_categorical_variable",
 }
 """The ``DesignSpace`` method that adds a variable of each type gantry generates.
 
@@ -78,7 +79,9 @@ class Variable(BaseModel):
     description: str | None = None
     lower_bound: float | list[float] | None = None
     upper_bound: float | list[float] | None = None
-    default_value: float | list[float] | None = None
+    default_value: float | list[float] | str | None = None
+    categories: list[str] | None = None
+    """The labels of a categorical variable; None for every other type."""
     is_design_variable: bool = False
 
     @field_validator("name")
@@ -93,7 +96,12 @@ class Variable(BaseModel):
         Like GEMSEO's design space, a one-element list is repeated across the
         dimension, just as a scalar is. Bounds don't get this: GEMSEO rejects
         a one-element bound list for a larger variable.
+
+        Raises:
+            TypeError: If the variable is categorical, whose default is a label.
         """
+        if isinstance(self.default_value, str):
+            raise TypeError(f"Variable {self.name!r} has a label, not numbers")
         if isinstance(self.default_value, list) and len(self.default_value) == 1:
             return self.default_value * self.dimension
         return _expand(self.default_value, self.dimension)

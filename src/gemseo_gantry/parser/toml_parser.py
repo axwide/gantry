@@ -48,6 +48,7 @@ def build_problem_definition(validated: TomlProblemDefinition) -> ProblemDefinit
             lower_bound=var.lower_bound,
             upper_bound=var.upper_bound,
             default_value=var.default_value,
+            categories=var.categories,
         )
         for var in validated.variables
     ]

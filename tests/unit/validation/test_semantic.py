@@ -12,6 +12,9 @@ from gemseo_gantry.parser.toml_data_model import (
 )
 from gemseo_gantry.validation.semantic import (
     assert_supported,
+    check_categorical_scenario_bounds,
+    check_categorical_scenario_roles,
+    check_categorical_single_objective,
     check_design_variable_has_default,
     check_design_variable_not_output,
     check_discipline_inputs,
@@ -29,6 +32,7 @@ from gemseo_gantry.validation.semantic import (
     check_scenario_disciplines,
     check_sub_scenario_single_objective,
     check_variable_refs,
+    check_variable_type_settings,
     run_all,
 )
 
@@ -787,12 +791,10 @@ def test_variable_name_starting_with_digit_rejected():
     assert "starts with a digit" in errors[0].message
 
 
-def test_variable_name_used_by_io_classes_rejected():
-    errors = check_generatable_names(
-        _make(variables=[_var("Self"), _var("super"), _var("from dict")])
-    )
-    assert len(errors) == 3
-    assert all("IO classes already use" in e.message for e in errors)
+def test_variable_name_read_by_the_grammars_rejected():
+    errors = check_generatable_names(_make(variables=[_var("np"), _var("str")]))
+    assert len(errors) == 2
+    assert all("grammar or IO classes already use" in e.message for e in errors)
 
 
 def test_variable_name_clashing_with_base_model_rejected():
@@ -960,16 +962,146 @@ def test_nesting_two_levels_deep_is_not_supported():
 # -- assert_supported: variable types --------------------------------------------
 
 
-@pytest.mark.parametrize("data_type", ["discrete", "categorical", "catalog", "random"])
+@pytest.mark.parametrize("data_type", ["discrete", "catalog", "random"])
 def test_variable_type_gantry_cannot_generate_is_not_supported(data_type):
     parsed = _make(variables=[_var("x", data_type=data_type)])
     with pytest.raises(NotImplementedError, match=f"data_type '{data_type}'"):
         assert_supported(parsed)
 
 
-@pytest.mark.parametrize("data_type", ["real", "integer"])
+@pytest.mark.parametrize("data_type", ["real", "integer", "categorical"])
 def test_variable_type_gantry_generates_is_supported(data_type):
     assert_supported(_make(variables=[_var("x", data_type=data_type)]))
+
+
+# -- categorical variables --------------------------------------------------------
+
+
+def _categorical(name="m", **settings):
+    fields = {"categories": ["a", "b"], "default_value": "a"} | settings
+    return TomlVariable(name=name, unit="", data_type="categorical", **fields)
+
+
+def test_valid_categorical_variable_passes():
+    assert check_variable_type_settings(_make(variables=[_categorical()])) == []
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        ({"categories": None}, "needs a non-empty categories list"),
+        ({"categories": []}, "needs a non-empty categories list"),
+        ({"categories": ["a", "a"]}, "duplicates"),
+        ({"dimension": 2}, "has dimension 1"),
+        ({"lower_bound": 0.0}, "takes no bounds"),
+        ({"upper_bound": 1.0}, "takes no bounds"),
+        ({"default_value": "c"}, "is not one of the categories"),
+        ({"default_value": 1.0}, "must be one of the categories"),
+    ],
+)
+def test_invalid_categorical_settings_rejected(settings, message):
+    errors = check_variable_type_settings(_make(variables=[_categorical(**settings)]))
+    assert len(errors) == 1
+    assert message in errors[0].message
+
+
+def test_categories_on_a_numeric_variable_rejected():
+    var = TomlVariable(name="x", unit="m", categories=["a"])
+    errors = check_variable_type_settings(_make(variables=[var]))
+    assert [e.message for e in errors] == [
+        "Variable 'x': categories only apply to data_type 'categorical', not 'real'."
+    ]
+
+
+def test_string_default_on_a_numeric_variable_rejected():
+    var = TomlVariable(name="x", unit="m", default_value="a")
+    errors = check_variable_type_settings(_make(variables=[var]))
+    assert len(errors) == 1
+    assert "only a categorical variable takes" in errors[0].message
+
+
+@pytest.mark.parametrize("role", ["objective", "constraint", "observable"])
+def test_categorical_objective_constraint_or_observable_rejected(role):
+    scenario = TomlScenario(
+        design_variables=["m"],
+        disciplines=["d"],
+        objectives=[TomlObjective(variable="m" if role == "objective" else "y")],
+        constraints=[TomlConstraint(variable="m")] if role == "constraint" else [],
+        observables=["m"] if role == "observable" else [],
+    )
+    errors = check_categorical_scenario_roles(
+        _make(variables=[_categorical()], scenarios={"s": scenario})
+    )
+    message = (
+        f"Scenario 's': {role} 'm' is categorical; only design variables and "
+        "couplings can be categorical."
+    )
+    assert [e.message for e in errors] == [message]
+
+
+def test_categorical_design_variable_and_coupling_pass():
+    scenario = TomlScenario(
+        design_variables=["m"],
+        disciplines=["d"],
+        objectives=[TomlObjective(variable="y")],
+    )
+    assert (
+        check_categorical_scenario_roles(
+            _make(variables=[_categorical()], scenarios={"s": scenario})
+        )
+        == []
+    )
+
+
+def _categorical_scenario(*design_variables):
+    return TomlScenario(
+        design_variables=list(design_variables),
+        disciplines=["d"],
+        objectives=[TomlObjective(variable="y")],
+    )
+
+
+def test_categorical_design_variable_needs_no_default():
+    parsed = _make(
+        variables=[_categorical(default_value=None)],
+        scenarios={"s": _categorical_scenario("m")},
+    )
+    assert check_design_variable_has_default(parsed) == []
+
+
+def test_unbounded_design_variable_next_to_a_categorical_one_warns():
+    parsed = _make(
+        variables=[_categorical(), _var("x"), _var("b", lower_bound=0, upper_bound=1)],
+        scenarios={"s": _categorical_scenario("m", "x", "b")},
+    )
+    warnings = check_categorical_scenario_bounds(parsed)
+    assert len(warnings) == 1
+    assert "['x']" in warnings[0].message
+
+
+def test_unbounded_design_variable_without_a_categorical_one_passes():
+    parsed = _make(variables=[_var("x")], scenarios={"s": _categorical_scenario("x")})
+    assert check_categorical_scenario_bounds(parsed) == []
+
+
+@pytest.mark.parametrize(
+    ("objectives", "dimension", "rejected"),
+    [(["y"], 1, False), (["y", "z"], 1, True), (["y"], 2, True)],
+)
+def test_categorical_design_variable_needs_a_single_scalar_objective(
+    objectives, dimension, rejected
+):
+    scenario = TomlScenario(
+        design_variables=["m"],
+        disciplines=["d"],
+        objectives=[TomlObjective(variable=name) for name in objectives],
+    )
+    parsed = _make(
+        variables=[_categorical(), _var("y", dimension=dimension), _var("z")],
+        scenarios={"s": scenario},
+    )
+    errors = check_categorical_single_objective(parsed)
+    assert bool(errors) is rejected
 
 
 def test_run_all_reports_a_reference_without_letters_alone():
@@ -988,3 +1120,61 @@ def test_run_all_reports_a_reference_without_letters_alone():
     assert [(e.code, e.loc) for e in errors] == [
         (DiagnosticCode.UNKNOWN_DISCIPLINE, "scenarios.s.disciplines[1]")
     ]
+
+
+def test_categorical_checks_report_their_codes_and_locations():
+    scenario = TomlScenario(
+        design_variables=["m", "x"],
+        disciplines=["d"],
+        objectives=[TomlObjective(variable="y"), TomlObjective(variable="m")],
+    )
+    parsed = _make(
+        variables=[_categorical(lower_bound=0.0), _var("x"), _var("y")],
+        scenarios={"s": scenario},
+    )
+    found = [
+        (d.code, d.loc)
+        for check in (
+            check_variable_type_settings,
+            check_categorical_scenario_roles,
+            check_categorical_single_objective,
+            check_categorical_scenario_bounds,
+        )
+        for d in check(parsed)
+    ]
+    assert found == [
+        (DiagnosticCode.INVALID_VARIABLE_SETTINGS, "variables[0].lower_bound"),
+        (DiagnosticCode.CATEGORICAL_NOT_ALLOWED, "scenarios.s.objectives[1].variable"),
+        (DiagnosticCode.CATEGORICAL_MULTI_OBJECTIVE, "scenarios.s.objectives"),
+        (DiagnosticCode.UNBOUNDED_DOE_VARIABLE, "scenarios.s.design_variables"),
+    ]
+
+
+def test_category_ending_with_nul_rejected():
+    errors = check_variable_type_settings(
+        _make(variables=[_categorical(categories=["a", "a\0"])])
+    )
+    assert len(errors) == 1
+    assert "NUL" in errors[0].message
+
+
+@pytest.mark.parametrize(
+    ("lower", "upper", "warns"),
+    [
+        (0.0, 1.0, False),
+        (float("-inf"), 1.0, True),
+        (0.0, float("inf"), True),
+        ([0.0, float("-inf")], 1.0, True),
+    ],
+)
+def test_infinite_bound_next_to_a_categorical_design_variable_warns(
+    lower, upper, warns
+):
+    parsed = _make(
+        variables=[
+            _categorical(),
+            _var("x", dimension=2, lower_bound=lower, upper_bound=upper),
+        ],
+        scenarios={"s": _categorical_scenario("m", "x")},
+    )
+    assert bool(check_categorical_scenario_bounds(parsed)) is warns

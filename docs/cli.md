@@ -61,6 +61,9 @@ The TOML is well-formed but the problem is inconsistent. Gantry's own checks run
 | `unused_variable` | A variable no discipline or scenario uses. |
 | `discipline_without_inputs` | A discipline has no inputs. |
 | `design_variable_is_output` | A design variable is computed by a discipline of its scenario. |
+| `invalid_variable_settings` | A variable's settings don't fit its `data_type`, such as categories on a real variable, or bounds or a default outside the categories on a categorical one. |
+| `categorical_not_allowed` | An objective, constraint or observable is categorical. |
+| `categorical_multi_objective` | A scenario with a categorical design variable has several objectives or a vector one. |
 | `rejected_variable` | GEMSEO rejects a variable's bounds or default value. |
 | `rejected_scenario` | GEMSEO can't build a scenario, for example because of its design variables. |
 | `rejected_objective` | GEMSEO rejects an objective, for example because it isn't an output. |
@@ -82,6 +85,7 @@ These arrive in `warnings`, never `errors`.
 | `discipline_without_outputs` | A discipline computes nothing. |
 | `missing_unit` | A variable has no `unit`. Set it to `""` to silence the warning. |
 | `equal_bounds` | A variable's lower and upper bounds are equal for some component, which pins it. |
+| `unbounded_doe_variable` | A scenario with a categorical design variable, which needs a DOE, has an unbounded design variable. |
 
 ### Command options and output targets
 

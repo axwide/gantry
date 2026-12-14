@@ -48,6 +48,9 @@ class DiagnosticCode(StrEnum):
     UNUSED_VARIABLE = "unused_variable"
     DISCIPLINE_WITHOUT_INPUTS = "discipline_without_inputs"
     DESIGN_VARIABLE_IS_OUTPUT = "design_variable_is_output"
+    INVALID_VARIABLE_SETTINGS = "invalid_variable_settings"
+    CATEGORICAL_NOT_ALLOWED = "categorical_not_allowed"
+    CATEGORICAL_MULTI_OBJECTIVE = "categorical_multi_objective"
     # Semantics: what GEMSEO rejects when it builds the problem
     REJECTED_VARIABLE = "rejected_variable"
     REJECTED_SCENARIO = "rejected_scenario"
@@ -60,6 +63,7 @@ class DiagnosticCode(StrEnum):
     DISCIPLINE_WITHOUT_OUTPUTS = "discipline_without_outputs"
     MISSING_UNIT = "missing_unit"
     EQUAL_BOUNDS = "equal_bounds"
+    UNBOUNDED_DOE_VARIABLE = "unbounded_doe_variable"
     # Command options and output targets
     INVALID_LIB_NAME = "invalid_lib_name"
     TARGET_EXISTS = "target_exists"
@@ -100,6 +104,9 @@ SEMANTIC_CODES = frozenset(
         DiagnosticCode.UNUSED_VARIABLE,
         DiagnosticCode.DISCIPLINE_WITHOUT_INPUTS,
         DiagnosticCode.DESIGN_VARIABLE_IS_OUTPUT,
+        DiagnosticCode.INVALID_VARIABLE_SETTINGS,
+        DiagnosticCode.CATEGORICAL_NOT_ALLOWED,
+        DiagnosticCode.CATEGORICAL_MULTI_OBJECTIVE,
         DiagnosticCode.REJECTED_VARIABLE,
         DiagnosticCode.REJECTED_SCENARIO,
         DiagnosticCode.REJECTED_OBJECTIVE,
@@ -114,6 +121,7 @@ VALIDATION_WARNING_CODES = frozenset(
         DiagnosticCode.DISCIPLINE_WITHOUT_OUTPUTS,
         DiagnosticCode.MISSING_UNIT,
         DiagnosticCode.EQUAL_BOUNDS,
+        DiagnosticCode.UNBOUNDED_DOE_VARIABLE,
     }
 )
 """The codes of the warnings validation reports."""
