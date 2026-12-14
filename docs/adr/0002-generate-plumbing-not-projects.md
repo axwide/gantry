@@ -16,9 +16,12 @@ outside the problem's own code competes with that.
 
 ## Decision
 
-gantry generates disciplines, grammars, IO classes, the design space, scenario
-construction and the scripts that run and post-process a scenario. That is the
-plumbing for one problem, which the user drops into their own project. gantry
+gantry generates the plumbing for one problem: grammars, IO classes, the
+design space and scenario construction, which `build` regenerates. It also
+scaffolds starter files that the user then owns: a stub per discipline, a
+script that runs the scenario and one that post-processes its results. Those
+are written once as a starting point and never touched again (ADR-0007). The
+user drops all of this into their own project. gantry
 does not write project or test scaffolding (test configuration, fixtures,
 `pyproject.toml`, CI files, `.gitignore` entries) and does not dictate how the
 surrounding project is laid out.
