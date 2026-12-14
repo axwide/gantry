@@ -75,3 +75,8 @@ knowledge_base:
     filePatterns:
       - "CONTRIBUTING.md"
       - "CLAUDE.md"
+      # Settled design decisions; flag changes that contradict one. A plain
+      # string entry would only apply them to docs/adr/ itself, so applyTo
+      # widens them to the whole repository.
+      - files: "docs/adr/*.md"
+        applyTo: "**"
