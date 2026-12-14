@@ -9,6 +9,7 @@ import sys
 from collections.abc import Mapping
 from importlib.machinery import PathFinder
 from pathlib import Path
+from typing import Any
 
 from jinja2 import Environment, FileSystemLoader
 
@@ -16,6 +17,7 @@ from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus, GeneratedArtif
 from gemseo_gantry.generator.import_paths import dotted_name, find_import_root
 from gemseo_gantry.generator.lib_generator import _format_code, first_party_roots
 from gemseo_gantry.model.data_model import (
+    DataType,
     FormulationType,
     ProblemDefinition,
     Scenario,
@@ -182,13 +184,27 @@ def _check_no_shadowing(
         )
 
 
-def _sized(name: str, var_map: Mapping[str, Variable]) -> dict[str, str | int]:
-    """Pair a variable name with its dimension for the discipline template.
+def _template_variable(name: str, var_map: Mapping[str, Variable]) -> dict[str, Any]:
+    """Describe a variable for the discipline template.
 
-    A name missing from the problem's variable table is a scalar.
+    A name missing from the problem's variable table is a real scalar. A
+    categorical variable has no derivative, so the Jacobian stub leaves it out,
+    and its placeholder value is its first category.
     """
-    dimension = var_map[name].dimension if name in var_map else 1
-    return {"name": name, "dimension": dimension}
+    var = var_map.get(name)
+    dimension = var.dimension if var is not None else 1
+    categorical = var is not None and var.data_type is DataType.CATEGORICAL
+    placeholder = (
+        repr((var.categories or [""])[0])
+        if var is not None and categorical
+        else f"np.zeros({dimension})"
+    )
+    return {
+        "name": name,
+        "dimension": dimension,
+        "differentiable": not categorical,
+        "placeholder": placeholder,
+    }
 
 
 def generate_disciplines(
@@ -243,8 +259,12 @@ def generate_disciplines(
         content = template.render(
             discipline_name=discipline.name,
             discipline_module=discipline.module,
-            inputs=[_sized(name, var_map) for name in sorted(discipline.inputs)],
-            outputs=[_sized(name, var_map) for name in sorted(discipline.outputs)],
+            inputs=[
+                _template_variable(name, var_map) for name in sorted(discipline.inputs)
+            ],
+            outputs=[
+                _template_variable(name, var_map) for name in sorted(discipline.outputs)
+            ],
             lib_package=lib_package,
         )
         content = _format_code(content, first_party_roots(lib_package))
@@ -257,6 +277,32 @@ def generate_disciplines(
         )
 
     return out
+
+
+_DOE_SETTINGS = frozenset({"LHS_Settings"})
+"""The placeholder drivers that are designs of experiments, from ``gemseo.doe``."""
+
+
+def _placeholder_algorithm(
+    problem: ProblemDefinition, scenario: Scenario, *, is_root: bool
+) -> str:
+    """Pick the settings class of a driver that can run the scenario.
+
+    No GEMSEO optimizer handles a categorical design variable, so a scenario
+    with one is sampled by a DOE. A bilevel root gets no gradients, so it gets
+    a gradient-free optimizer; the rest get SLSQP. The template wraps a root's
+    optimizer in MNBI when its objectives have several components.
+    """
+    var_map = {var.name: var for var in problem.variables}
+    if any(
+        var_map[name].data_type is DataType.CATEGORICAL
+        for name in scenario.design_variables
+        if name in var_map
+    ):
+        return "LHS_Settings"
+    if is_root and problem.sub_scenario_names_of(scenario):
+        return "COBYQA_Settings"
+    return "SLSQP_Settings"
 
 
 def generate_scenario_executor(
@@ -345,13 +391,24 @@ def generate_scenario_executor(
                         for sub in sorted(problem.sub_scenario_names_of(scenario))
                     ],
                     "settings_cls": cls,
+                    "algorithm": _placeholder_algorithm(
+                        problem, scenario, is_root=scenario.name == root.name
+                    ),
                 }
             )
+        for ctx in scenarios_ctx:
+            ctx["is_doe"] = ctx["algorithm"] in _DOE_SETTINGS
+        root_is_doe = scenarios_ctx[-1]["is_doe"]
+        root_objective_dimension = _objective_dimension(problem, root)
+        algorithms = {ctx["algorithm"] for ctx in scenarios_ctx}
+        if root_objective_dimension > 1 and not root_is_doe:
+            algorithms.add("MNBI_Settings")
 
         content = template.render(
             root_var=root.module,
             root_has_sub_scenarios=bool(problem.sub_scenario_names_of(root)),
-            root_objective_dimension=_objective_dimension(problem, root),
+            root_is_doe=root_is_doe,
+            root_objective_dimension=root_objective_dimension,
             scenarios=scenarios_ctx,
             disciplines=[
                 {"name": d, "module": disciplines_by_name[d].module}
@@ -361,6 +418,8 @@ def generate_scenario_executor(
             lib_package=lib_package,
             discipline_package=discipline_package,
             formulation_imports=formulation_imports,
+            optimization_imports=sorted(algorithms - _DOE_SETTINGS),
+            doe_imports=sorted(algorithms & _DOE_SETTINGS),
         )
         first_party = first_party_roots(lib_package) | first_party_roots(
             discipline_package,
@@ -414,9 +473,25 @@ def generate_postprocess_script(
             )
             continue
 
+        # History plots can't show labels: plot the numeric columns instead.
+        is_doe = (
+            _placeholder_algorithm(problem, scenario, is_root=True) in _DOE_SETTINGS
+        )
+        plotted: list[str] | None = None
+        if is_doe:
+            var_map = {var.name: var for var in problem.variables}
+            plotted = [
+                name
+                for name in scenario.design_variables
+                if var_map[name].data_type is not DataType.CATEGORICAL
+            ] + [objective.variable for objective in scenario.objectives]
         content = template.render(
             scenario_module=scenario.module,
             results_filename=results_filename(scenario.module),
+            post_settings="ScatterPlotMatrix_Settings"
+            if is_doe
+            else "OptHistoryView_Settings",
+            plotted=plotted,
         )
         content = _format_code(content)
         out.append(

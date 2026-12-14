@@ -1,8 +1,9 @@
 """Names a variable can't take, read from the code gantry generates.
 
-A variable becomes a field of the generated grammar and IO classes, and a
-parameter of the functions that take every field. A field clashes with what
-those classes and functions already define or read, so rather than keeping a
+A variable becomes a field of the generated grammar and IO classes. A field
+clashes with what those classes already define or read (and, should a template
+ever add one, with a function that takes every field as a parameter), so
+rather than keeping a
 list by hand, these names are collected from the templates themselves: render
 them once with a placeholder field and walk the result with ``ast``.
 """
@@ -27,26 +28,40 @@ _FIELD = "gantry_placeholder_field"
 # a default bound to one of them breaks every field after it.
 _FIELD_TYPE = "NDArrayPydantic[np.int64]"
 
+# A categorical field, rendered next to the placeholder so that the names its
+# annotation reads (``str``, ``Literal``) count too.
+_LABEL = "gantry_placeholder_label"
+
 # Templates whose classes take the variables as fields, with what they need to
 # render one field on each side through every branch.
 _TEMPLATES = {
     "discipline_io.jinja": {
-        "input_fields": [{"name": _FIELD, "np_type": "np.floating"}],
-        "output_fields": [{"name": _FIELD, "np_type": "np.floating"}],
-        "inputs_dict_type": "np.floating",
-        "outputs_dict_type": "np.floating",
+        "input_fields": [
+            {"name": _FIELD, "type": "NDArray[np.integer]"},
+            {"name": _LABEL, "type": "Literal['a']"},
+        ],
+        "output_fields": [
+            {"name": _FIELD, "type": "NDArray[np.integer]"},
+            {"name": _LABEL, "type": "Literal['a']"},
+        ],
+        "uses_literal": True,
+        "uses_array": True,
     },
     "grammar.jinja": {
         "input_fields": [
             {
                 "name": _FIELD,
                 "grammar_type": _FIELD_TYPE,
-                "default_values": [0.0],
-                "description": "d",
-            }
+                "field_args": [
+                    'description="d"',
+                    f'default_factory=lambda: cast("{_FIELD_TYPE}", np.array([0]))',
+                ],
+            },
+            {"name": _LABEL, "grammar_type": "str", "field_args": ["default='a'"]},
         ],
         "output_fields": [
-            {"name": _FIELD, "grammar_type": _FIELD_TYPE, "description": "d"}
+            {"name": _FIELD, "grammar_type": _FIELD_TYPE, "field_args": []},
+            {"name": _LABEL, "grammar_type": "str", "field_args": []},
         ],
     },
 }
@@ -152,7 +167,7 @@ def template_reserved_names() -> frozenset[str]:
 
     Returns:
         The names a variable can't take without breaking the generated code,
-        e.g. ``self`` and ``super`` from ``<Discipline>Outputs.__init__``.
+        e.g. ``np`` and ``str``, which the grammar field annotations read.
     """
     env = _jinja2.Environment(
         loader=_jinja2.FileSystemLoader(
@@ -165,7 +180,7 @@ def template_reserved_names() -> frozenset[str]:
             discipline_name="GantryPlaceholder", **fields
         )
         names |= _clashing_names(ast.parse(source))
-    return frozenset(names)
+    return frozenset(names - {_LABEL})
 
 
 @cache

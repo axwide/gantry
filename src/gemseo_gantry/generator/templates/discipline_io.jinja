@@ -1,14 +1,15 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+{%- if uses_literal %}
+from typing import Literal
+{%- endif %}
+{%- if uses_array %}
 
 import numpy as np
 from numpy.typing import NDArray
-
-from .variables import Var
+{%- endif %}
 
 GRAMMAR_DIR = Path(__file__).parent
 DISCIPLINE_NAME = "{{ discipline_name }}"
@@ -16,21 +17,21 @@ DISCIPLINE_NAME = "{{ discipline_name }}"
 
 @dataclass
 class {{ discipline_name }}Inputs:
-{%- for field in input_fields %}
-    {{ field.name }}: NDArray[{{ field.np_type }}]
+    """The inputs of {{ discipline_name }}, as typed fields.
+
+    Build it from the input data with ``{{ discipline_name }}Inputs(**input_data)``.
+    """
+{% for field in input_fields %}
+    {{ field.name }}: {{ field.type }}
 {%- endfor %}
 
-    @classmethod
-    def from_dict(cls, d: Mapping[str, NDArray[{{ inputs_dict_type }}]]) -> {{ discipline_name }}Inputs:
-        return cls(
-{%- for field in input_fields %}
-            {{ field.name }}=d[Var.{{ field.name.upper() }}],
+
+@dataclass
+class {{ discipline_name }}Outputs:
+    """The outputs of {{ discipline_name }}, as typed fields.
+
+    Return them from ``_run`` as ``vars(outputs)``.
+    """
+{% for field in output_fields %}
+    {{ field.name }}: {{ field.type }}
 {%- endfor %}
-        )
-
-
-class {{ discipline_name }}Outputs(dict[str, NDArray[{{ outputs_dict_type }}]]):
-    def __init__(
-        self,{% for field in output_fields %}{{ field.name }}: NDArray[{{ field.np_type }}],{% endfor %}
-    ):
-        super().__init__({{ "{" }}{% for field in output_fields %}Var.{{ field.name.upper() }}: {{ field.name }},{% endfor %}{{ "}" }})

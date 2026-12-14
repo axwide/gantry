@@ -44,7 +44,7 @@ gantry scaffold            # 4. write your discipline stubs, scenario executor a
 
 Already have a problem TOML? Skip `init` and pass its path to each command instead, e.g. `gantry validate --watch my_problem.toml`, `gantry build my_problem.toml` and `gantry scaffold my_problem.toml`. Run `gantry schema` to get the JSON Schema for editor autocomplete, then put `#:schema ./schema/problem.schema.json` on the TOML's first line. The [problem definition](https://github.com/axwide/gantry/blob/main/docs/problem-definition.md) guide describes the format.
 
-Then fill in the physics and the solver settings. Every spot you're meant to edit is marked with a `TODO(gantry)` comment, so `grep -rn "TODO(gantry)"` (or your editor's TODO list) shows what's left. A scaffolded discipline is a thin subclass of a generated base class and works with typed inputs and outputs:
+Then fill in the physics and the solver settings. Every spot you're meant to edit is marked with a `TODO(gantry)` comment, so `grep -rn "TODO(gantry)"` (or your editor's TODO list) shows what's left. A scaffolded discipline is a thin subclass of a generated base class. You write its `_run` as in any GEMSEO discipline, with typed inputs and outputs if you like:
 
 ```python
 from lib.drag_base import DragBase
@@ -53,9 +53,9 @@ from lib.drag_io import DragInputs, DragOutputs
 
 class Drag(DragBase):
     def _run(self, input_data):
-        inputs = DragInputs.from_dict(input_data)
+        inputs = DragInputs(**input_data)
         duty_cycle = ...  # your physics, using inputs.h, inputs.Cd, ...
-        return DragOutputs(duty_cycle=duty_cycle)
+        return vars(DragOutputs(duty_cycle=duty_cycle))
 ```
 
 ## Running the generated code

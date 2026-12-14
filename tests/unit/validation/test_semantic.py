@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
+from gemseo_gantry.diagnostics import Diagnostic, DiagnosticCode
 from gemseo_gantry.parser.toml_data_model import (
     TomlConstraint,
     TomlDiscipline,
@@ -11,6 +12,9 @@ from gemseo_gantry.parser.toml_data_model import (
 )
 from gemseo_gantry.validation.semantic import (
     assert_supported,
+    check_categorical_scenario_bounds,
+    check_categorical_scenario_roles,
+    check_categorical_single_objective,
     check_design_variable_has_default,
     check_design_variable_not_output,
     check_discipline_inputs,
@@ -28,6 +32,7 @@ from gemseo_gantry.validation.semantic import (
     check_scenario_disciplines,
     check_sub_scenario_single_objective,
     check_variable_refs,
+    check_variable_type_settings,
     run_all,
 )
 
@@ -89,8 +94,11 @@ def test_duplicate_variable_name_detected():
         variables=[_var("x"), _var("x")],  # duplicate
     )
     violations = check_duplicate_variable_names(parsed)
-    assert any("x" in v for v in violations)
-    assert any("duplicate" in v.lower() or "unique" in v.lower() for v in violations)
+    assert any("x" in v.message for v in violations)
+    assert any(
+        "duplicate" in v.message.lower() or "unique" in v.message.lower()
+        for v in violations
+    )
 
 
 def test_no_duplicate_variable_names_ok():
@@ -113,9 +121,9 @@ def test_double_outputs_detected():
     )
     violations = check_double_outputs(parsed)
     assert len(violations) == 1
-    assert "duty_cycle" in violations[0]
-    assert "drag" in violations[0]
-    assert "power" in violations[0]
+    assert "duty_cycle" in violations[0].message
+    assert "drag" in violations[0].message
+    assert "power" in violations[0].message
 
 
 def test_double_outputs_none():
@@ -137,8 +145,8 @@ def test_variable_refs_unknown():
         variables=[_var("h")],  # duty_cycle missing
     )
     violations = check_variable_refs(parsed)
-    assert any("duty_cycle" in v for v in violations)
-    assert any("drag" in v for v in violations)
+    assert any("duty_cycle" in v.message for v in violations)
+    assert any("drag" in v.message for v in violations)
 
 
 def test_variable_refs_suggests_close_match():
@@ -147,9 +155,9 @@ def test_variable_refs_suggests_close_match():
         variables=[_var("h"), _var("duty_cycle")],
     )
     violations = check_variable_refs(parsed)
-    assert any("duty_cyclee" in v for v in violations)
-    assert any("duty_cycle" in v for v in violations)
-    assert any("did you mean 'duty_cycle'?" in v for v in violations)
+    assert any("duty_cyclee" in v.message for v in violations)
+    assert any("duty_cycle" in v.message for v in violations)
+    assert any("did you mean 'duty_cycle'?" in v.message for v in violations)
 
 
 def test_variable_refs_ok():
@@ -173,7 +181,7 @@ def test_variable_refs_scenario_design_variable_unknown():
         },
     )
     violations = check_variable_refs(parsed)
-    assert any("z" in v for v in violations)
+    assert any("z" in v.message for v in violations)
 
 
 def test_variable_refs_scenario_objective_unknown():
@@ -189,7 +197,7 @@ def test_variable_refs_scenario_objective_unknown():
         },
     )
     violations = check_variable_refs(parsed)
-    assert any("obj" in v for v in violations)
+    assert any("obj" in v.message for v in violations)
 
 
 def test_variable_refs_scenario_constraint_unknown():
@@ -206,7 +214,7 @@ def test_variable_refs_scenario_constraint_unknown():
         },
     )
     violations = check_variable_refs(parsed)
-    assert any("c" in v for v in violations)
+    assert any("c" in v.message for v in violations)
 
 
 def test_variable_refs_scenario_observable_unknown():
@@ -223,7 +231,7 @@ def test_variable_refs_scenario_observable_unknown():
         },
     )
     violations = check_variable_refs(parsed)
-    assert any("obs" in v for v in violations)
+    assert any("obs" in v.message for v in violations)
 
 
 def test_variable_refs_scenario_all_known():
@@ -252,8 +260,8 @@ def test_scenario_missing_discipline():
         scenarios={"vleo": _scenario(["drag", "ghost"], "f")},
     )
     violations = check_scenario_disciplines(parsed)
-    assert any("ghost" in v for v in violations)
-    assert any("vleo" in v for v in violations)
+    assert any("ghost" in v.message for v in violations)
+    assert any("vleo" in v.message for v in violations)
 
 
 def test_scenario_reference_is_normalized_like_the_parser():
@@ -264,7 +272,11 @@ def test_scenario_reference_is_normalized_like_the_parser():
         scenarios={"s": _scenario(["AB"])},
     )
     assert check_scenario_disciplines(parsed) == [
-        "Scenario 's' references unknown discipline 'AB'"
+        Diagnostic(
+            DiagnosticCode.UNKNOWN_DISCIPLINE,
+            "Scenario 's' references unknown discipline 'AB'",
+            loc="scenarios.s.disciplines[0]",
+        )
     ]
 
 
@@ -322,8 +334,8 @@ def test_design_var_missing_default_is_error():
         scenarios=_design_scenario(["x"]),
     )
     violations = check_design_variable_has_default(parsed)
-    assert any("x" in v for v in violations)
-    assert any("default_value" in v for v in violations)
+    assert any("x" in v.message for v in violations)
+    assert any("default_value" in v.message for v in violations)
 
 
 def test_design_var_with_default_is_ok():
@@ -354,9 +366,9 @@ def test_scenario_module_collides_with_discipline_base_module():
         scenarios={"DragBase": _scenario(["drag"])},
     )
     (violation,) = check_module_name_collisions(parsed)
-    assert "drag_base.py" in violation
-    assert "'Drag'" in violation
-    assert "'DragBase'" in violation
+    assert "drag_base.py" in violation.message
+    assert "'Drag'" in violation.message
+    assert "'DragBase'" in violation.message
 
 
 def test_scenario_named_variables_collides_with_variables_module():
@@ -365,7 +377,7 @@ def test_scenario_named_variables_collides_with_variables_module():
         scenarios={"Variables": _scenario(["d"])},
     )
     (violation,) = check_module_name_collisions(parsed)
-    assert "variables.py" in violation
+    assert "variables.py" in violation.message
 
 
 def test_same_class_name_is_left_to_the_class_name_check():
@@ -392,9 +404,9 @@ def test_scenario_variable_hiding_a_constructor_is_rejected():
         },
     )
     (violation,) = check_executor_name_collisions(parsed)
-    assert "'ConstructRoot'" in violation
-    assert "'Root'" in violation
-    assert "construct_root" in violation
+    assert "'ConstructRoot'" in violation.message
+    assert "'Root'" in violation.message
+    assert "construct_root" in violation.message
 
 
 def test_scenarios_sharing_an_executor_variable_are_rejected():
@@ -404,9 +416,9 @@ def test_scenarios_sharing_an_executor_variable_are_rejected():
         scenarios={"X": _scenario(["XFormulation"]), "XFormulation": _scenario(["d"])},
     )
     (violation,) = check_executor_name_collisions(parsed)
-    assert "'X'" in violation
-    assert "'XFormulation'" in violation
-    assert "x_formulation" in violation
+    assert "'X'" in violation.message
+    assert "'XFormulation'" in violation.message
+    assert "x_formulation" in violation.message
 
 
 def test_distinct_executor_names_pass():
@@ -429,8 +441,10 @@ def test_discipline_name_collision():
         }
     )
     violations = check_normalized_name_collisions(parsed)
-    assert any("Discipline" in v for v in violations)
-    assert any("my_disc" in v or "my disc" in v for v in violations)
+    assert any("Discipline" in v.message for v in violations)
+    assert [(v.code, v.loc) for v in violations] == [
+        (DiagnosticCode.NAME_COLLISION, 'disciplines."my disc"')
+    ]
 
 
 def test_variable_name_collision():
@@ -440,7 +454,7 @@ def test_variable_name_collision():
         variables=[_var("my var"), _var("my_var")],
     )
     violations = check_normalized_name_collisions(parsed)
-    assert any("Variable" in v for v in violations)
+    assert any("Variable" in v.message for v in violations)
 
 
 def test_no_name_collisions():
@@ -497,9 +511,11 @@ def test_root_scenario_may_have_several_objectives():
 def test_sub_scenario_with_several_objectives_is_invalid():
     violations = check_sub_scenario_single_objective(_nested(["y", "w"]))
     assert violations == [
-        (
+        Diagnostic(
+            DiagnosticCode.MULTI_OBJECTIVE_SUB_SCENARIO,
             "Scenario 'sub' is a sub-scenario with 2 objectives; only a root "
-            "scenario can have more than one objective."
+            "scenario can have more than one objective.",
+            loc="scenarios.sub.objectives",
         )
     ]
 
@@ -507,9 +523,11 @@ def test_sub_scenario_with_several_objectives_is_invalid():
 def test_sub_scenario_with_vector_objective_is_invalid():
     violations = check_sub_scenario_single_objective(_nested(["y"], y_dimension=3))
     assert violations == [
-        (
+        Diagnostic(
+            DiagnosticCode.MULTI_OBJECTIVE_SUB_SCENARIO,
             "Scenario 'sub' is a sub-scenario whose objective 'y' has dimension 3; "
-            "only a root scenario can have a vector objective."
+            "only a root scenario can have a vector objective.",
+            loc="scenarios.sub.objectives[0].variable",
         )
     ]
 
@@ -548,7 +566,11 @@ def test_every_objective_reference_is_checked():
         },
     )
     assert check_variable_refs(parsed) == [
-        "Scenario 's' references unknown variable 'yy' (did you mean 'y'?)"
+        Diagnostic(
+            DiagnosticCode.UNKNOWN_VARIABLE,
+            "Scenario 's' references unknown variable 'yy' (did you mean 'y'?)",
+            loc="scenarios.s.objectives[1].variable",
+        )
     ]
 
 
@@ -566,7 +588,7 @@ def test_orphan_variable_detected():
         variables=[_var("x"), _var("y"), _var("orphan")],
     )
     violations = check_orphan_variables(parsed)
-    assert any("orphan" in v for v in violations)
+    assert any("orphan" in v.message for v in violations)
 
 
 def test_no_orphan_when_used_as_design_var():
@@ -645,8 +667,8 @@ def test_no_orphans_when_all_referenced():
 def test_discipline_no_inputs_is_error():
     parsed = _make(disciplines={"sink": _disc(inputs=[], outputs=["f"])})
     violations = check_discipline_inputs(parsed)
-    assert any("sink" in v for v in violations)
-    assert any("input" in v.lower() for v in violations)
+    assert any("sink" in v.message for v in violations)
+    assert any("input" in v.message.lower() for v in violations)
 
 
 def test_discipline_with_inputs_ok():
@@ -660,8 +682,8 @@ def test_discipline_with_inputs_ok():
 def test_discipline_no_outputs_is_warning():
     parsed = _make(disciplines={"source": _disc(inputs=["x"], outputs=[])})
     warnings = check_discipline_outputs(parsed)
-    assert any("source" in w for w in warnings)
-    assert any("output" in w.lower() for w in warnings)
+    assert any("source" in w.message for w in warnings)
+    assert any("output" in w.message.lower() for w in warnings)
 
 
 def test_discipline_with_outputs_no_warning():
@@ -678,8 +700,8 @@ def test_run_all_discipline_no_outputs_is_warning_not_error():
         variables=[_var("x"), _var("y")],
     )
     errors, warnings = run_all(parsed)
-    assert not any("sink" in e for e in errors)
-    assert any("sink" in w for w in warnings)
+    assert not any("sink" in e.message for e in errors)
+    assert any("sink" in w.message for w in warnings)
 
 
 def test_valid_toml_with_warning_returns_non_empty_warnings(tmp_path):
@@ -696,7 +718,7 @@ def test_valid_toml_with_warning_returns_non_empty_warnings(tmp_path):
     result = validate_toml(p)
     assert isinstance(result, ValidationResult)
     assert result.problem is not None
-    assert any("sink" in w for w in result.warnings)
+    assert any("sink" in w.message for w in result.warnings)
 
 
 # -- check_design_variable_not_output -----------------------------------------
@@ -717,9 +739,9 @@ def test_design_var_is_discipline_output_error():
         },
     )
     violations = check_design_variable_not_output(parsed)
-    assert any("x" in v for v in violations)
-    assert any("d" in v for v in violations)
-    assert any("s" in v for v in violations)
+    assert any("x" in v.message for v in violations)
+    assert any("d" in v.message for v in violations)
+    assert any("s" in v.message for v in violations)
 
 
 def test_design_var_not_discipline_output_ok():
@@ -753,28 +775,26 @@ def test_discipline_and_scenario_names_without_letters_rejected():
     parsed = _make(disciplines={"-": _disc()}, scenarios={"__": _scenario(["-"])})
     errors = check_generatable_names(parsed)
     assert len(errors) == 2
-    assert "Discipline name '-'" in errors[0]
-    assert "Scenario name '__'" in errors[1]
+    assert "Discipline name '-'" in errors[0].message
+    assert "Scenario name '__'" in errors[1].message
 
 
 def test_variable_name_without_letters_rejected():
     errors = check_generatable_names(_make(variables=[_var("_")]))
     assert len(errors) == 1
-    assert "Variable name '_' has no letters or digits" in errors[0]
+    assert "Variable name '_' has no letters or digits" in errors[0].message
 
 
 def test_variable_name_starting_with_digit_rejected():
     errors = check_generatable_names(_make(variables=[_var("2nd stage")]))
     assert len(errors) == 1
-    assert "starts with a digit" in errors[0]
+    assert "starts with a digit" in errors[0].message
 
 
-def test_variable_name_used_by_io_classes_rejected():
-    errors = check_generatable_names(
-        _make(variables=[_var("Self"), _var("super"), _var("from dict")])
-    )
-    assert len(errors) == 3
-    assert all("IO classes already use" in e for e in errors)
+def test_variable_name_read_by_the_grammars_rejected():
+    errors = check_generatable_names(_make(variables=[_var("np"), _var("str")]))
+    assert len(errors) == 2
+    assert all("grammar or IO classes already use" in e.message for e in errors)
 
 
 def test_variable_name_clashing_with_base_model_rejected():
@@ -789,7 +809,7 @@ def test_variable_name_clashing_with_base_model_rejected():
         )
     )
     assert len(errors) == 4
-    assert all("BaseModel" in e for e in errors)
+    assert all("BaseModel" in e.message for e in errors)
 
 
 def test_run_all_reports_ungeneratable_names_alone():
@@ -797,7 +817,7 @@ def test_run_all_reports_ungeneratable_names_alone():
     parsed = _make(disciplines={"-": _disc()}, variables=[_var("x")])
     errors, warnings = run_all(parsed)
     assert len(errors) == 1
-    assert "Discipline name '-'" in errors[0]
+    assert "Discipline name '-'" in errors[0].message
     assert warnings == []
 
 
@@ -815,13 +835,13 @@ def test_run_all_returns_errors_and_warnings():
         },  # ghost missing
     )
     errors, _ = run_all(parsed)
-    assert any("duty_cycle" in v for v in errors)
-    assert any("ghost" in v for v in errors)
+    assert any("duty_cycle" in v.message for v in errors)
+    assert any("ghost" in v.message for v in errors)
 
 
 def test_run_all_includes_sub_scenario_objective_violations():
     errors, _ = run_all(_nested(["y", "w"]))
-    assert any("only a root scenario" in e for e in errors)
+    assert any("only a root scenario" in e.message for e in errors)
 
 
 # -- check_missing_units ------------------------------------------------------
@@ -843,8 +863,8 @@ def test_check_missing_units_warns_when_unit_is_none():
     )
     warnings = check_missing_units(parsed)
     assert len(warnings) == 1
-    assert "x" in warnings[0]
-    assert "unit" in warnings[0]
+    assert "x" in warnings[0].message
+    assert "unit" in warnings[0].message
 
 
 def test_check_missing_units_empty_string_suppresses_warning():
@@ -863,8 +883,8 @@ def test_run_all_missing_unit_goes_to_warnings_not_errors():
         variables=[v, _var("y")],
     )
     errors, warnings = run_all(parsed)
-    assert not any("unit" in e for e in errors)
-    assert any("unit" in w for w in warnings)
+    assert not any("unit" in e.message for e in errors)
+    assert any("unit" in w.message for w in warnings)
 
 
 # -- check_equal_bounds ---------------------------------------------------------
@@ -874,8 +894,8 @@ def test_equal_bounds_warn():
     parsed = _make(variables=[_var("x", lower_bound=1.0, upper_bound=1.0)])
     warnings = check_equal_bounds(parsed)
     assert len(warnings) == 1
-    assert "'x'" in warnings[0]
-    assert "constant" in warnings[0]
+    assert "'x'" in warnings[0].message
+    assert "constant" in warnings[0].message
 
 
 def test_one_pinned_component_warns():
@@ -910,8 +930,8 @@ def test_run_all_reports_equal_bounds_as_a_warning():
         variables=[_var("x", lower_bound=1.0, upper_bound=1.0), _var("y")],
     )
     errors, warnings = run_all(parsed)
-    assert not any("equals upper_bound" in e for e in errors)
-    assert any("equals upper_bound" in w for w in warnings)
+    assert not any("equals upper_bound" in e.message for e in errors)
+    assert any("equals upper_bound" in w.message for w in warnings)
 
 
 # -- assert_supported: nesting depth --------------------------------------------
@@ -942,13 +962,219 @@ def test_nesting_two_levels_deep_is_not_supported():
 # -- assert_supported: variable types --------------------------------------------
 
 
-@pytest.mark.parametrize("data_type", ["discrete", "categorical", "catalog", "random"])
+@pytest.mark.parametrize("data_type", ["discrete", "catalog", "random"])
 def test_variable_type_gantry_cannot_generate_is_not_supported(data_type):
     parsed = _make(variables=[_var("x", data_type=data_type)])
     with pytest.raises(NotImplementedError, match=f"data_type '{data_type}'"):
         assert_supported(parsed)
 
 
-@pytest.mark.parametrize("data_type", ["real", "integer"])
+@pytest.mark.parametrize("data_type", ["real", "integer", "categorical"])
 def test_variable_type_gantry_generates_is_supported(data_type):
     assert_supported(_make(variables=[_var("x", data_type=data_type)]))
+
+
+# -- categorical variables --------------------------------------------------------
+
+
+def _categorical(name="m", **settings):
+    fields = {"categories": ["a", "b"], "default_value": "a"} | settings
+    return TomlVariable(name=name, unit="", data_type="categorical", **fields)
+
+
+def test_valid_categorical_variable_passes():
+    assert check_variable_type_settings(_make(variables=[_categorical()])) == []
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        ({"categories": None}, "needs a non-empty categories list"),
+        ({"categories": []}, "needs a non-empty categories list"),
+        ({"categories": ["a", "a"]}, "duplicates"),
+        ({"dimension": 2}, "has dimension 1"),
+        ({"lower_bound": 0.0}, "takes no bounds"),
+        ({"upper_bound": 1.0}, "takes no bounds"),
+        ({"default_value": "c"}, "is not one of the categories"),
+        ({"default_value": 1.0}, "must be one of the categories"),
+    ],
+)
+def test_invalid_categorical_settings_rejected(settings, message):
+    errors = check_variable_type_settings(_make(variables=[_categorical(**settings)]))
+    assert len(errors) == 1
+    assert message in errors[0].message
+
+
+def test_categories_on_a_numeric_variable_rejected():
+    var = TomlVariable(name="x", unit="m", categories=["a"])
+    errors = check_variable_type_settings(_make(variables=[var]))
+    assert [e.message for e in errors] == [
+        "Variable 'x': categories only apply to data_type 'categorical', not 'real'."
+    ]
+
+
+def test_string_default_on_a_numeric_variable_rejected():
+    var = TomlVariable(name="x", unit="m", default_value="a")
+    errors = check_variable_type_settings(_make(variables=[var]))
+    assert len(errors) == 1
+    assert "only a categorical variable takes" in errors[0].message
+
+
+@pytest.mark.parametrize("role", ["objective", "constraint", "observable"])
+def test_categorical_objective_constraint_or_observable_rejected(role):
+    scenario = TomlScenario(
+        design_variables=["m"],
+        disciplines=["d"],
+        objectives=[TomlObjective(variable="m" if role == "objective" else "y")],
+        constraints=[TomlConstraint(variable="m")] if role == "constraint" else [],
+        observables=["m"] if role == "observable" else [],
+    )
+    errors = check_categorical_scenario_roles(
+        _make(variables=[_categorical()], scenarios={"s": scenario})
+    )
+    message = (
+        f"Scenario 's': {role} 'm' is categorical; only design variables and "
+        "couplings can be categorical."
+    )
+    assert [e.message for e in errors] == [message]
+
+
+def test_categorical_design_variable_and_coupling_pass():
+    scenario = TomlScenario(
+        design_variables=["m"],
+        disciplines=["d"],
+        objectives=[TomlObjective(variable="y")],
+    )
+    assert (
+        check_categorical_scenario_roles(
+            _make(variables=[_categorical()], scenarios={"s": scenario})
+        )
+        == []
+    )
+
+
+def _categorical_scenario(*design_variables):
+    return TomlScenario(
+        design_variables=list(design_variables),
+        disciplines=["d"],
+        objectives=[TomlObjective(variable="y")],
+    )
+
+
+def test_categorical_design_variable_needs_no_default():
+    parsed = _make(
+        variables=[_categorical(default_value=None)],
+        scenarios={"s": _categorical_scenario("m")},
+    )
+    assert check_design_variable_has_default(parsed) == []
+
+
+def test_unbounded_design_variable_next_to_a_categorical_one_warns():
+    parsed = _make(
+        variables=[_categorical(), _var("x"), _var("b", lower_bound=0, upper_bound=1)],
+        scenarios={"s": _categorical_scenario("m", "x", "b")},
+    )
+    warnings = check_categorical_scenario_bounds(parsed)
+    assert len(warnings) == 1
+    assert "['x']" in warnings[0].message
+
+
+def test_unbounded_design_variable_without_a_categorical_one_passes():
+    parsed = _make(variables=[_var("x")], scenarios={"s": _categorical_scenario("x")})
+    assert check_categorical_scenario_bounds(parsed) == []
+
+
+@pytest.mark.parametrize(
+    ("objectives", "dimension", "rejected"),
+    [(["y"], 1, False), (["y", "z"], 1, True), (["y"], 2, True)],
+)
+def test_categorical_design_variable_needs_a_single_scalar_objective(
+    objectives, dimension, rejected
+):
+    scenario = TomlScenario(
+        design_variables=["m"],
+        disciplines=["d"],
+        objectives=[TomlObjective(variable=name) for name in objectives],
+    )
+    parsed = _make(
+        variables=[_categorical(), _var("y", dimension=dimension), _var("z")],
+        scenarios={"s": scenario},
+    )
+    errors = check_categorical_single_objective(parsed)
+    assert bool(errors) is rejected
+
+
+def test_run_all_reports_a_reference_without_letters_alone():
+    parsed = _make(
+        disciplines={"d": _disc(inputs=["x"], outputs=["y"])},
+        variables=[_var("x"), _var("y")],
+        scenarios={
+            "s": TomlScenario(
+                design_variables=["x"],
+                disciplines=["d", "--"],
+                objectives=[TomlObjective(variable="y")],
+            )
+        },
+    )
+    errors, _ = run_all(parsed)
+    assert [(e.code, e.loc) for e in errors] == [
+        (DiagnosticCode.UNKNOWN_DISCIPLINE, "scenarios.s.disciplines[1]")
+    ]
+
+
+def test_categorical_checks_report_their_codes_and_locations():
+    scenario = TomlScenario(
+        design_variables=["m", "x"],
+        disciplines=["d"],
+        objectives=[TomlObjective(variable="y"), TomlObjective(variable="m")],
+    )
+    parsed = _make(
+        variables=[_categorical(lower_bound=0.0), _var("x"), _var("y")],
+        scenarios={"s": scenario},
+    )
+    found = [
+        (d.code, d.loc)
+        for check in (
+            check_variable_type_settings,
+            check_categorical_scenario_roles,
+            check_categorical_single_objective,
+            check_categorical_scenario_bounds,
+        )
+        for d in check(parsed)
+    ]
+    assert found == [
+        (DiagnosticCode.INVALID_VARIABLE_SETTINGS, "variables[0].lower_bound"),
+        (DiagnosticCode.CATEGORICAL_NOT_ALLOWED, "scenarios.s.objectives[1].variable"),
+        (DiagnosticCode.CATEGORICAL_MULTI_OBJECTIVE, "scenarios.s.objectives"),
+        (DiagnosticCode.UNBOUNDED_DOE_VARIABLE, "scenarios.s.design_variables"),
+    ]
+
+
+def test_category_ending_with_nul_rejected():
+    errors = check_variable_type_settings(
+        _make(variables=[_categorical(categories=["a", "a\0"])])
+    )
+    assert len(errors) == 1
+    assert "NUL" in errors[0].message
+
+
+@pytest.mark.parametrize(
+    ("lower", "upper", "warns"),
+    [
+        (0.0, 1.0, False),
+        (float("-inf"), 1.0, True),
+        (0.0, float("inf"), True),
+        ([0.0, float("-inf")], 1.0, True),
+    ],
+)
+def test_infinite_bound_next_to_a_categorical_design_variable_warns(
+    lower, upper, warns
+):
+    parsed = _make(
+        variables=[
+            _categorical(),
+            _var("x", dimension=2, lower_bound=lower, upper_bound=upper),
+        ],
+        scenarios={"s": _categorical_scenario("m", "x")},
+    )
+    assert bool(check_categorical_scenario_bounds(parsed)) is warns

@@ -13,7 +13,7 @@ from {{ lib_package }}.variables import Var
 
 class {{ discipline_name }}({{ discipline_name }}Base):
     def _run(self, input_data: StrKeyMapping) -> StrKeyMapping:
-        inputs = {{ discipline_name }}Inputs.from_dict(input_data)
+        inputs = {{ discipline_name }}Inputs(**input_data)
 
         # TODO(gantry): begin compute. Replace this block with your analysis.
         # Access input variables via the 'inputs' object, e.g.:
@@ -23,7 +23,7 @@ class {{ discipline_name }}({{ discipline_name }}Base):
 
         # Replace with actual computation
 {%- for output in outputs %}
-        out{{ loop.index }} = np.zeros({{ output.dimension }})
+        out{{ loop.index }} = {{ output.placeholder }}
 {%- endfor %}
 
         # Gather outputs into the 'outputs' object
@@ -34,13 +34,13 @@ class {{ discipline_name }}({{ discipline_name }}Base):
         )
         raise NotImplementedError
         # TODO(gantry): end compute
-        return outputs
+        return vars(outputs)
 
 
     def _compute_jacobian(
         self, input_names: Iterable[str] = (), output_names: Iterable[str] = ()
     ) -> None:
-        inputs = {{ discipline_name }}Inputs.from_dict(self.io.input_data)
+        inputs = {{ discipline_name }}Inputs(**self.io.get_input_data(with_namespaces=False))
         _ = self._init_jacobian(input_names, output_names)
 
         # TODO(gantry): begin jacobian. Optional: write analytic derivatives here.
@@ -52,8 +52,8 @@ class {{ discipline_name }}({{ discipline_name }}Base):
 {%- endfor %}
 
         # One block per (output, input) pair, shaped (output size, input size).
-{%- for output in outputs %}
-{%- for input in inputs %}
+{%- for output in outputs if output.differentiable %}
+{%- for input in inputs if input.differentiable %}
         # d {{ output.name }} / d {{ input.name }}
         self.jac[Var.{{ output.name|upper }}][Var.{{ input.name|upper }}] = np.zeros(({{ output.dimension }}, {{ input.dimension }}))
 {%- endfor %}

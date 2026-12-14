@@ -8,13 +8,16 @@ from gemseo_gantry.reserved_names import (
 )
 
 
-def test_template_names_come_from_the_io_classes():
-    assert {"self", "super", "from_dict"} <= template_reserved_names()
+def test_names_a_categorical_annotation_reads_are_reserved():
+    # A ``str`` input with a default shadows the builtin for a later
+    # categorical field's ``str`` annotation.
+    assert "str" in template_reserved_names()
 
 
 def test_template_names_leave_out_names_a_field_can_take():
-    # Parameters of other methods and names read inside nested scopes are safe.
-    assert not {"cls", "d", "cast"} & template_reserved_names()
+    # The IO dataclasses have no methods of their own, and names read inside
+    # nested scopes (the default factories' lambdas) are safe.
+    assert not {"self", "super", "cls", "cast"} & template_reserved_names()
 
 
 def test_names_integer_annotations_read_are_reserved():

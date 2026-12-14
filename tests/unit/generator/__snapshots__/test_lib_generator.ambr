@@ -214,14 +214,11 @@
   '''
   from __future__ import annotations
   
-  from collections.abc import Mapping
   from dataclasses import dataclass
   from pathlib import Path
   
   import numpy as np
   from numpy.typing import NDArray
-  
-  from .variables import Var
   
   GRAMMAR_DIR = Path(__file__).parent
   DISCIPLINE_NAME = "Sellar1"
@@ -229,29 +226,24 @@
   
   @dataclass
   class Sellar1Inputs:
+      """The inputs of Sellar1, as typed fields.
+  
+      Build it from the input data with ``Sellar1Inputs(**input_data)``.
+      """
+  
       x_1: NDArray[np.floating]
       z: NDArray[np.floating]
       y_2: NDArray[np.floating]
   
-      @classmethod
-      def from_dict(cls, d: Mapping[str, NDArray[np.floating]]) -> Sellar1Inputs:
-          return cls(
-              x_1=d[Var.X_1],
-              z=d[Var.Z],
-              y_2=d[Var.Y_2],
-          )
   
+  @dataclass
+  class Sellar1Outputs:
+      """The outputs of Sellar1, as typed fields.
   
-  class Sellar1Outputs(dict[str, NDArray[np.floating]]):
-      def __init__(
-          self,
-          y_1: NDArray[np.floating],
-      ):
-          super().__init__(
-              {
-                  Var.Y_1: y_1,
-              }
-          )
+      Return them from ``_run`` as ``vars(outputs)``.
+      """
+  
+      y_1: NDArray[np.floating]
   
   '''
 # ---
@@ -259,14 +251,11 @@
   '''
   from __future__ import annotations
   
-  from collections.abc import Mapping
   from dataclasses import dataclass
   from pathlib import Path
   
   import numpy as np
   from numpy.typing import NDArray
-  
-  from .variables import Var
   
   GRAMMAR_DIR = Path(__file__).parent
   DISCIPLINE_NAME = "Sellar2"
@@ -274,27 +263,23 @@
   
   @dataclass
   class Sellar2Inputs:
+      """The inputs of Sellar2, as typed fields.
+  
+      Build it from the input data with ``Sellar2Inputs(**input_data)``.
+      """
+  
       z: NDArray[np.floating]
       y_1: NDArray[np.floating]
   
-      @classmethod
-      def from_dict(cls, d: Mapping[str, NDArray[np.floating]]) -> Sellar2Inputs:
-          return cls(
-              z=d[Var.Z],
-              y_1=d[Var.Y_1],
-          )
   
+  @dataclass
+  class Sellar2Outputs:
+      """The outputs of Sellar2, as typed fields.
   
-  class Sellar2Outputs(dict[str, NDArray[np.floating]]):
-      def __init__(
-          self,
-          y_2: NDArray[np.floating],
-      ):
-          super().__init__(
-              {
-                  Var.Y_2: y_2,
-              }
-          )
+      Return them from ``_run`` as ``vars(outputs)``.
+      """
+  
+      y_2: NDArray[np.floating]
   
   '''
 # ---
@@ -302,14 +287,11 @@
   '''
   from __future__ import annotations
   
-  from collections.abc import Mapping
   from dataclasses import dataclass
   from pathlib import Path
   
   import numpy as np
   from numpy.typing import NDArray
-  
-  from .variables import Var
   
   GRAMMAR_DIR = Path(__file__).parent
   DISCIPLINE_NAME = "SellarSystem"
@@ -317,35 +299,27 @@
   
   @dataclass
   class SellarSystemInputs:
+      """The inputs of SellarSystem, as typed fields.
+  
+      Build it from the input data with ``SellarSystemInputs(**input_data)``.
+      """
+  
       x_1: NDArray[np.floating]
       z: NDArray[np.floating]
       y_1: NDArray[np.floating]
       y_2: NDArray[np.floating]
   
-      @classmethod
-      def from_dict(cls, d: Mapping[str, NDArray[np.floating]]) -> SellarSystemInputs:
-          return cls(
-              x_1=d[Var.X_1],
-              z=d[Var.Z],
-              y_1=d[Var.Y_1],
-              y_2=d[Var.Y_2],
-          )
   
+  @dataclass
+  class SellarSystemOutputs:
+      """The outputs of SellarSystem, as typed fields.
   
-  class SellarSystemOutputs(dict[str, NDArray[np.floating]]):
-      def __init__(
-          self,
-          obj: NDArray[np.floating],
-          c_1: NDArray[np.floating],
-          c_2: NDArray[np.floating],
-      ):
-          super().__init__(
-              {
-                  Var.OBJ: obj,
-                  Var.C_1: c_1,
-                  Var.C_2: c_2,
-              }
-          )
+      Return them from ``_run`` as ``vars(outputs)``.
+      """
+  
+      obj: NDArray[np.floating]
+      c_1: NDArray[np.floating]
+      c_2: NDArray[np.floating]
   
   '''
 # ---
