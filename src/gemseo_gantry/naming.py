@@ -1,7 +1,7 @@
 """Names of the files that gantry generates.
 
 Every builder takes the snake_case ``module`` of a discipline or scenario (see
-:func:`gemseo_gantry.parser.utils.snakify`), so ``BeamMass`` gets
+:func:`gemseo_gantry.parser.utils.module_name`), so ``BeamMass`` gets
 ``beam_mass_io.py`` and so on. Generation and validation both use these
 builders, so the check for two names that map to the same file can't drift from
 what gets written.

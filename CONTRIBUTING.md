@@ -46,6 +46,10 @@ Prefer a library's idiomatic, "with-the-grain" approach over a custom one, even 
 
 For GEMSEO, check the [documented API](https://gemseo.readthedocs.io/) first, and fall back to the installed source (`uv run python -c "import gemseo; print(gemseo.__file__)"`) for version-exact or internal-API behaviour.
 
+### Design decisions
+
+Lasting design decisions are recorded as Architecture Decision Records in [`docs/adr/`](docs/adr/README.md). Read the ones that cover what you're changing first. Write a new ADR, in the same pull request, when your change settles a question that constrains later features or that someone is likely to propose undoing. To change a decision, add an ADR that supersedes the old one instead of editing it. Tool configuration choices don't need one; they get a comment next to the setting, as above.
+
 ### Code quality
 
 Write for maintainability and refactorability. Assume some future change you can't predict yet will build on what you write now. Clear boundaries and well-named seams make that change cheap.
