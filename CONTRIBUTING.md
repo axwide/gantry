@@ -22,6 +22,13 @@ uv run basedpyright src/                # type check
 uv run pytest                           # tests (with a 90% coverage floor)
 ```
 
+Tests are grouped by kind:
+
+- `tests/unit/` mirrors `src/gemseo_gantry/` and holds fast, in-process tests: no subprocess and no optimization run. The pre-commit hook runs this folder.
+- `tests/integration/` drives the CLI through `CliRunner` and imports generated code in-process.
+- `tests/e2e/` runs generated scripts in a subprocess and checks optimization results. These are the slow ones.
+- `tests/property/` holds the Hypothesis property tests, and `tests/fixtures/` the problem TOMLs and solved examples they share.
+
 The pre-commit hooks run file-hygiene checks (whitespace, TOML/YAML/JSON syntax, merge markers, large files, private keys), ruff, basedpyright and the unit tests (`tests/unit/`) on every commit. Generated-code output is covered by snapshot tests ([syrupy](https://github.com/syrupy-project/syrupy)); after an intentional change to a template, update the snapshots with `uv run pytest --snapshot-update` and review the diff.
 
 ## Conventions
