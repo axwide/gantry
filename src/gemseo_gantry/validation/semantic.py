@@ -15,6 +15,7 @@ default values and whether an objective is an output, is left to
 from __future__ import annotations
 
 import difflib
+import math
 from collections.abc import Iterable
 
 from slugify import slugify
@@ -31,7 +32,7 @@ from ..naming import (
     executor_variables,
     lib_modules,
 )
-from ..parser.toml_data_model import TomlProblemDefinition
+from ..parser.toml_data_model import TomlProblemDefinition, TomlVariable
 from ..parser.utils import pascalify, sanitize_identifier, snakify
 from ..reserved_names import (
     PYDANTIC_PROTECTED_PREFIXES,
@@ -597,6 +598,7 @@ def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnost
     errors: list[Diagnostic] = []
 
     def error(index: int, key: str, message: str) -> None:
+        """Record an error about the setting ``key`` of variable ``index``."""
         errors.append(
             Diagnostic(
                 DiagnosticCode.INVALID_VARIABLE_SETTINGS,
@@ -631,6 +633,14 @@ def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnost
             )
         elif len(set(var.categories)) != len(var.categories):
             error(index, "categories", f"{where}: categories contain duplicates.")
+        elif any(label.endswith("\0") for label in var.categories):
+            # GEMSEO stores the labels in a NumPy string array, which drops
+            # trailing NUL characters, so such a label would turn into another.
+            error(
+                index,
+                "categories",
+                f"{where}: a category ends with a NUL character, which GEMSEO drops.",
+            )
         if var.dimension != 1:
             error(
                 index,
@@ -662,6 +672,7 @@ def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnost
 
 
 def _categorical_names(parsed: TomlProblemDefinition) -> set[str]:
+    """Return the names of the categorical variables."""
     return {v.name for v in parsed.variables if v.data_type == DataType.CATEGORICAL}
 
 
@@ -736,6 +747,16 @@ def check_categorical_single_objective(
     return errors
 
 
+def _is_unbounded(var: TomlVariable) -> bool:
+    """Return whether a component of a numeric variable lacks a finite bound."""
+    for bound in (var.lower_bound, var.upper_bound):
+        if bound is None:
+            return True
+        if not all(math.isfinite(b) for b in _per_component(bound, var.dimension)):
+            return True
+    return False
+
+
 def check_categorical_scenario_bounds(
     parsed: TomlProblemDefinition,
 ) -> list[Diagnostic]:
@@ -754,8 +775,7 @@ def check_categorical_scenario_bounds(
         unbounded = [
             v.name
             for v in variables
-            if v.data_type != DataType.CATEGORICAL
-            and (v.lower_bound is None or v.upper_bound is None)
+            if v.data_type != DataType.CATEGORICAL and _is_unbounded(v)
         ]
         if unbounded:
             warnings.append(

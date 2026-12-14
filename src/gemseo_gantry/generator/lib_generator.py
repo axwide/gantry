@@ -242,7 +242,7 @@ def _grammar_field_args(var: Variable, with_default: bool) -> list[str]:
     args: list[str] = []
     description = _display_description(var.description, var.unit)
     if description:
-        args.append(f'description="{description}"')
+        args.append(f"description={description!r}")
     if not with_default or var.default_value is None:
         return args
     if isinstance(var.default_value, str):

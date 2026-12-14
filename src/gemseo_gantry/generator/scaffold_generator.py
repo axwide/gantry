@@ -508,14 +508,25 @@ def generate_postprocess_script(
             continue
 
         # GEMSEO's history plots need numeric design variables, so a sampled
-        # categorical design space gets a scatter plot matrix instead.
+        # categorical design space gets a scatter plot matrix instead. It plots
+        # only the design variables by default and can't plot a label, so it's
+        # given the numeric design variables and the objectives.
         is_doe = _placeholder_algorithm(problem, scenario, is_root=True).is_doe
+        plotted: list[str] | None = None
+        if is_doe:
+            var_map = {var.name: var for var in problem.variables}
+            plotted = [
+                name
+                for name in scenario.design_variables
+                if var_map[name].data_type is not DataType.CATEGORICAL
+            ] + [objective.variable for objective in scenario.objectives]
         content = template.render(
             scenario_module=scenario.module,
             results_filename=results_filename(scenario.module),
             post_settings="ScatterPlotMatrix_Settings"
             if is_doe
             else "OptHistoryView_Settings",
+            plotted=plotted,
         )
         content = _format_code(content)
         out.append(

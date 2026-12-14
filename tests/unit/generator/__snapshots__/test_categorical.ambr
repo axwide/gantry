@@ -223,7 +223,10 @@
   # TODO(gantry): placeholder post-processing
   OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
   post = execute_post(
-      problem, settings_model=ScatterPlotMatrix_Settings(directory_path=OUTPUT_DIR)
+      problem,
+      settings_model=ScatterPlotMatrix_Settings(
+          directory_path=OUTPUT_DIR, variable_names=["thickness", "cost"]
+      ),
   )
   
   '''

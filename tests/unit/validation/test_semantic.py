@@ -1148,3 +1148,33 @@ def test_categorical_checks_report_their_codes_and_locations():
         (DiagnosticCode.CATEGORICAL_MULTI_OBJECTIVE, "scenarios.s.objectives"),
         (DiagnosticCode.UNBOUNDED_DOE_VARIABLE, "scenarios.s.design_variables"),
     ]
+
+
+def test_category_ending_with_nul_rejected():
+    errors = check_variable_type_settings(
+        _make(variables=[_categorical(categories=["a", "a\0"])])
+    )
+    assert len(errors) == 1
+    assert "NUL" in errors[0].message
+
+
+@pytest.mark.parametrize(
+    ("lower", "upper", "warns"),
+    [
+        (0.0, 1.0, False),
+        (float("-inf"), 1.0, True),
+        (0.0, float("inf"), True),
+        ([0.0, float("-inf")], 1.0, True),
+    ],
+)
+def test_infinite_bound_next_to_a_categorical_design_variable_warns(
+    lower, upper, warns
+):
+    parsed = _make(
+        variables=[
+            _categorical(),
+            _var("x", dimension=2, lower_bound=lower, upper_bound=upper),
+        ],
+        scenarios={"s": _categorical_scenario("m", "x")},
+    )
+    assert bool(check_categorical_scenario_bounds(parsed)) is warns

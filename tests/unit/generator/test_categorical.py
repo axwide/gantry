@@ -119,3 +119,37 @@ def test_placeholder_algorithm(sub_type, root_type, objective_dimension, expecte
         described(_placeholder_algorithm(problem, root, is_root=True)),
     )
     assert got == expected
+
+
+def test_description_with_quotes_and_backslashes_stays_a_string(tmp_path):
+    """A description is written as a Python string literal, however it's spelled."""
+    import ast
+
+    from gemseo_gantry.generator.lib_generator import generate_discipline_grammars
+    from gemseo_gantry.parser.toml_parser import parse_toml
+
+    problem = parse_toml(_TOML_PATH)
+    description = 'Choose "steel" or \\ "wood"\nnext'
+    problem.variables[0].description = description
+    generate_discipline_grammars(problem, tmp_path)
+
+    tree = ast.parse((tmp_path / "material_selector_grammar.py").read_text())
+    descriptions = [
+        node.value.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.keyword)
+        and node.arg == "description"
+        and isinstance(node.value, ast.Constant)
+    ]
+    assert description in descriptions
+
+
+def test_postprocess_plots_numeric_columns_only(tmp_path):
+    """A DOE's scatter plot matrix gets the numeric design variables and objectives."""
+    from gemseo_gantry.generator.scaffold_generator import generate_postprocess_script
+    from gemseo_gantry.parser.toml_parser import parse_toml
+
+    problem = parse_toml(_TOML_PATH)
+    generate_postprocess_script(problem, tmp_path)
+    text = (tmp_path / "postprocess_plate.py").read_text()
+    assert 'variable_names=["thickness", "cost"]' in text
