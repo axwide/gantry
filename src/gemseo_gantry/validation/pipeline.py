@@ -169,9 +169,9 @@ def validate_toml(path: Path) -> ValidationResult:
 
     Raises:
         tomllib.TOMLDecodeError: If the file isn't valid TOML.
-        InvalidProblemError: If the structure doesn't match the schema, or a
-            semantic check fails.
-        NotImplementedError: If the problem uses a feature gantry doesn't support yet.
+        InvalidProblemError: If the structure doesn't match the schema, a
+            semantic check fails, or the problem uses a feature gantry doesn't
+            support yet.
     """
     with path.open("rb") as f:
         raw = tomllib.load(f)

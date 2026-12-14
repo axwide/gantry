@@ -36,10 +36,10 @@ from .references import (
     check_variable_refs,
 )
 from .scenarios import (
-    assert_supported,
     check_nesting_formulation,
     check_root_exists,
     check_sub_scenario_single_objective,
+    check_supported,
 )
 from .variables import (
     check_categorical_scenario_bounds,
@@ -51,7 +51,6 @@ from .variables import (
 )
 
 __all__ = [
-    "assert_supported",
     "check_categorical_scenario_bounds",
     "check_categorical_scenario_roles",
     "check_categorical_single_objective",
@@ -73,6 +72,7 @@ __all__ = [
     "check_root_exists",
     "check_scenario_disciplines",
     "check_sub_scenario_single_objective",
+    "check_supported",
     "check_variable_refs",
     "check_variable_type_settings",
     "resolve",
@@ -91,16 +91,17 @@ def run_all(
 
     Returns:
         The errors and the warnings.
-
-    Raises:
-        NotImplementedError: If the problem uses a feature gantry doesn't support yet.
     """
     # The other checks normalize names, which fails on names that can't become
     # identifiers, so report those alone.
     errors = check_generatable_names(parsed)
     if errors:
         return errors, []
-    assert_supported(parsed)
+    # The checks below, and the GEMSEO build after them, can trip over a
+    # feature gantry doesn't support, so those are reported alone too.
+    errors = check_supported(parsed)
+    if errors:
+        return errors, []
     warnings: list[Diagnostic] = []
     errors.extend(check_duplicate_variable_names(parsed))
     errors.extend(check_double_outputs(parsed))

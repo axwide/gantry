@@ -1,5 +1,4 @@
-import pytest
-
+from gemseo_gantry.diagnostics import DiagnosticCode
 from gemseo_gantry.parser.toml_data_model import TomlProblemDefinition
 from gemseo_gantry.validation import semantic
 
@@ -93,14 +92,18 @@ def test_nesting_with_default_bilevel_bcd_ok():
     assert semantic.check_nesting_formulation(_parsed(data)) == []
 
 
-def test_idf_raises_not_implemented():
+def test_idf_is_reported_unsupported():
     data = _base()
     data["scenarios"]["main"]["formulation"] = "IDF"
-    with pytest.raises(NotImplementedError, match="IDF"):
-        semantic.run_all(_parsed(data))
+    errors, warnings = semantic.run_all(_parsed(data))
+    [diagnostic] = errors
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert "IDF" in diagnostic.message
+    assert diagnostic.loc == "scenarios.main.formulation"
+    assert warnings == []
 
 
-def test_multiple_roots_raises_not_implemented():
+def test_multiple_roots_are_reported_unsupported():
     data = _base()
     data["disciplines"]["disc_b"] = {"inputs": ["x"], "outputs": ["obj2"]}
     data["variables"].append({"name": "obj2", "data_type": "real", "dimension": 1})
@@ -109,11 +112,15 @@ def test_multiple_roots_raises_not_implemented():
         "disciplines": ["disc_b"],
         "objectives": [{"variable": "obj2"}],
     }
-    with pytest.raises(NotImplementedError, match="Multiple root"):
-        semantic.run_all(_parsed(data))
+    errors, warnings = semantic.run_all(_parsed(data))
+    [diagnostic] = errors
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert "Multiple root" in diagnostic.message
+    assert diagnostic.loc is None
+    assert warnings == []
 
 
-def test_discipline_reused_across_scenarios_raises_not_implemented():
+def test_discipline_reused_across_scenarios_is_reported_unsupported():
     data = _base()
     data["variables"].append({"name": "obj2", "data_type": "real", "dimension": 1})
     data["disciplines"]["disc_a"] = {"inputs": ["x"], "outputs": ["obj", "obj2"]}
@@ -128,15 +135,23 @@ def test_discipline_reused_across_scenarios_raises_not_implemented():
         "disciplines": ["disc_a", "Sub"],
         "objectives": [{"variable": "obj2"}],
     }
-    with pytest.raises(NotImplementedError, match="instantiated multiple times"):
-        semantic.run_all(_parsed(data))
+    errors, warnings = semantic.run_all(_parsed(data))
+    [diagnostic] = errors
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert "already used by scenario" in diagnostic.message
+    assert diagnostic.loc == "scenarios.sub.disciplines[0]"
+    assert warnings == []
 
 
-def test_discipline_listed_twice_in_one_scenario_raises_not_implemented():
+def test_discipline_listed_twice_in_one_scenario_is_reported_unsupported():
     data = _base()
     data["scenarios"]["main"]["disciplines"] = ["disc_a", "disc_a"]
-    with pytest.raises(NotImplementedError, match="instantiated multiple times"):
-        semantic.run_all(_parsed(data))
+    errors, warnings = semantic.run_all(_parsed(data))
+    [diagnostic] = errors
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert "already used by scenario" in diagnostic.message
+    assert diagnostic.loc == "scenarios.main.disciplines[1]"
+    assert warnings == []
 
 
 def test_cycle_has_no_root():

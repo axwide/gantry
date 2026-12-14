@@ -278,10 +278,7 @@ def _variable_pieces() -> list[str]:
 def _accepted(raw: dict):
     """Return the built problem if validation accepts ``raw``, else ``None``."""
     parsed = TomlProblemDefinition.model_validate(raw)
-    try:
-        errors, _ = semantic.run_all(parsed)
-    except NotImplementedError:
-        return None
+    errors, _ = semantic.run_all(parsed)
     if errors:
         note(f"rejected: {errors}")
         event("rejected")
