@@ -129,12 +129,6 @@ def run_validate(path: Path) -> ValidateResult:
         return ValidateResult(
             valid=False, file=file, errors=exc.errors, warnings=exc.warnings
         )
-    except NotImplementedError as exc:
-        return ValidateResult(
-            valid=False,
-            file=file,
-            errors=[Diagnostic(DiagnosticCode.UNSUPPORTED, str(exc))],
-        )
 
 
 class _NoOpSpinner:

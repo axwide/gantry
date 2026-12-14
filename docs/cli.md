@@ -74,7 +74,7 @@ The TOML is well-formed but the problem is inconsistent. Gantry's own checks run
 
 | `code` | When |
 |---|---|
-| `unsupported` | The problem is valid but uses a feature gantry doesn't support yet, such as IDF or a discipline used twice in one top-level scenario. Reported alone, without a `loc`. |
+| `unsupported` | The problem is valid but uses a feature gantry doesn't support yet, such as IDF or a discipline used twice in one top-level scenario. Reported without other errors, one per use, at the TOML entry that uses it. |
 
 ### Validation warnings
 

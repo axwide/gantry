@@ -1,5 +1,3 @@
-import pytest
-
 from gemseo_gantry.diagnostics import DiagnosticCode
 from gemseo_gantry.parser.toml_data_model import TomlProblemDefinition
 from gemseo_gantry.validation import semantic
@@ -94,11 +92,15 @@ def test_nesting_with_default_bilevel_bcd_ok():
     assert semantic.check_nesting_formulation(_parsed(data)) == []
 
 
-def test_idf_raises_not_implemented():
+def test_idf_is_reported_unsupported():
     data = _base()
     data["scenarios"]["main"]["formulation"] = "IDF"
-    with pytest.raises(NotImplementedError, match="IDF"):
-        semantic.run_all(_parsed(data))
+    errors, warnings = semantic.run_all(_parsed(data))
+    [diagnostic] = errors
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert "IDF" in diagnostic.message
+    assert diagnostic.loc == "scenarios.main.formulation"
+    assert warnings == []
 
 
 def test_several_roots_are_valid():
@@ -149,7 +151,7 @@ def test_roots_share_a_sub_scenario():
     assert semantic.root_scenario_names(parsed) == ["main", "other"]
 
 
-def test_discipline_reused_across_scenarios_raises_not_implemented():
+def test_discipline_reused_across_scenarios_is_reported_unsupported():
     data = _base()
     data["variables"].append({"name": "obj2", "data_type": "real", "dimension": 1})
     data["disciplines"]["disc_a"] = {"inputs": ["x"], "outputs": ["obj", "obj2"]}
@@ -164,19 +166,23 @@ def test_discipline_reused_across_scenarios_raises_not_implemented():
         "disciplines": ["disc_a", "Sub"],
         "objectives": [{"variable": "obj2"}],
     }
-    with pytest.raises(
-        NotImplementedError, match="used more than once in top-level scenario 'main'"
-    ):
-        semantic.run_all(_parsed(data))
+    errors, warnings = semantic.run_all(_parsed(data))
+    [diagnostic] = errors
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert "already used by scenario" in diagnostic.message
+    assert diagnostic.loc == "scenarios.sub.disciplines[0]"
+    assert warnings == []
 
 
-def test_discipline_listed_twice_in_one_scenario_raises_not_implemented():
+def test_discipline_listed_twice_in_one_scenario_is_reported_unsupported():
     data = _base()
     data["scenarios"]["main"]["disciplines"] = ["disc_a", "disc_a"]
-    with pytest.raises(
-        NotImplementedError, match="used more than once in top-level scenario 'main'"
-    ):
-        semantic.run_all(_parsed(data))
+    errors, warnings = semantic.run_all(_parsed(data))
+    [diagnostic] = errors
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert "already used by scenario" in diagnostic.message
+    assert diagnostic.loc == "scenarios.main.disciplines[1]"
+    assert warnings == []
 
 
 def test_cycle_has_no_root():
@@ -199,3 +205,28 @@ def test_cycle_has_no_root():
     (violation,) = semantic.check_root_exists(_parsed(data))
     assert violation.code is DiagnosticCode.NO_ROOT_SCENARIO
     assert semantic.root_scenario_names(_parsed(data)) == []
+
+
+def test_reuse_inside_a_sub_scenario_shared_by_roots_is_reported_once():
+    data = _base()
+    data["disciplines"]["disc_b"] = {"inputs": ["x"], "outputs": ["obj2"]}
+    data["disciplines"]["disc_c"] = {"inputs": ["x"], "outputs": ["obj3"]}
+    data["variables"] += [
+        {"name": "obj2", "data_type": "real", "dimension": 1},
+        {"name": "obj3", "data_type": "real", "dimension": 1},
+    ]
+    data["scenarios"]["sub"] = {
+        "design_variables": ["x"],
+        "disciplines": ["disc_a", "disc_a"],
+        "objectives": [{"variable": "obj"}],
+    }
+    for name, disc, obj in (("main", "disc_b", "obj2"), ("other", "disc_c", "obj3")):
+        data["scenarios"][name] = {
+            "design_variables": ["x"],
+            "disciplines": [disc, "sub"],
+            "objectives": [{"variable": obj}],
+        }
+    errors, _ = semantic.run_all(_parsed(data))
+    [diagnostic] = errors
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert diagnostic.loc == "scenarios.sub.disciplines[1]"

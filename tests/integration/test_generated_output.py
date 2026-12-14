@@ -397,7 +397,7 @@ def test_generated_lib_basedpyright_clean(tmp_path):
         # gantry build refuses fixtures that fail validation, so skip them.
         try:
             problem = validate_toml(toml_path).problem
-        except (ValueError, NotImplementedError):
+        except ValueError:
             continue
         project_dir = tmp_path / toml_path.stem
         generate_lib(problem, project_dir)
@@ -462,7 +462,7 @@ def test_generated_project_ruff_clean(tmp_path):
     for toml_path in sorted(FIXTURES_DIR.glob("*.toml")):
         try:
             problem = validate_toml(toml_path).problem
-        except (ValueError, NotImplementedError):
+        except ValueError:
             continue
         project_dir = tmp_path / toml_path.stem
         generate_lib(problem, project_dir)

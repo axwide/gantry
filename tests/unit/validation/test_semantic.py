@@ -11,7 +11,6 @@ from gemseo_gantry.parser.toml_data_model import (
     TomlVariable,
 )
 from gemseo_gantry.validation.semantic import (
-    assert_supported,
     check_categorical_scenario_bounds,
     check_categorical_scenario_roles,
     check_categorical_single_objective,
@@ -31,6 +30,7 @@ from gemseo_gantry.validation.semantic import (
     check_root_exists,
     check_scenario_disciplines,
     check_sub_scenario_single_objective,
+    check_supported,
     check_variable_refs,
     check_variable_type_settings,
     run_all,
@@ -300,7 +300,7 @@ def test_sub_scenario_reference_spelled_differently_still_nests():
         },
     )
     assert check_scenario_disciplines(parsed) == []
-    assert_supported(parsed)  # no "multiple root scenarios" error
+    assert check_supported(parsed) == []  # no "multiple root scenarios" error
     assert check_root_exists(parsed) == []
 
 
@@ -958,11 +958,10 @@ def test_run_all_reports_equal_bounds_as_a_warning():
     assert any("equals upper_bound" in w.message for w in warnings)
 
 
-# -- assert_supported: nesting depth --------------------------------------------
+# -- check_supported: nesting depth --------------------------------------------
 
 
 def test_nesting_two_levels_deep_is_not_supported():
-    import pytest
 
     def scenario(*disciplines):
         return TomlScenario(
@@ -979,23 +978,27 @@ def test_nesting_two_levels_deep_is_not_supported():
             "root": scenario("mid"),
         },
     )
-    with pytest.raises(NotImplementedError, match="one level of nesting"):
-        assert_supported(parsed)
+    [diagnostic] = check_supported(parsed)
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert "one level of nesting" in diagnostic.message
+    assert diagnostic.loc == "scenarios.root.disciplines[0]"
 
 
-# -- assert_supported: variable types --------------------------------------------
+# -- check_supported: variable types --------------------------------------------
 
 
 @pytest.mark.parametrize("data_type", ["discrete", "catalog", "random"])
 def test_variable_type_gantry_cannot_generate_is_not_supported(data_type):
     parsed = _make(variables=[_var("x", data_type=data_type)])
-    with pytest.raises(NotImplementedError, match=f"data_type '{data_type}'"):
-        assert_supported(parsed)
+    [diagnostic] = check_supported(parsed)
+    assert diagnostic.code == DiagnosticCode.UNSUPPORTED
+    assert f"data_type '{data_type}'" in diagnostic.message
+    assert diagnostic.loc == "variables[0].data_type"
 
 
 @pytest.mark.parametrize("data_type", ["real", "integer", "categorical"])
 def test_variable_type_gantry_generates_is_supported(data_type):
-    assert_supported(_make(variables=[_var("x", data_type=data_type)]))
+    assert check_supported(_make(variables=[_var("x", data_type=data_type)])) == []
 
 
 # -- categorical variables --------------------------------------------------------

@@ -64,3 +64,4 @@ def test_validate_json_reports_unsupported_features(tmp_path):
     [error] = data["errors"]
     assert error["code"] == "unsupported"
     assert "IDF" in error["message"]
+    assert error["loc"] == "scenarios.my_scenario.formulation"

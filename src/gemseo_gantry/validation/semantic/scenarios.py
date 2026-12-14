@@ -72,25 +72,42 @@ def check_root_exists(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     return []
 
 
-def assert_supported(parsed: TomlProblemDefinition) -> None:
-    """Raise NotImplementedError for recognized-but-unsupported features.
+def check_supported(parsed: TomlProblemDefinition) -> list[Diagnostic]:
+    """Check for valid features that gantry doesn't support yet.
 
-    This runs in the semantic step, before generation. IDF, nesting more than
-    one level deep, a discipline used twice in one top-level scenario and the
-    variable types gantry can't generate yet are valid, recognized inputs that
-    are not yet implemented.
+    IDF, nesting more than one level deep, a discipline used twice in one
+    top-level scenario and the variable types gantry can't generate yet are
+    valid, recognized inputs that aren't implemented. Each use gets its own
+    diagnostic, located at the TOML entry that uses it.
     """
-    for var in parsed.variables:
+    unsupported: list[Diagnostic] = []
+
+    def report(message: str, *loc: str | int) -> None:
+        unsupported.append(
+            Diagnostic(
+                DiagnosticCode.UNSUPPORTED,
+                message,
+                loc=toml_path(*loc),
+            )
+        )
+
+    for index, var in enumerate(parsed.variables):
         if var.data_type not in GENERATABLE_DATA_TYPES:
-            raise NotImplementedError(
+            report(
                 f"Variable {var.name!r}: data_type {var.data_type.value!r} is not "
                 "yet supported; gantry generates only real, integer and categorical "
-                "variables"
+                "variables",
+                "variables",
+                index,
+                "data_type",
             )
     for name, scenario in parsed.scenarios.items():
         if resolve_formulation(parsed, scenario) == FormulationType.IDF:
-            raise NotImplementedError(
-                f"Scenario {name!r}: IDF formulation is not yet supported"
+            report(
+                f"Scenario {name!r}: IDF formulation is not yet supported",
+                "scenarios",
+                name,
+                "formulation",
             )
 
     roots = root_scenario_names(parsed)
@@ -98,37 +115,50 @@ def assert_supported(parsed: TomlProblemDefinition) -> None:
     # GEMSEO 7's bilevel formulations take scenarios one level deep: a scenario
     # nested in a sub-scenario crashes it while it builds the coupling structure.
     for root in roots:
-        for ref in parsed.scenarios[root].disciplines:
+        for index, ref in enumerate(parsed.scenarios[root].disciplines):
             sub = resolve(parsed.scenarios, ref)
             if sub is not None and scenario_has_sub(parsed, parsed.scenarios[sub]):
-                raise NotImplementedError(
+                report(
                     f"Scenario {sub!r} is nested in {root!r} and nests scenarios "
-                    f"itself; only one level of nesting is supported"
+                    f"itself; only one level of nesting is supported",
+                    "scenarios",
+                    root,
+                    "disciplines",
+                    index,
                 )
 
     # Within one top-level scenario, a discipline may be used only once: using
     # it in two of its scenarios (or twice in one) needs namespaces, which
     # gantry doesn't support yet. Separate top-level scenarios can share a
     # discipline, since each executor builds its own instances. Scenario
-    # references (sub-scenarios) are excluded, however they are spelled.
+    # references (sub-scenarios) are excluded, however they are spelled. The
+    # first use is fine, so each later one is reported where it appears; a
+    # sub-scenario shared by several roots is reported once.
+    reported: set[tuple[str, int]] = set()
     for root in roots:
-        used_by: dict[str, list[str]] = {}
-        display: dict[str, str] = {}
+        first_use: dict[str, tuple[str, str]] = {}
         for scenario_name in tree_scenario_names(parsed, root):
-            for disc in parsed.scenarios[scenario_name].disciplines:
+            for index, disc in enumerate(parsed.scenarios[scenario_name].disciplines):
                 if resolve(parsed.scenarios, disc) is not None:
                     continue
                 key = class_name(disc)
-                used_by.setdefault(key, []).append(scenario_name)
-                display.setdefault(key, disc)
-        for key, scenarios in used_by.items():
-            if len(scenarios) > 1:
-                raise NotImplementedError(
-                    f"Discipline {display[key]!r} is used more than once in "
-                    f"top-level scenario {root!r} (by scenarios "
-                    f"{sorted(set(scenarios))}); a discipline may only be used "
-                    f"once per top-level scenario"
+                if key not in first_use:
+                    first_use[key] = (disc, scenario_name)
+                    continue
+                if (scenario_name, index) in reported:
+                    continue
+                reported.add((scenario_name, index))
+                first_disc, first_scenario = first_use[key]
+                report(
+                    f"Discipline {first_disc!r} is already used by scenario "
+                    f"{first_scenario!r} in top-level scenario {root!r}; a "
+                    "discipline may only be used once per top-level scenario",
+                    "scenarios",
+                    scenario_name,
+                    "disciplines",
+                    index,
                 )
+    return unsupported
 
 
 def check_sub_scenario_single_objective(
