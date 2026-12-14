@@ -23,9 +23,24 @@ def test_generate_n2_creates_file(tmp_path, sellar_problem):
 def test_generate_xdsm_creates_file(tmp_path, sellar_problem):
     from gemseo_gantry.diagram import generate_xdsm
 
-    generate_xdsm(sellar_problem, tmp_path)
+    written = generate_xdsm(sellar_problem, tmp_path)
 
-    assert (tmp_path / "xdsm.html").exists()
+    assert written == [tmp_path / "xdsm_sellar.html"]
+    assert written[0].exists()
+
+
+def test_generate_xdsm_draws_each_top_level_scenario(tmp_path):
+    from gemseo_gantry.diagram import generate_xdsm
+    from gemseo_gantry.parser.toml_parser import parse_toml
+
+    problem = parse_toml(FIXTURES_DIR / "sellar_suite.toml")
+    written = generate_xdsm(problem, tmp_path)
+
+    assert written == [
+        tmp_path / "xdsm_sellar.html",
+        tmp_path / "xdsm_sellar_z_only.html",
+    ]
+    assert all(path.exists() for path in written)
 
 
 def test_generate_xdsm_raises_without_scenario(tmp_path):

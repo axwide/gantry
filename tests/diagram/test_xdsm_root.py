@@ -48,7 +48,7 @@ def _problem():
 def test_xdsm_renders_without_error(tmp_path: Path):
     # Must not KeyError on the "Sub" name in root.disciplines.
     generate_xdsm(_problem(), tmp_path)
-    assert (tmp_path / "xdsm.html").is_file()
+    assert (tmp_path / "xdsm_root.html").is_file()
 
 
 def test_xdsm_includes_subscenarios():
@@ -92,7 +92,7 @@ def _two_objective_problem():
 
 def test_xdsm_shows_every_objective(tmp_path: Path):
     generate_xdsm(_two_objective_problem(), tmp_path)
-    html = (tmp_path / "xdsm.html").read_text()
+    html = (tmp_path / "xdsm_root.html").read_text()
     # The optimizer's output is the stacked objective, fed by both disciplines.
     assert "f1_f2^*" in html
     assert "'from': 'Dis1', 'to': 'Opt', 'name': 'f1'" in html

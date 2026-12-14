@@ -544,3 +544,30 @@ def test_json_output_includes_warnings(tmp_path: Path) -> None:
     assert data["warnings"][0]["code"] == "discipline_without_outputs"
     assert data["warnings"][0]["loc"] == "disciplines.sink"
     assert "sink" in data["warnings"][0]["message"]
+
+
+FIXTURES_DIR = Path(__file__).parents[2] / "fixtures"
+
+
+def test_several_top_level_scenarios_are_named() -> None:
+    toml = FIXTURES_DIR / "sellar_suite.toml"
+    con, out = _console()
+    from gemseo_gantry.cli.validate import _run
+
+    assert (
+        _run(toml, invocation=_inv(toml), watch=False, console=con, json_mode=False)
+        == 0
+    )
+    assert "2 top-level scenarios, each with its own executor: sellar, " in (
+        out.getvalue()
+    )
+    assert "sellar_z_only" in out.getvalue()
+
+
+def test_a_single_top_level_scenario_is_not_named() -> None:
+    toml = FIXTURES_DIR / "sellar.toml"
+    con, out = _console()
+    from gemseo_gantry.cli.validate import _run
+
+    _run(toml, invocation=_inv(toml), watch=False, console=con, json_mode=False)
+    assert "top-level" not in out.getvalue()

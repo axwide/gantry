@@ -109,6 +109,18 @@ def results_filename(module: str) -> str:
     return f"{module}.h5"
 
 
+def xdsm_filename(module: str) -> str:
+    """Build the XDSM filename of a top-level scenario.
+
+    Args:
+        module: The scenario's module name (e.g. 'my_scenario').
+
+    Returns:
+        The HTML filename (e.g. 'xdsm_my_scenario.html').
+    """
+    return f"xdsm_{module}.html"
+
+
 def constructor_name(module: str) -> str:
     """Build the name of the function in lib that constructs a scenario.
 

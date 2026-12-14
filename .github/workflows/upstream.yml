@@ -36,7 +36,8 @@ jobs:
       - run: uv tool list --show-paths
       # The solved fixture projects are the ones the numeric end-to-end pytest
       # uses: a single-level MDF problem (sellar), a bilevel one with nested
-      # scenarios (sobieski) and a two-objective one (binh_korn). fill_in.py
+      # scenarios (sobieski), a two-objective one (binh_korn) and a suite of two
+      # top-level scenarios over the same disciplines (sellar_suite). fill_in.py
       # edits the scaffolded stubs and executor where a user would, so what
       # runs is still gantry's generated code. The README's install line caps
       # GEMSEO below 8; this job is the early warning, so it takes the newest
@@ -46,7 +47,7 @@ jobs:
       - name: Solve the fixture problems and check the optima
         working-directory: ${{ runner.temp }}
         run: |
-          for fixture in sellar sobieski binh_korn; do
+          for fixture in sellar sobieski binh_korn sellar_suite; do
             (
               solved="$GITHUB_WORKSPACE/tests/fixtures/solved/$fixture"
               mkdir "solved-$fixture" && cd "solved-$fixture"

@@ -12,9 +12,10 @@ spots through the scaffold's ``TODO(gantry)`` tags, not the text around them:
   the discipline class the stub defines. The ``jacobian`` block is left as
   generated: the executor approximates the gradients by finite
   differences, so GEMSEO never calls it.
-- In the executor, each assignment under a ``# TODO(gantry)`` line whose
+- In each executor, each assignment under a ``# TODO(gantry)`` line whose
   target is named in the fixture's ``fill_in.toml`` ``[executor]`` table gets
-  that table's value instead.
+  that table's value instead. A problem with several top-level scenarios has
+  an executor for each, and every name must be found in one of them.
 - ``physics.py`` is copied next to the executor.
 
 It fails if a tag or a named setting isn't found, so a change to the scaffold
@@ -61,8 +62,12 @@ def fill_in_stub(stub: Path) -> None:
     stub.write_text(text[: match.start()] + body + text[match.end() :])
 
 
-def fill_in_executor(executor: Path, settings: dict[str, str]) -> None:
-    """Set each tagged assignment named in ``settings`` to its value."""
+def fill_in_executor(executor: Path, settings: dict[str, str]) -> set[str]:
+    """Set each tagged assignment named in ``settings`` to its value.
+
+    Returns:
+        The names in ``settings`` that this executor assigns.
+    """
     text = executor.read_text()
     lines = text.splitlines(keepends=True)
     tagged = {
@@ -72,20 +77,19 @@ def fill_in_executor(executor: Path, settings: dict[str, str]) -> None:
         and isinstance(node.targets[0], ast.Name)
         and lines[node.lineno - 2].strip().startswith(_TAG)
     }
-    missing = sorted(set(settings) - set(tagged))
-    if missing:
-        sys.exit(f"{executor}: no tagged assignment to {', '.join(missing)}")
     # Replace from the bottom up so earlier positions stay valid.
     offsets = [0]
     for line in lines:
         offsets.append(offsets[-1] + len(line))
+    found = set(settings) & set(tagged)
     for name, value in sorted(
-        ((n, tagged[n]) for n in settings), key=lambda item: -item[1].lineno
+        ((n, tagged[n]) for n in found), key=lambda item: -item[1].lineno
     ):
         start = offsets[value.lineno - 1] + value.col_offset
         end = offsets[value.end_lineno - 1] + value.end_col_offset
         text = text[:start] + settings[name] + text[end:]
     executor.write_text(text)
+    return found
 
 
 def main(solved: Path, project: Path) -> None:
@@ -100,11 +104,18 @@ def main(solved: Path, project: Path) -> None:
     for stub in stubs:
         fill_in_stub(stub)
 
-    executors = list(project.glob("execute_*.py"))
-    if len(executors) != 1:
-        sys.exit(f"{project}: expected one executor, found {len(executors)}")
-    spec = tomllib.loads((solved / "fill_in.toml").read_text())
-    fill_in_executor(executors[0], spec["executor"])
+    executors = sorted(project.glob("execute_*.py"))
+    if not executors:
+        sys.exit(f"{project}: no scaffolded executor")
+    settings = tomllib.loads((solved / "fill_in.toml").read_text())["executor"]
+    found: set[str] = set()
+    for executor in executors:
+        found |= fill_in_executor(executor, settings)
+    missing = sorted(set(settings) - found)
+    if missing:
+        sys.exit(
+            f"{project}: no executor has a tagged assignment to {', '.join(missing)}"
+        )
 
     shutil.copy(solved / "physics.py", project / "physics.py")
 

@@ -1,0 +1,4 @@
+# Settings for the executors' TODO(gantry) placeholders, by variable name.
+[executor]
+sellar_algorithm = "SLSQP_Settings(max_iter=100)"
+sellar_z_only_algorithm = "SLSQP_Settings(max_iter=100)"
