@@ -25,11 +25,8 @@ reviews:
   path_instructions:
     - path: "**"
       instructions: |
-        gantry is pre-1.0 and has no users yet. Breaking changes are fine and
-        are announced through the version number (`feat!` / BREAKING CHANGE),
-        so don't ask for deprecation paths, compatibility shims or migration
-        notes. Don't ask for guards against hand-edited, broken or older
-        generated output either (e.g. a lib/ that `gantry build` didn't write).
+        Settled design decisions are in docs/adr/. Don't ask for changes an
+        ADR rules out, such as compatibility shims before 1.0 (ADR-0003).
     - path: "src/**/*.py"
       instructions: |
         Follow CONTRIBUTING.md. In particular:
@@ -44,9 +41,8 @@ reviews:
         that the output is valid, idiomatic GEMSEO and Python, and that values
         from the problem-definition TOML can't break out of the identifier or
         string they're rendered into.
-        Scaffolded disciplines override `_run` on purpose. That's how GEMSEO
-        documents writing a discipline, so the stubs behave like any other
-        GEMSEO discipline. Don't suggest moving user code out of `_run`.
+        Scaffolded disciplines override `_run` on purpose (ADR-0004). Don't
+        suggest moving user code out of `_run`.
     - path: "tests/**"
       instructions: |
         Snapshot tests use syrupy. If a template changed, expect a matching
