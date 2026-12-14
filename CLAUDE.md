@@ -19,6 +19,10 @@ Follow the contributor guide. All of it applies, including the docstring, lazy-i
 
 When following "Idiomatic by default", apply minor divergences silently; flag the ones that touch intent or a requirement to the user.
 
+## Design decisions
+
+Settled design decisions are recorded as ADRs in `docs/adr/`. Read the relevant ones before changing behaviour they cover or proposing an alternative they already rejected. When work settles a new lasting decision, add an ADR in the same PR, as the contributor guide describes.
+
 ## Issues and planning
 
 Issues, milestones and planning live in the private repository `axwide/gantry-internal`, not here. This repository's issue tracker is for outside reports. Read the issue there before starting on a task, and refer to it as `axwide/gantry-internal#<n>` from this repository, since a bare `#<n>` links to an unrelated number here.
