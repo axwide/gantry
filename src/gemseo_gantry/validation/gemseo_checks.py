@@ -162,11 +162,14 @@ class _ScenarioBuilder:
         no design variable at all.
         """
         kept = set(built.formulation.problem.input_space)
+        # What each sub-scenario kept, not what it declares: a variable that the
+        # sub-scenario drops too isn't one it optimizes.
         sub_owners = {
             name: sub_key
             for ref in scenario.disciplines
             if (sub_key := resolve(self._parsed.scenarios, ref)) is not None
-            for name in self._parsed.scenarios[sub_key].design_variables
+            and (sub := self._built.get(sub_key)) is not None
+            for name in sub.formulation.problem.input_space
         }
         for index, name in enumerate(scenario.design_variables):
             if name in kept:

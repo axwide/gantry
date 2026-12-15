@@ -299,6 +299,30 @@ def test_root_design_variable_a_sub_scenario_optimizes_is_dropped():
     ]
 
 
+def test_variable_a_sub_scenario_drops_too_is_not_blamed_on_it():
+    # "w" is declared by both levels, but no discipline takes it, so the
+    # sub-scenario drops it as well.
+    def edit(raw):
+        _nested(raw)
+        raw["variables"].append(
+            {"name": "w", "data_type": "real", "dimension": 1, "default_value": 0.0}
+        )
+        raw["scenarios"]["sub"]["design_variables"].append("w")
+        raw["scenarios"]["root"]["design_variables"].append("w")
+
+    _, warnings = _check(edit)
+    assert warnings == [
+        (
+            "Scenario 'sub': GEMSEO drops design variable 'w', "
+            "since none of the scenario's disciplines takes it as an input"
+        ),
+        (
+            "Scenario 'root': GEMSEO drops design variable 'w', "
+            "since none of the scenario's disciplines takes it as an input"
+        ),
+    ]
+
+
 def _suite(raw):
     # A second top-level scenario over the same disciplines, with x held fixed.
     raw["scenarios"]["z_only"] = {
