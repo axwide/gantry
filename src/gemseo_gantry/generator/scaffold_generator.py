@@ -282,20 +282,28 @@ def generate_disciplines(
 _DOE_SETTINGS = frozenset({"LHS_Settings"})
 """The placeholder drivers that are designs of experiments, from ``gemseo.doe``."""
 
+_SAMPLED_TYPES = frozenset({DataType.CATEGORICAL, DataType.INTEGER})
+"""Design variable types that make the placeholder driver a DOE.
+
+GEMSEO has no optimizer for categorical variables, and SLSQP and COBYQA refuse
+integer ones.
+"""
+
 
 def _placeholder_algorithm(
     problem: ProblemDefinition, scenario: Scenario, *, is_root: bool
 ) -> str:
     """Pick the settings class of a driver that can run the scenario.
 
-    No GEMSEO optimizer handles a categorical design variable, so a scenario
-    with one is sampled by a DOE. A bilevel root gets no gradients, so it gets
-    a gradient-free optimizer; the rest get SLSQP. The template wraps a root's
+    No GEMSEO optimizer handles a categorical design variable, and the
+    placeholder optimizers don't handle integer ones, so a scenario with either
+    is sampled by a DOE. A bilevel root gets no gradients, so it gets a
+    gradient-free optimizer; the rest get SLSQP. The template wraps a root's
     optimizer in MNBI when its objectives have several components.
     """
     var_map = {var.name: var for var in problem.variables}
     if any(
-        var_map[name].data_type is DataType.CATEGORICAL
+        var_map[name].data_type in _SAMPLED_TYPES
         for name in scenario.design_variables
         if name in var_map
     ):

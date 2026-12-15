@@ -768,52 +768,42 @@ def test_discipline_scaffold_raises_not_implemented(
 # -- End-to-end scenario execution ---------------------------------------------
 
 
-def test_generated_executor_runs_scenario_end_to_end(
-    all_problem_defs, tmp_path, request
-):
+# Fixtures the end-to-end run leaves out. Each one exists for another test.
+_NOT_RUN_END_TO_END = {
+    # No scenario to run.
+    "disciplines_spec_without_scenario",
+    "gemseo_format_simple",
+    # Fail validation, so gantry never scaffolds them.
+    "bilevel_d",
+    "discipline_self_coupled_modified",
+    "disciplines_spec",
+    "disciplines_spec_special_characters",
+    "study_bilevel_sobieski",
+    # A scenario's design space is empty once GEMSEO builds it, which only
+    # shows when the scenario runs. Validation should catch it:
+    # axwide/gantry-internal#84.
+    "bilevel_multi_scenario",
+    "bilevel_sub_scenarios",
+    # The placeholder stubs' zero outputs make it infeasible, so MNBI raises.
+    # test_solved_e2e runs it with real physics.
+    "binh_korn",
+}
+
+
+@pytest.mark.parametrize(
+    "toml_path",
+    [
+        path
+        for path in sorted(FIXTURES_DIR.glob("*.toml"))
+        if path.stem not in _NOT_RUN_END_TO_END
+    ],
+    ids=lambda path: path.stem,
+)
+def test_generated_executor_runs_scenario_end_to_end(toml_path, tmp_path):
     """Generated execute_<ScenarioName>() constructs and fully executes the scenario."""
-    if not all_problem_defs.scenarios:
-        pytest.skip("fixture has no scenarios")
-    if any(
-        v.lower_bound is None
-        for v in all_problem_defs.variables
-        # A categorical variable has no bounds to miss.
-        if v.is_design_variable and v.data_type != DataType.CATEGORICAL
-    ):
-        request.node.add_marker(
-            pytest.mark.xfail(
-                strict=True,
-                reason="missing variable bounds - GEMSEO DesignSpace rejects NaN lower_bound",
-            )
-        )
+    from gemseo_gantry.validation.pipeline import validate_toml
 
-    if any(
-        v.data_type == DataType.INTEGER
-        for v in all_problem_defs.variables
-        if v.is_design_variable
-    ):
-        request.node.add_marker(
-            pytest.mark.xfail(
-                strict=True,
-                reason="placeholder optimizer does not handle integer design variables",
-            )
-        )
-
-    if any(
-        len(s.objectives) > 1 and s.constraints for s in all_problem_defs.root_scenarios
-    ):
-        request.node.add_marker(
-            pytest.mark.xfail(
-                strict=True,
-                raises=RuntimeError,
-                reason=(
-                    "MNBI raises when no design point is feasible, and the zero "
-                    "placeholder outputs break a constraint like binh_korn's "
-                    "g2 > 7.7; test_scaffold_e2e runs the MNBI placeholder on a "
-                    "feasible problem"
-                ),
-            )
-        )
+    problem = validate_toml(toml_path).problem
 
     from gemseo_gantry.generator.lib_generator import generate_lib
     from gemseo_gantry.generator.scaffold_generator import (
@@ -830,20 +820,18 @@ def test_generated_executor_runs_scenario_end_to_end(
     import_root.mkdir()
 
     gen_dir = import_root / "generated"
-    generate_lib(all_problem_defs, gen_dir)
+    generate_lib(problem, gen_dir)
     (gen_dir / "__init__.py").touch()
     lib_dir = gen_dir / "lib"
 
     disciplines_dir = import_root / "disciplines"
     disciplines_dir.mkdir()
     (disciplines_dir / "__init__.py").write_text("", encoding="utf-8")
-    generate_disciplines(all_problem_defs, disciplines_dir, lib_dir)
+    generate_disciplines(problem, disciplines_dir, lib_dir)
     run_placeholder_stubs(disciplines_dir)
 
     scenarios_dir = import_root / "scenarios"
-    generate_scenario_executor(
-        all_problem_defs, scenarios_dir, lib_dir, disciplines_dir
-    )
+    generate_scenario_executor(problem, scenarios_dir, lib_dir, disciplines_dir)
     # scenarios/ has no __init__.py, so it imports as a namespace package
 
     from gemseo.scenario import MDOScenario
@@ -852,7 +840,7 @@ def test_generated_executor_runs_scenario_end_to_end(
     imported = []
     try:
         # Only root scenarios get an executor; it constructs their sub-scenarios.
-        for scenario in all_problem_defs.root_scenarios:
+        for scenario in problem.root_scenarios:
             mod_name = f"scenarios.execute_{scenario.module}"
             mod = importlib.import_module(mod_name)
             imported.append(mod_name)
@@ -871,11 +859,7 @@ def test_generated_executor_runs_scenario_end_to_end(
 
 
 def test_generated_executor_runs_the_doe_alternative(tmp_path):
-    """The executor's commented-out LHS alternative runs, with integer variables.
-
-    The placeholder optimizers can't take integer design variables, so this is
-    also the end-to-end check for them.
-    """
+    """The executor's commented-out LHS alternative runs once uncommented."""
     from gemseo_gantry.generator.lib_generator import generate_lib
     from gemseo_gantry.generator.scaffold_generator import (
         generate_disciplines,
@@ -883,12 +867,7 @@ def test_generated_executor_runs_the_doe_alternative(tmp_path):
     )
     from gemseo_gantry.validation.pipeline import validate_toml
 
-    problem = validate_toml(FIXTURES_DIR / "mixed_types.toml").problem
-    assert any(
-        v.data_type == DataType.INTEGER
-        for v in problem.variables
-        if v.is_design_variable
-    )
+    problem = validate_toml(FIXTURES_DIR / "sellar.toml").problem
     (root,) = problem.root_scenarios
     import_root = tmp_path / "study"
     gen_dir = import_root / "generated"
