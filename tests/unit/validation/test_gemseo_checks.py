@@ -263,7 +263,6 @@ def test_design_variable_no_discipline_takes_is_dropped():
     assert [(w.code, w.loc) for w in warnings] == [
         (DiagnosticCode.DROPPED_DESIGN_VARIABLE, "scenarios.sellar.design_variables[0]")
     ]
-    assert "none of the scenario's disciplines takes it" in warnings[0].message
 
 
 def test_scenario_left_without_design_variables_is_an_error():
@@ -285,41 +284,12 @@ def test_root_design_variable_a_sub_scenario_optimizes_is_dropped():
         raw["scenarios"]["root"]["design_variables"] = ["x"]
 
     errors, warnings = _check(edit)
-    assert errors == [
-        (
-            "Scenario 'root': no design variable is left once GEMSEO builds it, "
-            "so it can't run"
-        )
-    ]
+    assert errors == ["Scenario 'root': no design variable left, so it can't run"]
     assert warnings == [
         (
-            "Scenario 'root': GEMSEO drops design variable 'x', "
-            "since sub-scenario 'sub' optimizes it"
+            "Scenario 'root': GEMSEO drops design variable 'x' "
+            "(no discipline takes it, or a sub-scenario optimizes it)"
         )
-    ]
-
-
-def test_variable_a_sub_scenario_drops_too_is_not_blamed_on_it():
-    # "w" is declared by both levels, but no discipline takes it, so the
-    # sub-scenario drops it as well.
-    def edit(raw):
-        _nested(raw)
-        raw["variables"].append(
-            {"name": "w", "data_type": "real", "dimension": 1, "default_value": 0.0}
-        )
-        raw["scenarios"]["sub"]["design_variables"].append("w")
-        raw["scenarios"]["root"]["design_variables"].append("w")
-
-    _, warnings = _check(edit)
-    assert warnings == [
-        (
-            "Scenario 'sub': GEMSEO drops design variable 'w', "
-            "since none of the scenario's disciplines takes it as an input"
-        ),
-        (
-            "Scenario 'root': GEMSEO drops design variable 'w', "
-            "since none of the scenario's disciplines takes it as an input"
-        ),
     ]
 
 

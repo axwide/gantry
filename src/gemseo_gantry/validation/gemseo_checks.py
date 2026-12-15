@@ -162,37 +162,21 @@ class _ScenarioBuilder:
         no design variable at all.
         """
         kept = set(built.formulation.problem.input_space)
-        # What each sub-scenario kept, not what it declares: a variable that the
-        # sub-scenario drops too isn't one it optimizes.
-        sub_owners = {
-            name: sub_key
-            for ref in scenario.disciplines
-            if (sub_key := resolve(self._parsed.scenarios, ref)) is not None
-            and (sub := self._built.get(sub_key)) is not None
-            for name in sub.formulation.problem.input_space
-        }
         for index, name in enumerate(scenario.design_variables):
-            if name in kept:
-                continue
-            reason = (
-                f"sub-scenario {sub_owners[name]!r} optimizes it"
-                if name in sub_owners
-                else "none of the scenario's disciplines takes it as an input"
-            )
-            self._report.warnings.append(
-                Diagnostic(
-                    DiagnosticCode.DROPPED_DESIGN_VARIABLE,
-                    f"Scenario {key!r}: GEMSEO drops design variable {name!r}, "
-                    f"since {reason}",
-                    loc=toml_path("scenarios", key, "design_variables", index),
+            if name not in kept:
+                self._report.warnings.append(
+                    Diagnostic(
+                        DiagnosticCode.DROPPED_DESIGN_VARIABLE,
+                        f"Scenario {key!r}: GEMSEO drops design variable {name!r} "
+                        "(no discipline takes it, or a sub-scenario optimizes it)",
+                        loc=toml_path("scenarios", key, "design_variables", index),
+                    )
                 )
-            )
         if scenario.design_variables and not kept:
             self._report.errors.append(
                 Diagnostic(
                     DiagnosticCode.EMPTY_DESIGN_SPACE,
-                    f"Scenario {key!r}: no design variable is left once GEMSEO "
-                    "builds it, so it can't run",
+                    f"Scenario {key!r}: no design variable left, so it can't run",
                     loc=toml_path("scenarios", key, "design_variables"),
                 )
             )
