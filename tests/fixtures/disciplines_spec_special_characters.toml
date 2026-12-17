@@ -7,7 +7,7 @@ inputs = ["z", "x", "d", "e"]
 outputs = ["a", "b", "f"]
 
 [scenarios.scenario]
-design_variables = ["b", "x"]
+design_variables = ["c", "x"]
 disciplines = ["Discipline1 {$%}", "Discipline2 & Cie"]
 
 [[scenarios.scenario.objectives]]
@@ -23,6 +23,7 @@ name = "a"
 unit = ""
 data_type = "real"
 dimension = 1
+default_value = 0.0
 
 [[variables]]
 name = "b"
@@ -36,18 +37,21 @@ name = "c"
 unit = ""
 data_type = "real"
 dimension = 1
+default_value = 0.0
 
 [[variables]]
 name = "d"
 unit = ""
 data_type = "real"
 dimension = 1
+default_value = 0.0
 
 [[variables]]
 name = "e"
 unit = ""
 data_type = "real"
 dimension = 1
+default_value = 0.0
 
 [[variables]]
 name = "f"
@@ -73,3 +77,4 @@ name = "z"
 unit = ""
 data_type = "real"
 dimension = 1
+default_value = 0.0
