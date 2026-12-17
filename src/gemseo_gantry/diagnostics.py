@@ -57,6 +57,7 @@ class DiagnosticCode(StrEnum):
     REJECTED_OBJECTIVE = "rejected_objective"
     REJECTED_CONSTRAINT = "rejected_constraint"
     REJECTED_OBSERVABLE = "rejected_observable"
+    EMPTY_DESIGN_SPACE = "empty_design_space"
     # A valid problem that uses a feature gantry doesn't support yet
     UNSUPPORTED = "unsupported"
     # Validation warnings
@@ -64,6 +65,7 @@ class DiagnosticCode(StrEnum):
     MISSING_UNIT = "missing_unit"
     EQUAL_BOUNDS = "equal_bounds"
     UNBOUNDED_DOE_VARIABLE = "unbounded_doe_variable"
+    DROPPED_DESIGN_VARIABLE = "dropped_design_variable"
     # Command options and output targets
     INVALID_LIB_NAME = "invalid_lib_name"
     TARGET_EXISTS = "target_exists"
@@ -112,6 +114,7 @@ SEMANTIC_CODES = frozenset(
         DiagnosticCode.REJECTED_OBJECTIVE,
         DiagnosticCode.REJECTED_CONSTRAINT,
         DiagnosticCode.REJECTED_OBSERVABLE,
+        DiagnosticCode.EMPTY_DESIGN_SPACE,
     }
 )
 """The codes of errors in the problem's consistency, gantry's or GEMSEO's."""
@@ -122,6 +125,7 @@ VALIDATION_WARNING_CODES = frozenset(
         DiagnosticCode.MISSING_UNIT,
         DiagnosticCode.EQUAL_BOUNDS,
         DiagnosticCode.UNBOUNDED_DOE_VARIABLE,
+        DiagnosticCode.DROPPED_DESIGN_VARIABLE,
     }
 )
 """The codes of the warnings validation reports."""

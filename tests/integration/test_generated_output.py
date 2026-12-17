@@ -779,9 +779,6 @@ _NOT_RUN_END_TO_END = {
     "disciplines_spec",
     "disciplines_spec_special_characters",
     "study_bilevel_sobieski",
-    # A scenario's design space is empty once GEMSEO builds it, which only
-    # shows when the scenario runs. Validation should catch it:
-    # axwide/gantry-internal#84.
     "bilevel_multi_scenario",
     "bilevel_sub_scenarios",
     # The placeholder stubs' zero outputs make it infeasible, so MNBI raises.

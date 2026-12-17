@@ -151,6 +151,36 @@ class _ScenarioBuilder:
             for output in self._parsed.disciplines[key].outputs
         }
 
+    def _check_design_space(
+        self, key: str, scenario: TomlScenario, built: MDOScenario
+    ) -> None:
+        """Report the design variables GEMSEO dropped while building the scenario.
+
+        A formulation removes a design variable that none of the scenario's
+        disciplines takes, and a bilevel one also removes those its sub-scenarios
+        optimize. GEMSEO only logs this, then refuses to run a scenario left with
+        no design variable at all.
+        """
+        kept = set(built.formulation.problem.input_space)
+        for index, name in enumerate(scenario.design_variables):
+            if name not in kept:
+                self._report.warnings.append(
+                    Diagnostic(
+                        DiagnosticCode.DROPPED_DESIGN_VARIABLE,
+                        f"Scenario {key!r}: GEMSEO drops design variable {name!r} "
+                        "(no discipline takes it, or a sub-scenario optimizes it)",
+                        loc=toml_path("scenarios", key, "design_variables", index),
+                    )
+                )
+        if scenario.design_variables and not kept:
+            self._report.errors.append(
+                Diagnostic(
+                    DiagnosticCode.EMPTY_DESIGN_SPACE,
+                    f"Scenario {key!r}: no design variable left, so it can't run",
+                    loc=toml_path("scenarios", key, "design_variables"),
+                )
+            )
+
     def _build(self, key: str, scenario: TomlScenario) -> MDOScenario | None:
         members: list[DummyDiscipline | MDOScenario] = []
         for ref in scenario.disciplines:
@@ -185,6 +215,7 @@ class _ScenarioBuilder:
                 )
             )
             return None
+        self._check_design_space(key, scenario, built)
 
         # As in the generated code: one add_objective per objective, which GEMSEO
         # stacks into a vector objective when there are several.
