@@ -571,3 +571,14 @@ def test_valid_toml_with_warning_returns_non_empty_warnings(tmp_path):
     assert isinstance(result, ValidationResult)
     assert result.problem is not None
     assert any("sink" in w.message for w in result.warnings)
+
+
+_FIXTURES_DIR = Path(__file__).parents[2] / "fixtures"
+
+
+@pytest.mark.parametrize(
+    "toml_path", sorted(_FIXTURES_DIR.glob("*.toml")), ids=lambda path: path.stem
+)
+def test_every_fixture_validates(toml_path: Path):
+    """Shared fixtures stay valid, so tests over them cover problems users can build."""
+    validate_toml(toml_path)

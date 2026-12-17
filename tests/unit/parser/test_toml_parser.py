@@ -62,72 +62,6 @@ def test_parse_toml_scenario():
     assert scenario.objectives[0].variable == "y"
 
 
-def test_parse_toml_extended_scenario():
-    """Parse TOML scenario with maximize objective and explicit constraint details."""
-    from gemseo_gantry.parser.toml_parser import parse_toml
-
-    result = parse_toml(FIXTURES_DIR / "discipline_self_coupled_modified.toml")
-
-    assert len(result.scenarios) == 1
-    scenario = result.scenarios[0]
-    assert scenario.objectives[0].variable == "f"
-    assert scenario.objectives[0].maximize is True
-
-    assert len(scenario.constraints) == 1
-    assert scenario.constraints[0].variable == "g"
-    assert scenario.constraints[0].operator == "<"
-    assert scenario.constraints[0].value == 0.0
-
-
-def test_parse_toml_bilevel():
-    """Parse TOML with four disciplines (bilevel pattern)."""
-    from gemseo_gantry.parser.toml_parser import parse_toml
-
-    result = parse_toml(FIXTURES_DIR / "bilevel_d.toml")
-
-    disc_names = {d.name for d in result.disciplines}
-    assert disc_names == {"Sa", "Apa", "Ap", "O"}
-
-    sa = next(d for d in result.disciplines if d.name == "Sa")
-    assert set(sa.inputs) == {"pp", "prof", "mt"}
-    assert set(sa.outputs) == {"m", "sc"}
-
-    ap = next(d for d in result.disciplines if d.name == "Ap")
-    assert set(ap.inputs) == {"l", "d", "m"}
-    assert set(ap.outputs) == {"obj"}
-
-
-def test_parse_toml_bilevel_all_scenarios():
-    """TOML bilevel fixture has 3 scenarios including sub-scenario references."""
-    from gemseo_gantry.parser.toml_parser import parse_toml
-
-    result = parse_toml(FIXTURES_DIR / "bilevel_d.toml")
-
-    assert len(result.scenarios) == 3
-    scenario_names = {s.name for s in result.scenarios}
-    assert scenario_names == {"Scenarios", "Scenarioa", "Scenariosystem"}
-
-    system = next(s for s in result.scenarios if s.name == "Scenariosystem")
-    assert "Scenarioa" in system.disciplines
-    assert "Scenarios" in system.disciplines
-
-
-def test_parse_toml_multiple_scenarios():
-    """Two scenarios sharing a common discipline."""
-    from gemseo_gantry.parser.toml_parser import parse_toml
-
-    result = parse_toml(FIXTURES_DIR / "bilevel_multi_scenario.toml")
-
-    assert len(result.scenarios) == 2
-    scenario_names = {s.name for s in result.scenarios}
-    assert scenario_names == {"Scenarioa", "Scenariob"}
-
-    sa = next(s for s in result.scenarios if s.name == "Scenarioa")
-    sb = next(s for s in result.scenarios if s.name == "Scenariob")
-    assert "D2" in sa.disciplines
-    assert "D2" in sb.disciplines
-
-
 def test_parse_toml_sub_scenario_references():
     """ScenarioSystem references sub-scenario names as disciplines (BiLevel pattern)."""
     from gemseo_gantry.parser.toml_parser import parse_toml
@@ -179,32 +113,6 @@ def test_parse_toml_self_coupled_one_disc():
     assert scenario.constraints[0].variable == "g"
 
 
-def test_parse_toml_disciplines_spec():
-    """Two disciplines with multiple design variables and a constraint."""
-    from gemseo_gantry.parser.toml_parser import parse_toml
-
-    result = parse_toml(FIXTURES_DIR / "disciplines_spec.toml")
-
-    disc_names = {d.name for d in result.disciplines}
-    assert disc_names == {"Discipline1", "Discipline2"}
-
-    disc1 = next(d for d in result.disciplines if d.name == "Discipline1")
-    assert set(disc1.inputs) == {"a", "b", "c"}
-    assert set(disc1.outputs) == {"d", "e", "g"}
-
-    disc2 = next(d for d in result.disciplines if d.name == "Discipline2")
-    assert set(disc2.inputs) == {"z", "x", "d", "e"}
-    assert set(disc2.outputs) == {"a", "b", "f"}
-
-    assert len(result.scenarios) == 1
-    scenario = result.scenarios[0]
-    assert set(scenario.design_variables) == {"b", "x"}
-    assert set(scenario.disciplines) == {"Discipline1", "Discipline2"}
-    assert scenario.objectives[0].variable == "f"
-    assert len(scenario.constraints) == 1
-    assert scenario.constraints[0].variable == "g"
-
-
 def test_parse_toml_special_characters_in_names():
     """Discipline keys with special characters are slugified to valid identifiers."""
     from gemseo_gantry.parser.toml_parser import parse_toml
@@ -237,53 +145,6 @@ def test_parse_toml_without_scenario():
     assert set(disc2.outputs) == {"d"}
 
     assert result.scenarios == []
-
-
-def test_parse_toml_bilevel_sobieski():
-    """Sobieski problem: four disciplines and four scenarios including a bilevel system."""
-    from gemseo_gantry.parser.toml_parser import parse_toml
-
-    result = parse_toml(FIXTURES_DIR / "study_bilevel_sobieski.toml")
-
-    disc_names = {d.name for d in result.disciplines}
-    assert disc_names == {
-        "SobieskiAerodynamics",
-        "SobieskiStructure",
-        "SobieskiPropulsion",
-        "SobieskiMission",
-    }
-
-    aero = next(d for d in result.disciplines if d.name == "SobieskiAerodynamics")
-    assert set(aero.inputs) == {"x_2", "x_shared", "y_12", "y_32"}
-    assert set(aero.outputs) == {"y_2", "y_21", "y_23", "y_24", "g_2"}
-
-    mission = next(d for d in result.disciplines if d.name == "SobieskiMission")
-    assert set(mission.inputs) == {"x_shared", "y_14", "y_24", "y_34"}
-    assert set(mission.outputs) == {"y_4"}
-
-    assert len(result.scenarios) == 4
-    scenario_names = {s.name for s in result.scenarios}
-    assert scenario_names == {
-        "ScenarioStructure",
-        "ScenarioPropulsion",
-        "ScenarioAero",
-        "ScenarioSystem",
-    }
-
-    system = next(s for s in result.scenarios if s.name == "ScenarioSystem")
-    assert set(system.design_variables) == {"x_shared"}
-    assert system.objectives[0].variable == "y_4"
-    assert {c.variable for c in system.constraints} == {"g_1", "g_2", "g_3"}
-    assert set(system.disciplines) == {
-        "ScenarioAero",
-        "ScenarioStructure",
-        "ScenarioPropulsion",
-        "SobieskiMission",
-    }
-
-    aero_scenario = next(s for s in result.scenarios if s.name == "ScenarioAero")
-    assert set(aero_scenario.design_variables) == {"x_2"}
-    assert set(aero_scenario.disciplines) == {"SobieskiAerodynamics", "SobieskiMission"}
 
 
 def test_parse_toml_with_integer_variable(tmp_path):

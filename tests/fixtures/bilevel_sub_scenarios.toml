@@ -1,5 +1,5 @@
 [disciplines.d_1]
-inputs = ["x"]
+inputs = ["x", "p"]
 outputs = ["y"]
 
 [disciplines.d_2]
@@ -25,7 +25,7 @@ disciplines = ["d_3"]
 variable = "w"
 
 [scenarios.scenariosystem]
-design_variables = ["x"]
+design_variables = ["p"]
 disciplines = ["scenarioa", "scenariob"]
 
 [[scenarios.scenariosystem.objectives]]
@@ -56,3 +56,10 @@ name = "w"
 unit = ""
 data_type = "real"
 dimension = 1
+
+[[variables]]
+name = "p"
+unit = ""
+data_type = "real"
+dimension = 1
+default_value = 1.0

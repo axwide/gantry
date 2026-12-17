@@ -394,11 +394,7 @@ def test_generated_lib_basedpyright_clean(tmp_path):
     project_dirs: list[Path] = []
     environments: list[dict[str, object]] = []
     for toml_path in sorted(FIXTURES_DIR.glob("*.toml")):
-        # gantry build refuses fixtures that fail validation, so skip them.
-        try:
-            problem = validate_toml(toml_path).problem
-        except ValueError:
-            continue
+        problem = validate_toml(toml_path).problem
         project_dir = tmp_path / toml_path.stem
         generate_lib(problem, project_dir)
         scaffold_dir = project_dir / "disciplines"
@@ -450,9 +446,6 @@ def test_generated_project_ruff_clean(tmp_path):
     ``--isolated`` ignores this repo's ruff settings, so the check matches what a
     user sees in a fresh project. File names are snake_case (``aero_base.py``), so
     they pass ``N999`` without an exemption.
-
-    Only fixtures that pass validation are checked: ``gantry build`` refuses the
-    others, so their output (a discipline with no inputs, say) never reaches a user.
     """
     from gemseo_gantry.generator.lib_generator import generate_lib
     from gemseo_gantry.generator.scaffold_generator import generate_scaffold
@@ -460,10 +453,7 @@ def test_generated_project_ruff_clean(tmp_path):
 
     project_dirs: list[Path] = []
     for toml_path in sorted(FIXTURES_DIR.glob("*.toml")):
-        try:
-            problem = validate_toml(toml_path).problem
-        except ValueError:
-            continue
+        problem = validate_toml(toml_path).problem
         project_dir = tmp_path / toml_path.stem
         generate_lib(problem, project_dir)
         generate_scaffold(
@@ -773,14 +763,6 @@ _NOT_RUN_END_TO_END = {
     # No scenario to run.
     "disciplines_spec_without_scenario",
     "gemseo_format_simple",
-    # Fail validation, so gantry never scaffolds them.
-    "bilevel_d",
-    "discipline_self_coupled_modified",
-    "disciplines_spec",
-    "disciplines_spec_special_characters",
-    "study_bilevel_sobieski",
-    "bilevel_multi_scenario",
-    "bilevel_sub_scenarios",
     # The placeholder stubs' zero outputs make it infeasible, so MNBI raises.
     # test_solved_e2e runs it with real physics.
     "binh_korn",
