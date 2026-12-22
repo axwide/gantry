@@ -22,7 +22,7 @@ dependencies = [
     "lazy-loader>=0.4",
     "pydantic>=2.11.9",
     "python-slugify>=9.1.3",
-    "gemseo==7.0.0rc0",
+    "gemseo>=7.0.0rc0,<8",
     "typer>=0.27.2",
     "rich>=13.0.0",
     "watchfiles>=0.21",
@@ -50,6 +50,13 @@ dev = [
     "syrupy>=6.1.1",
     "hypothesis>=6.170.28",
 ]
+
+[tool.uv.sources]
+# A commit of GEMSEO's develop branch, because the designs of experiments in
+# 7.0.0rc0 refuse discrete variables. Only uv reads this: a built wheel keeps the
+# plain range above and would install 7.0.0rc0. Remove it once a GEMSEO release
+# has the fix (gemseo!2850), and raise the floor above to that release.
+gemseo = { git = "https://gitlab.com/gemseo/dev/gemseo.git", rev = "f583aefaffcd5055481827f65fff5c42dee30c50" }
 
 [build-system]
 requires = ["uv_build>=0.9.15,<0.14.0"]

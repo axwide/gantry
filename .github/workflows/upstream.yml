@@ -20,10 +20,10 @@ jobs:
   # `requires-python`. Then fill in the scaffold with a solved fixture's real
   # disciplines and run it the way the README says, in its own project with the
   # newest GEMSEO 7, so a new GEMSEO release that breaks generated code, or
-  # changes what it solves, shows up here. While gantry pins an exact GEMSEO
-  # release candidate, the install step can't see anything newer, but the
-  # generated project's `>=7.0.0rc0` (a prerelease specifier, so uv allows
-  # prereleases) picks up later release candidates and 7.0.0 itself.
+  # changes what it solves, shows up here. A wheel doesn't carry the GEMSEO
+  # commit pinned in `tool.uv.sources`, so both the install step and the
+  # generated project get the newest GEMSEO on PyPI: `>=7.0.0rc0` is a
+  # prerelease specifier, so uv allows later release candidates too.
   tool-install:
     runs-on: ubuntu-latest
     steps:
