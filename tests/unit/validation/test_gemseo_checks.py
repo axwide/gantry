@@ -98,6 +98,12 @@ def test_valid_problem_passes():
             "Variable 'y1': The current value of variable 'y1' (5.0) is not between",
             id="non-design variable checked too",
         ),
+        pytest.param(
+            lambda raw: _var(raw, "y1").update(data_type="integer", default_value=2.5),
+            "Variable 'y1': The following value of variable 'y1' is neither None nor "
+            "integer",
+            id="fractional integer default",
+        ),
     ],
 )
 def test_variable_errors_name_the_variable(edit, expected):
