@@ -62,7 +62,6 @@ class DiagnosticCode(StrEnum):
     UNSUPPORTED = "unsupported"
     # Validation warnings
     DISCIPLINE_WITHOUT_OUTPUTS = "discipline_without_outputs"
-    MISSING_UNIT = "missing_unit"
     EQUAL_BOUNDS = "equal_bounds"
     UNBOUNDED_DOE_VARIABLE = "unbounded_doe_variable"
     DROPPED_DESIGN_VARIABLE = "dropped_design_variable"
@@ -122,7 +121,6 @@ SEMANTIC_CODES = frozenset(
 VALIDATION_WARNING_CODES = frozenset(
     {
         DiagnosticCode.DISCIPLINE_WITHOUT_OUTPUTS,
-        DiagnosticCode.MISSING_UNIT,
         DiagnosticCode.EQUAL_BOUNDS,
         DiagnosticCode.UNBOUNDED_DOE_VARIABLE,
         DiagnosticCode.DROPPED_DESIGN_VARIABLE,

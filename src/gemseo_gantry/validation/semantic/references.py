@@ -139,21 +139,6 @@ def check_discipline_outputs(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     ]
 
 
-def check_missing_units(parsed: TomlProblemDefinition) -> list[Diagnostic]:
-    """Warn about variables with no unit."""
-    return [
-        Diagnostic(
-            DiagnosticCode.MISSING_UNIT,
-            f"Variable {var.name!r} has no unit defined - units improve the "
-            f"generated documentation. Set unit to an empty string to suppress "
-            f"this warning.",
-            loc=toml_path("variables", index),
-        )
-        for index, var in enumerate(parsed.variables)
-        if var.unit is None
-    ]
-
-
 def check_design_variable_not_output(
     parsed: TomlProblemDefinition,
 ) -> list[Diagnostic]:
