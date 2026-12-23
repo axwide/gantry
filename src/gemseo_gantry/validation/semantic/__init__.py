@@ -50,7 +50,6 @@ from .variables import (
 )
 
 __all__ = [
-    "check_sampled_scenario_bounds",
     "check_categorical_scenario_roles",
     "check_categorical_single_objective",
     "check_design_variable_has_default",
@@ -68,6 +67,7 @@ __all__ = [
     "check_normalized_name_collisions",
     "check_orphan_variables",
     "check_root_exists",
+    "check_sampled_scenario_bounds",
     "check_scenario_disciplines",
     "check_sub_scenario_single_objective",
     "check_supported",
