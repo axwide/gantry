@@ -40,7 +40,7 @@ Variable names become fields of the generated pydantic grammars and IO classes, 
 | Key | Required | Description |
 |---|---|---|
 | `inputs` | yes | Names of the variables the discipline consumes. |
-| `outputs` | yes | Names of the variables the discipline produces. |
+| `outputs` | no | Names of the variables the discipline produces. A discipline without any gives a warning. |
 
 ## Scenarios
 
@@ -103,7 +103,7 @@ What differs between the scenarios of a suite beyond the TOML, such as algorithm
 
 ## Variables
 
-Every variable referenced by a discipline or scenario must be declared.
+Every variable referenced by a discipline or scenario must be declared. A `name` is enough, unless the variable is a design variable or categorical (see the table).
 
 | Key | Required | Description |
 |---|---|---|
@@ -111,7 +111,7 @@ Every variable referenced by a discipline or scenario must be declared.
 | `data_type` | no | One of GEMSEO's variable types: `"real"` (default), `"integer"`, `"discrete"`, `"categorical"`, `"catalog"` or `"random"`. gantry generates code for `"real"`, `"integer"` and `"categorical"` so far; validation rejects the others as not yet supported. |
 | `categories` | for categorical | The labels a categorical variable takes, e.g. `["steel", "aluminium"]`. Only categorical variables take it. |
 | `dimension` | no | Number of components. Defaults to 1. |
-| `unit` | no | Physical unit (a warning is reported if missing). |
+| `unit` | no | Physical unit, shown next to the description in generated code. |
 | `description` | no | Human-readable description, carried into generated docstrings. |
 | `lower_bound`, `upper_bound` | no | Bounds, used when the variable is a design variable. Any variable may set them, so switching a variable to or from a design variable needs no other edit. Equal bounds give a warning, since they pin the variable to a constant. Omitted bounds mean -inf / +inf. |
 | `default_value` | for numeric design variables | Starting point. Required for real and integer design variables; optional for everything else. |

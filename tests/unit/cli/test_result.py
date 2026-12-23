@@ -56,7 +56,7 @@ def test_cli_result_with_artifact_and_diagnostics():
                 status=ArtifactStatus.WRITTEN,
             )
         ],
-        warnings=[Diagnostic(DiagnosticCode.MISSING_UNIT, "heads up", loc="x")],
+        warnings=[Diagnostic(DiagnosticCode.EQUAL_BOUNDS, "heads up", loc="x")],
     )
     d = json.loads(r.model_dump_json(exclude_none=True))
     assert d["invocation"]["command"] == ["scaffold"]
@@ -68,7 +68,7 @@ def test_cli_result_with_artifact_and_diagnostics():
         }
     ]
     assert d["warnings"] == [
-        {"code": "missing_unit", "message": "heads up", "loc": "x"}
+        {"code": "equal_bounds", "message": "heads up", "loc": "x"}
     ]
 
 

@@ -30,7 +30,6 @@ from .references import (
     check_discipline_inputs,
     check_discipline_outputs,
     check_double_outputs,
-    check_missing_units,
     check_orphan_variables,
     check_scenario_disciplines,
     check_variable_refs,
@@ -64,7 +63,6 @@ __all__ = [
     "check_equal_bounds",
     "check_executor_name_collisions",
     "check_generatable_names",
-    "check_missing_units",
     "check_module_name_collisions",
     "check_nesting_formulation",
     "check_normalized_name_collisions",
@@ -123,7 +121,6 @@ def run_all(
     errors.extend(check_discipline_inputs(parsed))
     errors.extend(check_design_variable_not_output(parsed))
     warnings.extend(check_discipline_outputs(parsed))
-    warnings.extend(check_missing_units(parsed))
     warnings.extend(check_equal_bounds(parsed))
     warnings.extend(check_categorical_scenario_bounds(parsed))
     return errors, warnings
