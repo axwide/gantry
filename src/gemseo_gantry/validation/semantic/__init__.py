@@ -41,16 +41,16 @@ from .scenarios import (
     check_supported,
 )
 from .variables import (
-    check_categorical_scenario_bounds,
     check_categorical_scenario_roles,
     check_categorical_single_objective,
     check_design_variable_has_default,
     check_equal_bounds,
+    check_sampled_scenario_bounds,
     check_variable_type_settings,
 )
 
 __all__ = [
-    "check_categorical_scenario_bounds",
+    "check_sampled_scenario_bounds",
     "check_categorical_scenario_roles",
     "check_categorical_single_objective",
     "check_design_variable_has_default",
@@ -122,5 +122,5 @@ def run_all(
     errors.extend(check_design_variable_not_output(parsed))
     warnings.extend(check_discipline_outputs(parsed))
     warnings.extend(check_equal_bounds(parsed))
-    warnings.extend(check_categorical_scenario_bounds(parsed))
+    warnings.extend(check_sampled_scenario_bounds(parsed))
     return errors, warnings

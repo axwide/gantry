@@ -85,7 +85,7 @@ These arrive in `warnings`, never `errors`.
 |---|---|
 | `discipline_without_outputs` | A discipline computes nothing. |
 | `equal_bounds` | A variable's lower and upper bounds are equal for some component, or it has a single choice, which pins it. |
-| `unbounded_doe_variable` | A scenario with a categorical design variable, which needs a DOE, has a real or integer design variable without bounds. |
+| `unbounded_doe_variable` | A scenario has a real or integer design variable without bounds, but the scaffolded executor samples it with LHS, which needs them. That happens when it has a categorical, discrete or integer design variable. |
 | `dropped_design_variable` | GEMSEO drops a scenario's design variable when it builds the scenario, because no discipline takes it or a sub-scenario optimizes it. |
 
 ### Command options and output targets

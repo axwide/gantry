@@ -8,11 +8,11 @@ from gemseo_gantry.parser.toml_data_model import (
     TomlVariable,
 )
 from gemseo_gantry.validation.semantic import (
-    check_categorical_scenario_bounds,
     check_categorical_scenario_roles,
     check_categorical_single_objective,
     check_design_variable_has_default,
     check_equal_bounds,
+    check_sampled_scenario_bounds,
     check_variable_type_settings,
 )
 from tests.unit.validation.semantic._problems import (
@@ -256,13 +256,35 @@ def test_unbounded_design_variable_next_to_a_categorical_one_warns():
         ],
         scenarios={"s": _categorical_scenario("m", "x", "b")},
     )
-    warnings = check_categorical_scenario_bounds(parsed)
+    warnings = check_sampled_scenario_bounds(parsed)
     assert len(warnings) == 1
     assert warnings[0].message == (
-        "Scenario 's': real or integer design variables ['x'] need a lower and an "
-        "upper bound. The scenario also has categorical design variables ['m'], so "
-        "only a DOE can run it, and GEMSEO's DOEs can't sample an unbounded variable."
+        "Scenario 's': design variables ['x'] need a lower and an upper bound. gantry "
+        "scaffolds this scenario with LHS, because of its categorical, discrete or "
+        "integer design variables ['m'], and LHS can't sample an unbounded variable. Ignore this if you "
+        "replaced LHS with a driver that doesn't need bounds."
     )
+
+
+@pytest.mark.parametrize(
+    ("sampled", "unbounded"),
+    [
+        (_discrete("t"), "['x']"),
+        (
+            make_variable("t", data_type="integer", lower_bound=0, upper_bound=1),
+            "['x']",
+        ),
+        (make_variable("t", data_type="integer"), "['t', 'x']"),
+    ],
+)
+def test_unbounded_design_variable_in_a_sampled_scenario_warns(sampled, unbounded):
+    parsed = make_problem(
+        variables=[sampled, make_variable("x")],
+        scenarios={"s": _categorical_scenario("t", "x")},
+    )
+    [warning] = check_sampled_scenario_bounds(parsed)
+    assert warning.code == DiagnosticCode.UNBOUNDED_DOE_VARIABLE
+    assert f"design variables {unbounded} need" in warning.message
 
 
 def test_discrete_design_variable_next_to_a_categorical_one_needs_no_bounds():
@@ -270,14 +292,14 @@ def test_discrete_design_variable_next_to_a_categorical_one_needs_no_bounds():
         variables=[_categorical(), _discrete()],
         scenarios={"s": _categorical_scenario("m", "t")},
     )
-    assert check_categorical_scenario_bounds(parsed) == []
+    assert check_sampled_scenario_bounds(parsed) == []
 
 
-def test_unbounded_design_variable_without_a_categorical_one_passes():
+def test_unbounded_design_variable_in_an_optimized_scenario_passes():
     parsed = make_problem(
         variables=[make_variable("x")], scenarios={"s": _categorical_scenario("x")}
     )
-    assert check_categorical_scenario_bounds(parsed) == []
+    assert check_sampled_scenario_bounds(parsed) == []
 
 
 @pytest.mark.parametrize(
@@ -324,7 +346,7 @@ def test_categorical_checks_report_their_codes_and_locations():
             check_variable_type_settings,
             check_categorical_scenario_roles,
             check_categorical_single_objective,
-            check_categorical_scenario_bounds,
+            check_sampled_scenario_bounds,
         )
         for d in check(parsed)
     ]
@@ -363,4 +385,4 @@ def test_infinite_bound_next_to_a_categorical_design_variable_warns(
         ],
         scenarios={"s": _categorical_scenario("m", "x")},
     )
-    assert bool(check_categorical_scenario_bounds(parsed)) is warns
+    assert bool(check_sampled_scenario_bounds(parsed)) is warns

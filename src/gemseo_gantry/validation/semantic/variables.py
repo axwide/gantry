@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ...diagnostics import Diagnostic, DiagnosticCode, toml_path
-from ...model.data_model import DataType
+from ...model.data_model import SAMPLED_DATA_TYPES, DataType
 from ...parser.toml_data_model import TomlProblemDefinition
 from ._common import (
     categorical_variable_names,
@@ -233,37 +233,35 @@ def check_categorical_single_objective(
     return errors
 
 
-def check_categorical_scenario_bounds(
+def check_sampled_scenario_bounds(
     parsed: TomlProblemDefinition,
 ) -> list[Diagnostic]:
-    """Warn about unbounded design variables next to a categorical one.
+    """Warn about unbounded design variables in a scenario scaffolded with a DOE.
 
-    No GEMSEO optimizer handles a categorical design variable, so such a
-    scenario is sampled by a design of experiments, and GEMSEO's DOEs refuse a
-    design space with an unbounded component.
+    The scaffolded executor samples a scenario with a design variable of one of
+    the ``SAMPLED_DATA_TYPES``, and GEMSEO's DOEs refuse a design space with an
+    unbounded component. It's a warning because the user can replace the driver.
     """
     var_map = {v.name: v for v in parsed.variables}
     warnings = []
     for scenario_name, scenario in parsed.scenarios.items():
         variables = [var_map[n] for n in scenario.design_variables if n in var_map]
-        categorical = [v.name for v in variables if v.data_type == DataType.CATEGORICAL]
-        if not categorical:
-            continue
+        sampled = [v.name for v in variables if v.data_type in SAMPLED_DATA_TYPES]
         unbounded = [
             v.name
             for v in variables
             # A type with a list of values is sampled from that list.
             if v.data_type not in _DOMAIN_KEYS and is_unbounded(v)
         ]
-        if unbounded:
+        if sampled and unbounded:
             warnings.append(
                 Diagnostic(
                     DiagnosticCode.UNBOUNDED_DOE_VARIABLE,
-                    f"Scenario {scenario_name!r}: real or integer design variables "
-                    f"{unbounded} need a lower and an upper bound. The scenario also "
-                    f"has categorical design variables {categorical}, so only a DOE "
-                    f"can run it, and GEMSEO's DOEs can't sample an unbounded "
-                    f"variable.",
+                    f"Scenario {scenario_name!r}: design variables {unbounded} need a "
+                    f"lower and an upper bound. gantry scaffolds this scenario with "
+                    f"LHS, because of its categorical, discrete or integer design "
+                    f"variables {sampled}, and LHS can't sample an unbounded variable. Ignore this if you "
+                    f"replaced LHS with a driver that doesn't need bounds.",
                     loc=toml_path("scenarios", scenario_name, "design_variables"),
                 )
             )

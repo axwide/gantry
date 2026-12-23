@@ -48,6 +48,15 @@ what the generated code will do.
 GENERATABLE_DATA_TYPES = frozenset(ADD_VARIABLE_METHODS)
 """The data types gantry generates code for. Validation rejects the others."""
 
+SAMPLED_DATA_TYPES = frozenset(
+    {DataType.CATEGORICAL, DataType.DISCRETE, DataType.INTEGER}
+)
+"""Design variable types that make the scaffolded executor use a DOE.
+
+GEMSEO has no optimizer for categorical variables, and the placeholder
+optimizers, SLSQP and COBYQA, refuse discrete and integer ones.
+"""
+
 
 class FormulationType(StrEnum):
     """The MDO formulations gantry knows, by their GEMSEO name."""

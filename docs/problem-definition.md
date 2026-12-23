@@ -117,7 +117,7 @@ Every variable referenced by a discipline or scenario must be declared. A `name`
 | `lower_bound`, `upper_bound` | no | Bounds, used when the variable is a design variable. Any variable may set them, so switching a variable to or from a design variable needs no other edit. Equal bounds give a warning, since they pin the variable to a constant. Omitted bounds mean -inf / +inf. |
 | `default_value` | for numeric design variables | Starting point. Required for real, integer and discrete design variables; optional for everything else. |
 
-A categorical variable holds one label at a time: its `dimension` is 1, it has no bounds, and its `default_value` is one of its `categories`. A discipline gets the label as a plain `str`. It can be a design variable or a coupling, but not an objective, a constraint or an observable. A scenario with a categorical design variable takes a single scalar objective, since GEMSEO can't compute the Pareto front of such a problem and then can't load its results back. No GEMSEO optimizer handles a categorical design variable, so the generated executor samples such a scenario with a design of experiments (LHS) instead. A DOE needs every numeric design variable of the scenario bounded, and `gantry validate` warns when one isn't.
+A categorical variable holds one label at a time: its `dimension` is 1, it has no bounds, and its `default_value` is one of its `categories`. A discipline gets the label as a plain `str`. It can be a design variable or a coupling, but not an objective, a constraint or an observable. A scenario with a categorical design variable takes a single scalar objective, since GEMSEO can't compute the Pareto front of such a problem and then can't load its results back. No GEMSEO optimizer handles a categorical design variable, so the generated executor samples such a scenario with a design of experiments (LHS) instead.
 
 A discrete variable takes one number from its `choices`, such as a plate thickness that only comes in stock sizes:
 
@@ -137,6 +137,8 @@ The generated executor samples a scenario with a discrete design variable with L
 ```bash
 uv add "gemseo @ git+https://gitlab.com/gemseo/dev/gemseo.git@f583aefaffcd5055481827f65fff5c42dee30c50"
 ```
+
+LHS is also the starting point for a scenario with a categorical or integer design variable. It needs a lower and an upper bound on every real and integer design variable of the scenario, and `gantry validate` warns when one is missing.
 
 Bounds and defaults of the real and integer types take a scalar, which is broadcast across the variable's `dimension`, or a list giving per-component values. A one-element `default_value` list is broadcast too, as GEMSEO does, but a bound list must have exactly `dimension` elements.
 
