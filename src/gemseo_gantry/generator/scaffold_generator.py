@@ -189,16 +189,19 @@ def _template_variable(name: str, var_map: Mapping[str, Variable]) -> dict[str, 
 
     A name missing from the problem's variable table is a real scalar. A
     categorical variable has no derivative, so the Jacobian stub leaves it out,
-    and its placeholder value is its first category.
+    and its placeholder value is its first category. An integer variable's
+    placeholder is an integer array, since its grammar refuses a float one.
     """
     var = var_map.get(name)
     dimension = var.dimension if var is not None else 1
-    categorical = var is not None and var.data_type is DataType.CATEGORICAL
-    placeholder = (
-        repr((var.categories or [""])[0])
-        if var is not None and categorical
-        else f"np.zeros({dimension})"
-    )
+    data_type = var.data_type if var is not None else DataType.REAL
+    categorical = data_type is DataType.CATEGORICAL
+    if var is not None and categorical:
+        placeholder = repr((var.categories or [""])[0])
+    elif data_type is DataType.INTEGER:
+        placeholder = f"np.zeros({dimension}, dtype=np.int64)"
+    else:
+        placeholder = f"np.zeros({dimension})"
     return {
         "name": name,
         "dimension": dimension,

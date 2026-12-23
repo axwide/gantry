@@ -528,6 +528,60 @@ def test_grammar_default_values(all_problem_defs, temp_generated_dir):
         sys.modules.pop("generated", None)
 
 
+@pytest.mark.parametrize(
+    ("dimension", "default", "expected"),
+    [(1, 2, [2]), (2, 2, [2, 2]), (2, [2.0], [2, 2]), (2, [2, 3], [2, 3])],
+)
+def test_discipline_runs_on_its_integer_defaults(
+    temp_generated_dir, dimension, default, expected
+):
+    """GEMSEO accepts an integer input's default and an integer output's placeholder."""
+    from gemseo_gantry.generator.lib_generator import (
+        generate_discipline_bases,
+        generate_discipline_grammars,
+        generate_discipline_io,
+        generate_variables,
+    )
+    from gemseo_gantry.generator.scaffold_generator import generate_disciplines
+    from gemseo_gantry.model.data_model import (
+        Discipline,
+        ProblemDefinition,
+        Variable,
+    )
+
+    problem = ProblemDefinition(
+        variables=[
+            Variable(
+                name="n",
+                data_type=DataType.INTEGER,
+                dimension=dimension,
+                default_value=default,
+            ),
+            Variable(name="m", data_type=DataType.INTEGER, dimension=dimension),
+        ],
+        disciplines=[
+            Discipline(name="First", module="first", inputs=["n"], outputs=["m"])
+        ],
+    )
+    generate_variables(problem, temp_generated_dir)
+    generate_discipline_grammars(problem, temp_generated_dir)
+    generate_discipline_io(problem, temp_generated_dir)
+    generate_discipline_bases(problem, temp_generated_dir)
+    disciplines_dir = temp_generated_dir / "disciplines"
+    generate_disciplines(problem, disciplines_dir, temp_generated_dir)
+    run_placeholder_stubs(disciplines_dir)
+
+    module = importlib.import_module("generated.disciplines.first")
+    discipline = module.First()
+    discipline.execute()
+
+    data = discipline.io.data
+    assert data["n"].dtype == np.int64
+    np.testing.assert_array_equal(data["n"], expected)
+    assert data["m"].dtype == np.int64
+    np.testing.assert_array_equal(data["m"], [0] * dimension)
+
+
 # -- generate_lib + scaffold ----------------------------------------------------
 
 

@@ -249,9 +249,9 @@ def _grammar_field_args(var: Variable, with_default: bool) -> list[str]:
         args.append(f"default={var.default_value!r}")
     else:
         grammar_type = _grammar_type(var)
-        values = ", ".join(str(v) for v in var.default_values() or [])
+        values = _value_literal(var.default_values() or [], var.data_type)
         args.append(
-            f'default_factory=lambda: cast("{grammar_type}", np.array([{values}]))'
+            f'default_factory=lambda: cast("{grammar_type}", np.array({values}))'
         )
     return args
 
