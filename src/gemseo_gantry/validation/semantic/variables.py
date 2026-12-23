@@ -14,14 +14,22 @@ from ._common import (
 
 
 def check_equal_bounds(parsed: TomlProblemDefinition) -> list[Diagnostic]:
-    """Warn about variables pinned by equal lower and upper bounds.
+    """Warn about variables pinned by equal bounds or a single choice.
 
-    GEMSEO accepts it, but a component with equal bounds is a constant, so
-    the bounds are likely a mistake whether or not the variable is a design
-    variable today.
+    GEMSEO accepts both, but such a component is a constant, so the settings
+    are likely a mistake whether or not the variable is a design variable today.
     """
     warnings = []
     for index, var in enumerate(parsed.variables):
+        if var.choices and len(set(var.choices)) == 1:
+            warnings.append(
+                Diagnostic(
+                    DiagnosticCode.EQUAL_BOUNDS,
+                    f"Variable {var.name!r}: choices has a single value, which "
+                    f"pins it to a constant.",
+                    loc=toml_path("variables", index),
+                )
+            )
         if var.lower_bound is None or var.upper_bound is None:
             continue
         lowers = per_component(var.lower_bound, var.dimension)
@@ -59,12 +67,18 @@ def check_design_variable_has_default(
     ]
 
 
+_DOMAIN_KEYS = {DataType.CATEGORICAL: "categories", DataType.DISCRETE: "choices"}
+"""The TOML key listing the values of each type that has a list of them."""
+
+
 def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that each variable's settings fit its data_type.
 
     A categorical variable takes a list of category labels and a label as its
-    default, like GEMSEO's ``add_categorical_variable``. It has no bounds and a
-    single component. The other types take numbers and no categories.
+    default, like GEMSEO's ``add_categorical_variable``. A discrete one takes a
+    list of numbers and a number, like ``add_discrete_variable``. Both have a
+    single component and no bounds. The other types take numbers and no list of
+    values. GEMSEO itself checks the discrete choices and default.
     """
     errors: list[Diagnostic] = []
 
@@ -80,31 +94,49 @@ def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnost
 
     for index, var in enumerate(parsed.variables):
         where = f"Variable {var.name!r}"
-        if var.data_type != DataType.CATEGORICAL:
-            if var.categories is not None:
+        for data_type, key in _DOMAIN_KEYS.items():
+            if var.data_type != data_type and getattr(var, key) is not None:
                 error(
                     index,
-                    "categories",
-                    f"{where}: categories only apply to data_type 'categorical', "
+                    key,
+                    f"{where}: {key} only apply to data_type {data_type.value!r}, "
                     f"not {var.data_type.value!r}.",
                 )
-            if isinstance(var.default_value, str):
-                error(
-                    index,
-                    "default_value",
-                    f"{where}: default_value {var.default_value!r} is a string, "
-                    f"which only a categorical variable takes.",
-                )
-            continue
-        if not var.categories:
+        if var.data_type != DataType.CATEGORICAL and isinstance(var.default_value, str):
             error(
                 index,
-                "categories",
-                f"{where}: a categorical variable needs a non-empty categories list.",
+                "default_value",
+                f"{where}: default_value {var.default_value!r} is a string, "
+                f"which only a categorical variable takes.",
             )
-        elif len(set(var.categories)) != len(var.categories):
+        if var.data_type not in _DOMAIN_KEYS:
+            continue
+        kind = f"a {var.data_type.value} variable"
+        domain_key = _DOMAIN_KEYS[var.data_type]
+        if not getattr(var, domain_key):
+            error(
+                index,
+                domain_key,
+                f"{where}: {kind} needs a non-empty {domain_key} list.",
+            )
+        if var.dimension != 1:
+            error(
+                index,
+                "dimension",
+                f"{where}: {kind} has dimension 1, got {var.dimension}.",
+            )
+        for key, bound in (
+            ("lower_bound", var.lower_bound),
+            ("upper_bound", var.upper_bound),
+        ):
+            if bound is not None:
+                error(index, key, f"{where}: {kind} takes no bounds.")
+        if var.data_type != DataType.CATEGORICAL:
+            continue
+        categories = var.categories or []
+        if len(set(categories)) != len(categories):
             error(index, "categories", f"{where}: categories contain duplicates.")
-        elif any(label.endswith("\0") for label in var.categories):
+        elif any(label.endswith("\0") for label in categories):
             # GEMSEO stores the labels in a NumPy string array, which drops
             # trailing NUL characters, so such a label would turn into another.
             error(
@@ -112,18 +144,6 @@ def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnost
                 "categories",
                 f"{where}: a category ends with a NUL character, which GEMSEO drops.",
             )
-        if var.dimension != 1:
-            error(
-                index,
-                "dimension",
-                f"{where}: a categorical variable has dimension 1, got {var.dimension}.",
-            )
-        for key, bound in (
-            ("lower_bound", var.lower_bound),
-            ("upper_bound", var.upper_bound),
-        ):
-            if bound is not None:
-                error(index, key, f"{where}: a categorical variable takes no bounds.")
         if var.default_value is not None:
             if not isinstance(var.default_value, str):
                 error(
@@ -132,12 +152,12 @@ def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnost
                     f"{where}: default_value must be one of the categories, "
                     f"got {var.default_value!r}.",
                 )
-            elif var.categories and var.default_value not in var.categories:
+            elif categories and var.default_value not in categories:
                 error(
                     index,
                     "default_value",
                     f"{where}: default_value {var.default_value!r} is not one of "
-                    f"the categories {var.categories}.",
+                    f"the categories {categories}.",
                 )
     return errors
 

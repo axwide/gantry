@@ -49,8 +49,8 @@ def execute_{{ root_var }}():
     {{ sc.var }}.set_differentiation_method({{ sc.var }}.DifferentiationMethod.FINITE_DIFFERENCES)
 {%- endif %}
 {%- if sc.is_doe %}
-    # The placeholder optimizers can't take categorical or integer design
-    # variables, so sample instead.
+    # The placeholder optimizers can't take categorical, discrete or
+    # integer design variables, so sample instead.
     # TODO(gantry): placeholder settings
     {{ sc.var }}_algorithm = {{ sc.algorithm }}(n_samples=3)
 {%- elif sc.is_root and root_objective_dimension > 1 %}

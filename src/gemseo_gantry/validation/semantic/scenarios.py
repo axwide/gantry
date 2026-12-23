@@ -95,8 +95,8 @@ def check_supported(parsed: TomlProblemDefinition) -> list[Diagnostic]:
         if var.data_type not in GENERATABLE_DATA_TYPES:
             report(
                 f"Variable {var.name!r}: data_type {var.data_type.value!r} is not "
-                "yet supported; gantry generates only real, integer and categorical "
-                "variables",
+                "yet supported; gantry generates only real, integer, discrete and "
+                "categorical variables",
                 "variables",
                 index,
                 "data_type",

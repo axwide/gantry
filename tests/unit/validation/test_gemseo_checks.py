@@ -49,6 +49,13 @@ _BASE = {
 _NOT_AN_OUTPUT = "No discipline known by formulation MDF has all outputs named ['x']."
 
 
+def _make_discrete(raw, name, choices, **settings):
+    """Replace a variable's declaration by a discrete one."""
+    var = _var(raw, name)
+    var.clear()
+    var.update(name=name, data_type="discrete", choices=choices, **settings)
+
+
 def _diagnostics(edit=None):
     raw = copy.deepcopy(_BASE)
     if edit is not None:
@@ -104,12 +111,32 @@ def test_valid_problem_passes():
             "integer",
             id="fractional integer default",
         ),
+        pytest.param(
+            lambda raw: _make_discrete(raw, "y1", [1.0, 2.0], default_value=1.5),
+            "Variable 'y1': The following value of variable 'y1' is not among its "
+            "choices",
+            id="discrete default that isn't a choice",
+        ),
+        pytest.param(
+            lambda raw: _make_discrete(raw, "x", [1.0, float("inf")]),
+            "Variable 'x': The following choice is not a finite number",
+            id="infinite choice",
+        ),
     ],
 )
 def test_variable_errors_name_the_variable(edit, expected):
     errors, _ = _check(edit)
     assert len(errors) == 1
     assert errors[0].startswith(expected)
+
+
+@pytest.mark.parametrize("default", [2.0, [2.0], None])
+def test_discrete_design_variable_is_accepted(default):
+    settings = {} if default is None else {"default_value": default}
+    assert _check(lambda raw: _make_discrete(raw, "x", [4, 2, 2], **settings)) == (
+        [],
+        [],
+    )
 
 
 def test_one_element_default_is_broadcast():

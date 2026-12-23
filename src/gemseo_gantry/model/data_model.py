@@ -36,6 +36,7 @@ class DataType(StrEnum):
 ADD_VARIABLE_METHODS: dict[DataType, str] = {
     DataType.REAL: "add_real_variable",
     DataType.INTEGER: "add_integer_variable",
+    DataType.DISCRETE: "add_discrete_variable",
     DataType.CATEGORICAL: "add_categorical_variable",
 }
 """The ``DesignSpace`` method that adds a variable of each type gantry generates.
@@ -82,6 +83,8 @@ class Variable(BaseModel):
     default_value: float | list[float] | str | None = None
     categories: list[str] | None = None
     """The labels of a categorical variable; None for every other type."""
+    choices: list[float] | None = None
+    """The values of a discrete variable; None for every other type."""
     is_design_variable: bool = False
 
     @field_validator("name")

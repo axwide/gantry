@@ -225,6 +225,16 @@ def test_integer_design_variable_is_an_integer_variable(temp_generated_dir):
     np.testing.assert_array_equal(ds.get_upper_bounds(["n"]), [10, 20])
 
 
+def test_discrete_design_variable_takes_only_its_choices(temp_generated_dir):
+    from gemseo_gantry.parser.toml_parser import parse_toml
+
+    problem = parse_toml(FIXTURES_DIR / "discrete.toml")
+    space = _generated_design_space(problem, temp_generated_dir)
+    assert space.variables["thickness"].type == "discrete"
+    assert space.variables["thickness"].choices.tolist() == [1.0, 2.0, 2.5, 4.0]
+    assert space.get_current_value(["thickness"]).tolist() == [2.0]
+
+
 @pytest.mark.parametrize("data_type", [DataType.REAL, DataType.INTEGER])
 def test_design_space_explicit_infinite_bounds_build(temp_generated_dir, data_type):
     """A TOML -inf/inf bound, scalar or in a list, generates importable code."""

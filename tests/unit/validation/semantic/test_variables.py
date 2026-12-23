@@ -145,6 +145,52 @@ def test_invalid_categorical_settings_rejected(settings, message):
     assert message in errors[0].message
 
 
+def _discrete(name="t", **settings):
+    fields = {"choices": [1.0, 2.5], "default_value": 1.0} | settings
+    return TomlVariable(name=name, unit="", data_type="discrete", **fields)
+
+
+def test_valid_discrete_variable_passes():
+    parsed = make_problem(variables=[_discrete()])
+    assert check_variable_type_settings(parsed) == []
+    assert check_equal_bounds(parsed) == []
+
+
+@pytest.mark.parametrize(
+    ("settings", "key", "message"),
+    [
+        ({"choices": None}, "choices", "needs a non-empty choices list"),
+        ({"choices": []}, "choices", "needs a non-empty choices list"),
+        ({"dimension": 2}, "dimension", "has dimension 1"),
+        ({"lower_bound": 0.0}, "lower_bound", "takes no bounds"),
+        ({"upper_bound": 1.0}, "upper_bound", "takes no bounds"),
+        ({"default_value": "a"}, "default_value", "only a categorical variable takes"),
+        ({"categories": ["a"]}, "categories", "only apply to data_type 'categorical'"),
+    ],
+)
+def test_invalid_discrete_settings_rejected(settings, key, message):
+    [error] = check_variable_type_settings(
+        make_problem(variables=[_discrete(**settings)])
+    )
+    assert error.code == DiagnosticCode.INVALID_VARIABLE_SETTINGS
+    assert error.loc == f"variables[0].{key}"
+    assert message in error.message
+
+
+@pytest.mark.parametrize("make", [make_variable, _categorical])
+def test_choices_on_another_type_rejected(make):
+    var = make("x").model_copy(update={"choices": [1.0]})
+    [error] = check_variable_type_settings(make_problem(variables=[var]))
+    assert "choices only apply to data_type 'discrete'" in error.message
+
+
+@pytest.mark.parametrize("choices", [[2.0], [2.0, 2.0]])
+def test_single_choice_warns_like_equal_bounds(choices):
+    [warning] = check_equal_bounds(make_problem(variables=[_discrete(choices=choices)]))
+    assert warning.code == DiagnosticCode.EQUAL_BOUNDS
+    assert "constant" in warning.message
+
+
 def test_categories_on_a_numeric_variable_rejected():
     var = TomlVariable(name="x", unit="m", categories=["a"])
     errors = check_variable_type_settings(make_problem(variables=[var]))

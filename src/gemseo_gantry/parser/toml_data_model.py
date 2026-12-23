@@ -35,10 +35,12 @@ class TomlVariable(BaseModel):
     lower_bound: float | list[float] | None = None
     upper_bound: float | list[float] | None = None
     default_value: float | list[float] | str | None = None
-    """A number or list of numbers, or for a categorical variable one of its
-    categories."""
+    """A number or list of numbers, for a discrete variable one of its choices,
+    or for a categorical variable one of its categories."""
     categories: list[str] | None = None
     """The labels a categorical variable can take. Only for ``categorical``."""
+    choices: list[float] | None = None
+    """The numbers a discrete variable can take. Only for ``discrete``."""
 
 
 class TomlObjective(BaseModel):
