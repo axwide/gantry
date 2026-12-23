@@ -293,8 +293,8 @@ wheels = [
 
 [[package]]
 name = "gemseo"
-version = "7.0.0rc0"
-source = { registry = "https://pypi.org/simple" }
+version = "7.0.0rc1.dev305+gf583aefaf"
+source = { git = "https://gitlab.com/gemseo/dev/gemseo.git?rev=f583aefaffcd5055481827f65fff5c42dee30c50#f583aefaffcd5055481827f65fff5c42dee30c50" }
 dependencies = [
     { name = "docstring-inheritance" },
     { name = "fastjsonschema" },
@@ -317,10 +317,6 @@ dependencies = [
     { name = "tqdm" },
     { name = "xdsmjs" },
     { name = "xxhash" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ac/02/9887a61f339cdd96b9feec3c2fa3ef8aba8a0cecd5f42f59989122ffe5a7/gemseo-7.0.0rc0.tar.gz", hash = "sha256:421c6e287a925ef3bb65107e925a0ed09d0115a3abe7381a1c0eea5cf5689746", size = 38626809, upload-time = "2026-10-24T10:33:00.605Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/bd/b1/69f5351146aa4459d67562a0529bd59633d4512d63d9b6499a1a27978656/gemseo-7.0.0rc0-py3-none-any.whl", hash = "sha256:e80dd01baa656b48fa30f27039592522c4839d411061a861220531e14d9f2ff4", size = 2563620, upload-time = "2026-10-24T10:32:56.318Z" },
 ]
 
 [[package]]
@@ -355,7 +351,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "gemseo", specifier = "==7.0.0rc0" },
+    { name = "gemseo", git = "https://gitlab.com/gemseo/dev/gemseo.git?rev=f583aefaffcd5055481827f65fff5c42dee30c50" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "lazy-loader", specifier = ">=0.4" },
     { name = "pydantic", specifier = ">=2.11.9" },
