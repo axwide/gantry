@@ -1,0 +1,50 @@
+[disciplines.stock_selector]
+inputs = ["thickness", "width"]
+outputs = ["bolt_diameter", "mass"]
+
+[disciplines.cost_model]
+inputs = ["bolt_diameter", "mass"]
+outputs = ["cost"]
+
+[[variables]]
+name = "thickness"
+unit = "mm"
+data_type = "discrete"
+description = "Plate thickness, in stock sizes"
+choices = [1, 2, 2.5, 4]
+default_value = 2
+
+[[variables]]
+name = "width"
+unit = "mm"
+data_type = "real"
+description = "Plate width"
+lower_bound = 10.0
+upper_bound = 50.0
+default_value = 20.0
+
+[[variables]]
+name = "bolt_diameter"
+unit = "mm"
+data_type = "discrete"
+description = "Bolt diameter that fits the plate"
+choices = [4.0, 6.0]
+
+[[variables]]
+name = "mass"
+unit = "kg"
+data_type = "real"
+description = "Plate mass"
+
+[[variables]]
+name = "cost"
+unit = "EUR"
+data_type = "real"
+description = "Plate cost"
+
+[scenarios.plate]
+design_variables = ["thickness", "width"]
+disciplines = ["stock_selector", "cost_model"]
+
+[[scenarios.plate.objectives]]
+variable = "cost"

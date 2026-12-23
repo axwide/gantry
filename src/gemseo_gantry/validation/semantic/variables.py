@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ...diagnostics import Diagnostic, DiagnosticCode, toml_path
-from ...model.data_model import DataType
+from ...model.data_model import SAMPLED_DATA_TYPES, DataType
 from ...parser.toml_data_model import TomlProblemDefinition
 from ._common import (
     categorical_variable_names,
@@ -14,14 +14,22 @@ from ._common import (
 
 
 def check_equal_bounds(parsed: TomlProblemDefinition) -> list[Diagnostic]:
-    """Warn about variables pinned by equal lower and upper bounds.
+    """Warn about variables pinned by equal bounds or a single choice.
 
-    GEMSEO accepts it, but a component with equal bounds is a constant, so
-    the bounds are likely a mistake whether or not the variable is a design
-    variable today.
+    GEMSEO accepts both, but such a component is a constant, so the settings
+    are likely a mistake whether or not the variable is a design variable today.
     """
     warnings = []
     for index, var in enumerate(parsed.variables):
+        if var.choices and len(set(var.choices)) == 1:
+            warnings.append(
+                Diagnostic(
+                    DiagnosticCode.EQUAL_BOUNDS,
+                    f"Variable {var.name!r}: choices has a single value, which "
+                    f"pins it to a constant.",
+                    loc=toml_path("variables", index),
+                )
+            )
         if var.lower_bound is None or var.upper_bound is None:
             continue
         lowers = per_component(var.lower_bound, var.dimension)
@@ -59,12 +67,18 @@ def check_design_variable_has_default(
     ]
 
 
+_DOMAIN_KEYS = {DataType.CATEGORICAL: "categories", DataType.DISCRETE: "choices"}
+"""The TOML key listing the values of each type that has a list of them."""
+
+
 def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnostic]:
     """Check that each variable's settings fit its data_type.
 
     A categorical variable takes a list of category labels and a label as its
-    default, like GEMSEO's ``add_categorical_variable``. It has no bounds and a
-    single component. The other types take numbers and no categories.
+    default, like GEMSEO's ``add_categorical_variable``. A discrete one takes a
+    list of numbers and a number, like ``add_discrete_variable``. Both have a
+    single component and no bounds. The other types take numbers and no list of
+    values. GEMSEO itself checks the discrete choices and default.
     """
     errors: list[Diagnostic] = []
 
@@ -80,31 +94,49 @@ def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnost
 
     for index, var in enumerate(parsed.variables):
         where = f"Variable {var.name!r}"
-        if var.data_type != DataType.CATEGORICAL:
-            if var.categories is not None:
+        for data_type, key in _DOMAIN_KEYS.items():
+            if var.data_type != data_type and getattr(var, key) is not None:
                 error(
                     index,
-                    "categories",
-                    f"{where}: categories only apply to data_type 'categorical', "
+                    key,
+                    f"{where}: {key} only apply to data_type {data_type.value!r}, "
                     f"not {var.data_type.value!r}.",
                 )
-            if isinstance(var.default_value, str):
-                error(
-                    index,
-                    "default_value",
-                    f"{where}: default_value {var.default_value!r} is a string, "
-                    f"which only a categorical variable takes.",
-                )
-            continue
-        if not var.categories:
+        if var.data_type != DataType.CATEGORICAL and isinstance(var.default_value, str):
             error(
                 index,
-                "categories",
-                f"{where}: a categorical variable needs a non-empty categories list.",
+                "default_value",
+                f"{where}: default_value {var.default_value!r} is a string, "
+                f"which only a categorical variable takes.",
             )
-        elif len(set(var.categories)) != len(var.categories):
+        if var.data_type not in _DOMAIN_KEYS:
+            continue
+        kind = f"a {var.data_type.value} variable"
+        domain_key = _DOMAIN_KEYS[var.data_type]
+        if not getattr(var, domain_key):
+            error(
+                index,
+                domain_key,
+                f"{where}: {kind} needs a non-empty {domain_key} list.",
+            )
+        if var.dimension != 1:
+            error(
+                index,
+                "dimension",
+                f"{where}: {kind} has dimension 1, got {var.dimension}.",
+            )
+        for key, bound in (
+            ("lower_bound", var.lower_bound),
+            ("upper_bound", var.upper_bound),
+        ):
+            if bound is not None:
+                error(index, key, f"{where}: {kind} takes no bounds.")
+        if var.data_type != DataType.CATEGORICAL:
+            continue
+        categories = var.categories or []
+        if len(set(categories)) != len(categories):
             error(index, "categories", f"{where}: categories contain duplicates.")
-        elif any(label.endswith("\0") for label in var.categories):
+        elif any(label.endswith("\0") for label in categories):
             # GEMSEO stores the labels in a NumPy string array, which drops
             # trailing NUL characters, so such a label would turn into another.
             error(
@@ -112,18 +144,6 @@ def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnost
                 "categories",
                 f"{where}: a category ends with a NUL character, which GEMSEO drops.",
             )
-        if var.dimension != 1:
-            error(
-                index,
-                "dimension",
-                f"{where}: a categorical variable has dimension 1, got {var.dimension}.",
-            )
-        for key, bound in (
-            ("lower_bound", var.lower_bound),
-            ("upper_bound", var.upper_bound),
-        ):
-            if bound is not None:
-                error(index, key, f"{where}: a categorical variable takes no bounds.")
         if var.default_value is not None:
             if not isinstance(var.default_value, str):
                 error(
@@ -132,12 +152,12 @@ def check_variable_type_settings(parsed: TomlProblemDefinition) -> list[Diagnost
                     f"{where}: default_value must be one of the categories, "
                     f"got {var.default_value!r}.",
                 )
-            elif var.categories and var.default_value not in var.categories:
+            elif categories and var.default_value not in categories:
                 error(
                     index,
                     "default_value",
                     f"{where}: default_value {var.default_value!r} is not one of "
-                    f"the categories {var.categories}.",
+                    f"the categories {categories}.",
                 )
     return errors
 
@@ -213,34 +233,35 @@ def check_categorical_single_objective(
     return errors
 
 
-def check_categorical_scenario_bounds(
+def check_sampled_scenario_bounds(
     parsed: TomlProblemDefinition,
 ) -> list[Diagnostic]:
-    """Warn about unbounded design variables next to a categorical one.
+    """Warn about unbounded design variables in a scenario scaffolded with a DOE.
 
-    No GEMSEO optimizer handles a categorical design variable, so such a
-    scenario is sampled by a design of experiments, and GEMSEO's DOEs refuse a
-    design space with an unbounded component.
+    The scaffolded executor samples a scenario with a design variable of one of
+    the ``SAMPLED_DATA_TYPES``, and GEMSEO's DOEs refuse a design space with an
+    unbounded component. It's a warning because the user can replace the driver.
     """
     var_map = {v.name: v for v in parsed.variables}
     warnings = []
     for scenario_name, scenario in parsed.scenarios.items():
         variables = [var_map[n] for n in scenario.design_variables if n in var_map]
-        if not any(v.data_type == DataType.CATEGORICAL for v in variables):
-            continue
+        sampled = [v.name for v in variables if v.data_type in SAMPLED_DATA_TYPES]
         unbounded = [
             v.name
             for v in variables
-            if v.data_type != DataType.CATEGORICAL and is_unbounded(v)
+            # A type with a list of values is sampled from that list.
+            if v.data_type not in _DOMAIN_KEYS and is_unbounded(v)
         ]
-        if unbounded:
+        if sampled and unbounded:
             warnings.append(
                 Diagnostic(
                     DiagnosticCode.UNBOUNDED_DOE_VARIABLE,
-                    f"Scenario {scenario_name!r}: design variables {unbounded} have "
-                    f"no lower or upper bound, but the scenario has a categorical "
-                    f"design variable, so it needs a DOE, and GEMSEO's DOEs need "
-                    f"every component bounded.",
+                    f"Scenario {scenario_name!r}: design variables {unbounded} need a "
+                    f"lower and an upper bound. gantry scaffolds this scenario with "
+                    f"LHS, because of its categorical, discrete or integer design "
+                    f"variables {sampled}, and LHS can't sample an unbounded variable. Ignore this if you "
+                    f"replaced LHS with a driver that doesn't need bounds.",
                     loc=toml_path("scenarios", scenario_name, "design_variables"),
                 )
             )

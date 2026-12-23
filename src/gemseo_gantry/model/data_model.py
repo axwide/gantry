@@ -36,6 +36,7 @@ class DataType(StrEnum):
 ADD_VARIABLE_METHODS: dict[DataType, str] = {
     DataType.REAL: "add_real_variable",
     DataType.INTEGER: "add_integer_variable",
+    DataType.DISCRETE: "add_discrete_variable",
     DataType.CATEGORICAL: "add_categorical_variable",
 }
 """The ``DesignSpace`` method that adds a variable of each type gantry generates.
@@ -46,6 +47,15 @@ what the generated code will do.
 
 GENERATABLE_DATA_TYPES = frozenset(ADD_VARIABLE_METHODS)
 """The data types gantry generates code for. Validation rejects the others."""
+
+SAMPLED_DATA_TYPES = frozenset(
+    {DataType.CATEGORICAL, DataType.DISCRETE, DataType.INTEGER}
+)
+"""Design variable types that make the scaffolded executor use a DOE.
+
+GEMSEO has no optimizer for categorical variables, and the placeholder
+optimizers, SLSQP and COBYQA, refuse discrete and integer ones.
+"""
 
 
 class FormulationType(StrEnum):
@@ -82,6 +92,8 @@ class Variable(BaseModel):
     default_value: float | list[float] | str | None = None
     categories: list[str] | None = None
     """The labels of a categorical variable; None for every other type."""
+    choices: list[float] | None = None
+    """The values of a discrete variable; None for every other type."""
     is_design_variable: bool = False
 
     @field_validator("name")

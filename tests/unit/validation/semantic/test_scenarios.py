@@ -99,7 +99,7 @@ def test_nesting_two_levels_deep_is_not_supported():
     assert diagnostic.loc == "scenarios.root.disciplines[0]"
 
 
-@pytest.mark.parametrize("data_type", ["discrete", "catalog", "random"])
+@pytest.mark.parametrize("data_type", ["catalog", "random"])
 def test_variable_type_gantry_cannot_generate_is_not_supported(data_type):
     parsed = make_problem(variables=[make_variable("x", data_type=data_type)])
     [diagnostic] = check_supported(parsed)
@@ -108,7 +108,7 @@ def test_variable_type_gantry_cannot_generate_is_not_supported(data_type):
     assert diagnostic.loc == "variables[0].data_type"
 
 
-@pytest.mark.parametrize("data_type", ["real", "integer", "categorical"])
+@pytest.mark.parametrize("data_type", ["real", "integer", "discrete", "categorical"])
 def test_variable_type_gantry_generates_is_supported(data_type):
     assert (
         check_supported(

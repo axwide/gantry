@@ -83,8 +83,9 @@
           formulation_settings=plate_formulation,
       )
   
-      # The placeholder optimizers can't take categorical or integer design
-      # variables, so sample instead.
+      # The placeholder optimizers can't take categorical, discrete or
+      # integer design variables, so sample instead. LHS needs a lower and an
+      # upper bound on every real and integer design variable.
       # TODO(gantry): placeholder settings
       plate_algorithm = LHS_Settings(n_samples=3)
       _ = plate.execute(plate_algorithm)

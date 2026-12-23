@@ -81,7 +81,14 @@ def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpa
             continue
         # The same method the generated design space calls for this type.
         add_variable = getattr(space, ADD_VARIABLE_METHODS[var.data_type])
-        settings = {
+        # A discrete variable is scalar, so its method takes no size, and the
+        # semantic checks already refused bounds on it.
+        settings: dict[str, Any] = (
+            {"choices": var.choices}
+            if var.data_type is DataType.DISCRETE
+            else {"size": var.dimension}
+        )
+        settings |= {
             name: value
             for name, value in (
                 ("lower_bound", var.lower_bound),
@@ -91,7 +98,7 @@ def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpa
             if value is not None
         }
         try:
-            add_variable(var.name, size=var.dimension, **settings)
+            add_variable(var.name, **settings)
         except (ValueError, TypeError) as exc:
             report.errors.append(
                 Diagnostic(
@@ -100,9 +107,9 @@ def _variable_space(parsed: TomlProblemDefinition, report: _Report) -> DesignSpa
                     loc=toml_path("variables", index),
                 )
             )
-            # A stand-in without the rejected bounds and default, so the
-            # scenarios using the variable still get built and checked.
-            add_variable(var.name, size=var.dimension)
+            # A stand-in without the rejected settings, so the scenarios using
+            # the variable still get built and checked.
+            space.add_real_variable(var.name, size=var.dimension)
     return space
 
 

@@ -17,6 +17,7 @@ from gemseo_gantry.artifacts import ArtifactKind, ArtifactStatus, GeneratedArtif
 from gemseo_gantry.generator.import_paths import dotted_name, find_import_root
 from gemseo_gantry.generator.lib_generator import _format_code, first_party_roots
 from gemseo_gantry.model.data_model import (
+    SAMPLED_DATA_TYPES,
     DataType,
     FormulationType,
     ProblemDefinition,
@@ -285,13 +286,6 @@ def generate_disciplines(
 _DOE_SETTINGS = frozenset({"LHS_Settings"})
 """The placeholder drivers that are designs of experiments, from ``gemseo.doe``."""
 
-_SAMPLED_TYPES = frozenset({DataType.CATEGORICAL, DataType.INTEGER})
-"""Design variable types that make the placeholder driver a DOE.
-
-GEMSEO has no optimizer for categorical variables, and SLSQP and COBYQA refuse
-integer ones.
-"""
-
 
 def _placeholder_algorithm(
     problem: ProblemDefinition, scenario: Scenario, *, is_root: bool
@@ -299,14 +293,14 @@ def _placeholder_algorithm(
     """Pick the settings class of a driver that can run the scenario.
 
     No GEMSEO optimizer handles a categorical design variable, and the
-    placeholder optimizers don't handle integer ones, so a scenario with either
-    is sampled by a DOE. A bilevel root gets no gradients, so it gets a
-    gradient-free optimizer; the rest get SLSQP. The template wraps a root's
-    optimizer in MNBI when its objectives have several components.
+    placeholder optimizers don't handle discrete or integer ones, so a scenario
+    with any of them is sampled by a DOE. A bilevel root gets no gradients, so it
+    gets a gradient-free optimizer; the rest get SLSQP. The template wraps a
+    root's optimizer in MNBI when its objectives have several components.
     """
     var_map = {var.name: var for var in problem.variables}
     if any(
-        var_map[name].data_type in _SAMPLED_TYPES
+        var_map[name].data_type in SAMPLED_DATA_TYPES
         for name in scenario.design_variables
         if name in var_map
     ):

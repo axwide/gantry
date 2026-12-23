@@ -269,6 +269,21 @@
           ],
           "default": null,
           "title": "Categories"
+        },
+        "choices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Choices"
         }
       },
       "required": [

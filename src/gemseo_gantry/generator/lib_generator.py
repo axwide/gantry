@@ -174,8 +174,12 @@ def _add_variable_args(var: Variable) -> list[str]:
     since GEMSEO broadcasts a scalar to every component itself. Absent ones are
     left out, so GEMSEO's own defaults apply: unbounded, and no current value.
     """
-    if var.data_type == DataType.CATEGORICAL:
-        args = [repr(tuple(var.categories or ()))]
+    if var.data_type in (DataType.CATEGORICAL, DataType.DISCRETE):
+        args = [
+            repr(tuple(var.categories or ()))
+            if var.data_type is DataType.CATEGORICAL
+            else _value_literal(var.choices or [], var.data_type)
+        ]
         if var.default_value is not None:
             args.append(f"value={_value_literal(var.default_value, var.data_type)}")
         return args
