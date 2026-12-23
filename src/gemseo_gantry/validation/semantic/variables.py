@@ -246,21 +246,24 @@ def check_categorical_scenario_bounds(
     warnings = []
     for scenario_name, scenario in parsed.scenarios.items():
         variables = [var_map[n] for n in scenario.design_variables if n in var_map]
-        if not any(v.data_type == DataType.CATEGORICAL for v in variables):
+        categorical = [v.name for v in variables if v.data_type == DataType.CATEGORICAL]
+        if not categorical:
             continue
         unbounded = [
             v.name
             for v in variables
-            if v.data_type != DataType.CATEGORICAL and is_unbounded(v)
+            # A type with a list of values is sampled from that list.
+            if v.data_type not in _DOMAIN_KEYS and is_unbounded(v)
         ]
         if unbounded:
             warnings.append(
                 Diagnostic(
                     DiagnosticCode.UNBOUNDED_DOE_VARIABLE,
-                    f"Scenario {scenario_name!r}: design variables {unbounded} have "
-                    f"no lower or upper bound, but the scenario has a categorical "
-                    f"design variable, so it needs a DOE, and GEMSEO's DOEs need "
-                    f"every component bounded.",
+                    f"Scenario {scenario_name!r}: real or integer design variables "
+                    f"{unbounded} need a lower and an upper bound. The scenario also "
+                    f"has categorical design variables {categorical}, so only a DOE "
+                    f"can run it, and GEMSEO's DOEs can't sample an unbounded "
+                    f"variable.",
                     loc=toml_path("scenarios", scenario_name, "design_variables"),
                 )
             )

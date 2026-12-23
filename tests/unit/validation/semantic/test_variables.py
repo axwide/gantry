@@ -257,8 +257,19 @@ def test_unbounded_design_variable_next_to_a_categorical_one_warns():
         scenarios={"s": _categorical_scenario("m", "x", "b")},
     )
     warnings = check_categorical_scenario_bounds(parsed)
-    assert len(warnings) == 1
-    assert "['x']" in warnings[0].message
+    assert [w.message for w in warnings] == [
+        "Scenario 's': real or integer design variables ['x'] need a lower and an "
+        "upper bound. The scenario also has categorical design variables ['m'], so "
+        "only a DOE can run it, and GEMSEO's DOEs can't sample an unbounded variable."
+    ]
+
+
+def test_discrete_design_variable_next_to_a_categorical_one_needs_no_bounds():
+    parsed = make_problem(
+        variables=[_categorical(), _discrete()],
+        scenarios={"s": _categorical_scenario("m", "t")},
+    )
+    assert check_categorical_scenario_bounds(parsed) == []
 
 
 def test_unbounded_design_variable_without_a_categorical_one_passes():
