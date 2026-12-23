@@ -84,7 +84,6 @@ These arrive in `warnings`, never `errors`.
 | `code` | When |
 |---|---|
 | `discipline_without_outputs` | A discipline computes nothing. |
-| `missing_unit` | A variable has no `unit`. Set it to `""` to silence the warning. |
 | `equal_bounds` | A variable's lower and upper bounds are equal for some component, or it has a single choice, which pins it. |
 | `unbounded_doe_variable` | A scenario with a categorical design variable, which needs a DOE, has an unbounded design variable. |
 | `dropped_design_variable` | GEMSEO drops a scenario's design variable when it builds the scenario, because no discipline takes it or a sub-scenario optimizes it. |

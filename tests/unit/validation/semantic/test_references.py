@@ -3,14 +3,12 @@ from gemseo_gantry.parser.toml_data_model import (
     TomlConstraint,
     TomlObjective,
     TomlScenario,
-    TomlVariable,
 )
 from gemseo_gantry.validation.semantic import (
     check_design_variable_not_output,
     check_discipline_inputs,
     check_discipline_outputs,
     check_double_outputs,
-    check_missing_units,
     check_orphan_variables,
     check_root_exists,
     check_scenario_disciplines,
@@ -394,32 +392,3 @@ def test_design_var_not_discipline_output_ok():
         },
     )
     assert check_design_variable_not_output(parsed) == []
-
-
-def test_check_missing_units_no_warning_when_unit_set():
-    parsed = make_problem(
-        disciplines={"d": make_discipline(inputs=["x"], outputs=["y"])},
-        variables=[make_variable("x", unit="m"), make_variable("y", unit="km")],
-    )
-    assert check_missing_units(parsed) == []
-
-
-def test_check_missing_units_warns_when_unit_is_none():
-    v = TomlVariable(name="x", data_type="real", dimension=1)  # unit=None
-    parsed = make_problem(
-        disciplines={"d": make_discipline(inputs=["x"])},
-        variables=[v],
-    )
-    warnings = check_missing_units(parsed)
-    assert len(warnings) == 1
-    assert "x" in warnings[0].message
-    assert "unit" in warnings[0].message
-
-
-def test_check_missing_units_empty_string_suppresses_warning():
-    v = TomlVariable(name="x", unit="", data_type="real", dimension=1)
-    parsed = make_problem(
-        disciplines={"d": make_discipline(inputs=["x"])},
-        variables=[v],
-    )
-    assert check_missing_units(parsed) == []

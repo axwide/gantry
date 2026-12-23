@@ -62,15 +62,12 @@ def test_run_all_includes_sub_scenario_objective_violations():
     assert any("only a root scenario" in e.message for e in errors)
 
 
-def test_run_all_missing_unit_goes_to_warnings_not_errors():
-    v = TomlVariable(name="x", data_type="real", dimension=1)  # unit=None
+def test_run_all_accepts_variables_with_only_a_name():
     parsed = make_problem(
         disciplines={"d": make_discipline(inputs=["x"], outputs=["y"])},
-        variables=[v, make_variable("y")],
+        variables=[TomlVariable(name="x"), TomlVariable(name="y")],
     )
-    errors, warnings = run_all(parsed)
-    assert not any("unit" in e.message for e in errors)
-    assert any("unit" in w.message for w in warnings)
+    assert run_all(parsed) == ([], [])
 
 
 def test_run_all_reports_equal_bounds_as_a_warning():
