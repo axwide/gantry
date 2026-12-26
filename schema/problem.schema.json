@@ -98,7 +98,7 @@
     },
     "TomlScenario": {
       "additionalProperties": false,
-      "description": "A scenario: its disciplines, design variables, objectives and constraints.",
+      "description": "A scenario: its disciplines, design variables, objectives and constraints.\n\nA scenario without objectives samples its disciplines and records its\nobservables, instead of optimizing.",
       "properties": {
         "design_variables": {
           "items": {
@@ -129,7 +129,6 @@
           "items": {
             "$ref": "#/$defs/TomlObjective"
           },
-          "minItems": 1,
           "title": "Objectives",
           "type": "array"
         },
@@ -150,8 +149,7 @@
       },
       "required": [
         "design_variables",
-        "disciplines",
-        "objectives"
+        "disciplines"
       ],
       "title": "TomlScenario",
       "type": "object"

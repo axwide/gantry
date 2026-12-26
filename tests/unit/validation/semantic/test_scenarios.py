@@ -7,6 +7,7 @@ from gemseo_gantry.parser.toml_data_model import (
 )
 from gemseo_gantry.validation import semantic
 from gemseo_gantry.validation.semantic import (
+    check_sampling_only_scenarios,
     check_sub_scenario_single_objective,
     check_supported,
     run_all,
@@ -299,3 +300,37 @@ def test_reuse_inside_a_sub_scenario_shared_by_roots_is_reported_once():
     [diagnostic] = errors
     assert diagnostic.code == DiagnosticCode.UNSUPPORTED
     assert diagnostic.loc == "scenarios.sub.disciplines[1]"
+
+
+def _sampling_only(**settings):
+    raw = base_problem_dict()
+    del raw["scenarios"]["main"]["objectives"]
+    raw["scenarios"]["main"] |= settings
+    return parse_problem(raw)
+
+
+def test_scenario_with_observables_needs_no_objective():
+    assert check_sampling_only_scenarios(_sampling_only(observables=["obj"])) == []
+
+
+def test_scenario_needs_an_objective_or_an_observable():
+    [error] = check_sampling_only_scenarios(_sampling_only())
+    assert error.code == DiagnosticCode.NO_OBJECTIVE_OR_OBSERVABLE
+    assert error.loc == "scenarios.main"
+
+
+@pytest.mark.parametrize("observables", [[], ["obj"]])
+def test_constraints_need_an_objective(observables):
+    parsed = _sampling_only(constraints=[{"variable": "obj"}], observables=observables)
+    [error] = check_sampling_only_scenarios(parsed)
+    assert error.code == DiagnosticCode.CONSTRAINT_WITHOUT_OBJECTIVE
+    assert error.loc == "scenarios.main.constraints"
+
+
+def test_sub_scenario_needs_an_objective():
+    parsed = make_nested_problem([])
+    [error] = check_sub_scenario_single_objective(parsed)
+    assert error.code == DiagnosticCode.SUB_SCENARIO_WITHOUT_OBJECTIVE
+    assert error.loc == "scenarios.sub"
+    # Reported once, not also as a scenario with nothing to sample.
+    assert check_sampling_only_scenarios(parsed) == []

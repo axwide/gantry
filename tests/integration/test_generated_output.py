@@ -310,7 +310,7 @@ def test_scenario_structure_and_construct(all_problem_defs, temp_generated_dir):
         pytest.skip("fixture has nested scenarios")
 
     from gemseo.formulation import MDF_Settings
-    from gemseo.scenario import MDOScenario
+    from gemseo.scenario import EvaluationScenario, MDOScenario
 
     from gemseo_gantry.generator.lib_generator import (
         generate_design_space,
@@ -355,7 +355,8 @@ def test_scenario_structure_and_construct(all_problem_defs, temp_generated_dir):
             disciplines=DisciplinesClass(**disc_kwargs),
             formulation_settings=MDF_Settings(),
         )
-        assert isinstance(result, MDOScenario)
+        expected = EvaluationScenario if scenario.is_sampling_only else MDOScenario
+        assert type(result) is expected
 
 
 # -- basedpyright on generated lib and scaffolds ---------------------------------
@@ -877,7 +878,7 @@ def test_generated_executor_runs_scenario_end_to_end(toml_path, tmp_path):
     generate_scenario_executor(problem, scenarios_dir, lib_dir, disciplines_dir)
     # scenarios/ has no __init__.py, so it imports as a namespace package
 
-    from gemseo.scenario import MDOScenario
+    from gemseo.scenario import EvaluationScenario, MDOScenario
 
     sys.path.insert(0, str(import_root))
     imported = []
@@ -889,7 +890,8 @@ def test_generated_executor_runs_scenario_end_to_end(toml_path, tmp_path):
             imported.append(mod_name)
             execute_fn = getattr(mod, f"execute_{scenario.module}")
             result_scenario = execute_fn()
-            assert isinstance(result_scenario, MDOScenario)
+            expected = EvaluationScenario if scenario.is_sampling_only else MDOScenario
+            assert type(result_scenario) is expected
     finally:
         for mod_name in imported:
             sys.modules.pop(mod_name, None)

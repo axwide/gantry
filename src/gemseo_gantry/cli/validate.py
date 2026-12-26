@@ -53,6 +53,7 @@ def _report(
         emit_human(envelope, console)
         if result.problem is not None:
             _list_top_level_scenarios(result.problem.root_scenarios, console)
+            _list_sampling_only_scenarios(result.problem.root_scenarios, console)
 
 
 def _list_top_level_scenarios(roots: list[Scenario], console: Console) -> None:
@@ -66,6 +67,17 @@ def _list_top_level_scenarios(roots: list[Scenario], console: Console) -> None:
         console.print(
             f"  {len(roots)} top-level scenarios, each with its own executor: {names}"
         )
+
+
+def _list_sampling_only_scenarios(roots: list[Scenario], console: Console) -> None:
+    """Name the scenarios without an objective.
+
+    They are valid, and sampled instead of optimized, but the objective may also
+    have been forgotten, so showing them makes that visible.
+    """
+    names = ", ".join(escape(root.module) for root in roots if root.is_sampling_only)
+    if names:
+        console.print(f"  No objective, so sampled instead of optimized: {names}")
 
 
 def _is_quit_key(key: str) -> bool:

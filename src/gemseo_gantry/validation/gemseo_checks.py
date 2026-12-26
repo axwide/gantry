@@ -22,7 +22,7 @@ from typing import Any, cast
 
 from gemseo import create_design_space
 from gemseo.formulation.factory import mdo_formulation_factory
-from gemseo.scenario import MDOScenario
+from gemseo.scenario import EvaluationScenario, MDOScenario
 from gemseo.space import DesignSpace
 from gemseo.util.discipline import DummyDiscipline
 from pydantic import ValidationError
@@ -128,9 +128,9 @@ class _ScenarioBuilder:
             )
             for key, disc in parsed.disciplines.items()
         }
-        self._built: dict[str, MDOScenario | None] = {}
+        self._built: dict[str, EvaluationScenario[DesignSpace] | None] = {}
 
-    def build(self, key: str) -> MDOScenario | None:
+    def build(self, key: str) -> EvaluationScenario[DesignSpace] | None:
         """Return the scenario, or None if it or one of its sub-scenarios failed."""
         if key not in self._built:
             # Marking it first also stops a nesting cycle from recursing forever.
@@ -159,7 +159,10 @@ class _ScenarioBuilder:
         }
 
     def _check_design_space(
-        self, key: str, scenario: TomlScenario, built: MDOScenario
+        self,
+        key: str,
+        scenario: TomlScenario,
+        built: EvaluationScenario[DesignSpace],
     ) -> None:
         """Report the design variables GEMSEO dropped while building the scenario.
 
@@ -188,8 +191,10 @@ class _ScenarioBuilder:
                 )
             )
 
-    def _build(self, key: str, scenario: TomlScenario) -> MDOScenario | None:
-        members: list[DummyDiscipline | MDOScenario] = []
+    def _build(
+        self, key: str, scenario: TomlScenario
+    ) -> EvaluationScenario[DesignSpace] | None:
+        members: list[DummyDiscipline | EvaluationScenario[DesignSpace]] = []
         for ref in scenario.disciplines:
             if (sub_key := resolve(self._parsed.scenarios, ref)) is not None:
                 sub = self.build(sub_key)
@@ -207,7 +212,9 @@ class _ScenarioBuilder:
                 design_space.add_variables_from(self._space, name)
             formulation = resolve_formulation(self._parsed, scenario).value
             settings = mdo_formulation_factory.get_class(formulation).settings_class()
-            built = MDOScenario(
+            # As in the generated code: nothing to optimize without an objective.
+            scenario_class = MDOScenario if scenario.objectives else EvaluationScenario
+            built = scenario_class(
                 members,  # pyright: ignore[reportArgumentType]  # the formulation picks the sub-scenarios out of the discipline list at runtime
                 design_space,
                 name=key,

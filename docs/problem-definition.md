@@ -46,12 +46,12 @@ Variable names become fields of the generated pydantic grammars and IO classes, 
 
 | Key | Required | Description |
 |---|---|---|
-| `design_variables` | yes | Variables the scenario optimizes over. |
+| `design_variables` | yes | Variables the scenario optimizes over, or samples when it has no objective. |
 | `disciplines` | yes | Disciplines in the scenario. List other scenarios here to nest them (see below). |
-| `objectives` | yes | Array of tables with `variable` and optional `maximize` (default `false`), like `constraints`. Several entries make a multi-objective scenario (see below). |
+| `objectives` | no | Array of tables with `variable` and optional `maximize` (default `false`), like `constraints`. Several entries make a multi-objective scenario, and a scenario without any is sampled instead of optimized (see below). |
 | `formulation` | no | `MDF`, `IDF`, `BiLevel`, or `BiLevelBCD`. Defaults to `MDF`, or `BiLevelBCD` for a scenario with sub-scenarios. |
-| `constraints` | no | Array of tables with `variable`, `operator` (`"<"`, `">"`, or `"="`; default `"<"`), and `value` (default `0.0`). |
-| `observables` | no | Discipline outputs to record during the run for post-processing. |
+| `constraints` | no | Array of tables with `variable`, `operator` (`"<"`, `">"`, or `"="`; default `"<"`), and `value` (default `0.0`). Only for a scenario with an objective. |
+| `observables` | without `objectives` | Discipline outputs to record during the run for post-processing. |
 
 ### Multiple objectives
 
@@ -68,6 +68,21 @@ objectives       = [
 ```
 
 A multi-objective scenario needs a multi-objective algorithm, such as GEMSEO's `MNBI`. The scaffolded executor sets one up as a placeholder whenever the root's objectives add up to more than one component, which includes a single objective with `dimension` above 1. A single-objective algorithm like `SLSQP` fails on it. Only the root scenario can have more than one objective, or an objective with more than one component: a sub-scenario has to hand one design point up to its parent.
+
+### Sampling without an objective
+
+Leave out `objectives` to sample the disciplines instead of optimizing them, for example to explore a design space, prepare a sensitivity analysis or check a model before optimizing it. List the outputs you want to record under `observables`:
+
+```toml
+[scenarios.sellar_sweep]
+design_variables = ["x_1", "z"]
+disciplines      = ["sellar_1", "sellar_2", "sellar_system"]
+observables      = ["y_1", "y_2", "obj"]
+```
+
+gantry generates a GEMSEO `EvaluationScenario` for it, which only takes design of experiments (DOE) algorithms, such as `LHS`, `Sobol` or `CustomDOE` for your own list of points. The scaffolded executor uses LHS as a placeholder, which needs a lower and an upper bound on every real and integer design variable. The scaffolded post-processing script loads the samples into a dataset, with the design variables as inputs and the observables as outputs, and draws a pair plot.
+
+Such a scenario takes no constraints: list the constrained outputs as observables instead. It can nest sub-scenarios, which are then optimized at every sample, but a sub-scenario always needs an objective of its own. `gantry validate` names the scenarios without an objective, so one you forgot shows up there.
 
 ### Nested scenarios
 
@@ -115,7 +130,7 @@ Every variable referenced by a discipline or scenario must be declared. A `name`
 | `unit` | no | Physical unit, shown next to the description in generated code. |
 | `description` | no | Human-readable description, carried into generated docstrings. |
 | `lower_bound`, `upper_bound` | no | Bounds, used when the variable is a design variable. Any variable may set them, so switching a variable to or from a design variable needs no other edit. Equal bounds give a warning, since they pin the variable to a constant. Omitted bounds mean -inf / +inf. |
-| `default_value` | for numeric design variables | Starting point. Required for real, integer and discrete design variables; optional for everything else. |
+| `default_value` | for numeric design variables | Starting point. Required for real, integer and discrete design variables of a scenario with an objective; optional for everything else. |
 
 A categorical variable holds one label at a time: its `dimension` is 1, it has no bounds, and its `default_value` is one of its `categories`. A discipline gets the label as a plain `str`. It can be a design variable or a coupling, but not an objective, a constraint or an observable. A scenario with a categorical design variable takes a single scalar objective, since GEMSEO can't compute the Pareto front of such a problem and then can't load its results back. No GEMSEO optimizer handles a categorical design variable, so the generated executor samples such a scenario with a design of experiments (LHS) instead.
 
@@ -138,7 +153,7 @@ The generated executor samples a scenario with a discrete design variable with L
 uv add "gemseo @ git+https://gitlab.com/gemseo/dev/gemseo.git@f583aefaffcd5055481827f65fff5c42dee30c50"
 ```
 
-LHS is also the starting point for a scenario with a categorical or integer design variable. It needs a lower and an upper bound on every real and integer design variable of the scenario, and `gantry validate` warns when one is missing.
+LHS is also the starting point for a scenario with a categorical or integer design variable, or without an objective. It needs a lower and an upper bound on every real and integer design variable of the scenario, and `gantry validate` warns when one is missing.
 
 Bounds and defaults of the real and integer types take a scalar, which is broadcast across the variable's `dimension`, or a list giving per-component values. A one-element `default_value` list is broadcast too, as GEMSEO does, but a bound list must have exactly `dimension` elements.
 

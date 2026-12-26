@@ -51,8 +51,15 @@ def check_design_variable_has_default(
 ) -> list[Diagnostic]:
     # A design variable needs a starting point (x0). GEMSEO has no current value
     # for it without a default, so a scenario cannot begin optimizing. Coupling
-    # and other non-design variables may omit their default.
-    """Check that every numeric design variable has a default value."""
+    # and other non-design variables may omit their default, and so may the
+    # design variables of scenarios that are only sampled.
+    """Check that every numeric design variable to optimize has a default value."""
+    optimized = {
+        name
+        for scenario in parsed.scenarios.values()
+        if scenario.objectives
+        for name in scenario.design_variables
+    }
     return [
         Diagnostic(
             DiagnosticCode.DESIGN_VARIABLE_WITHOUT_DEFAULT,
@@ -63,7 +70,9 @@ def check_design_variable_has_default(
         )
         for index, var in indexed_design_variables(parsed)
         # A categorical design variable is sampled by a DOE, which needs none.
-        if var.default_value is None and var.data_type != DataType.CATEGORICAL
+        if var.name in optimized
+        and var.default_value is None
+        and var.data_type != DataType.CATEGORICAL
     ]
 
 
@@ -238,9 +247,9 @@ def check_sampled_scenario_bounds(
 ) -> list[Diagnostic]:
     """Warn about unbounded design variables in a scenario scaffolded with a DOE.
 
-    The scaffolded executor samples a scenario with a design variable of one of
-    the ``SAMPLED_DATA_TYPES``, and GEMSEO's DOEs refuse a design space with an
-    unbounded component. It's a warning because the user can replace the driver.
+    The scaffolded executor samples a scenario without an objective, or with a
+    design variable of one of the ``SAMPLED_DATA_TYPES``, and GEMSEO's DOEs
+    refuse a design space with an unbounded component. It's a warning because the user can replace the driver.
     """
     var_map = {v.name: v for v in parsed.variables}
     warnings = []
@@ -253,14 +262,20 @@ def check_sampled_scenario_bounds(
             # A type with a list of values is sampled from that list.
             if v.data_type not in _DOMAIN_KEYS and is_unbounded(v)
         ]
-        if sampled and unbounded:
+        if scenario.objectives:
+            reason = (
+                f"because of its categorical, discrete or integer design "
+                f"variables {sampled}"
+            )
+        else:
+            reason = "because it has no objective"
+        if (sampled or not scenario.objectives) and unbounded:
             warnings.append(
                 Diagnostic(
                     DiagnosticCode.UNBOUNDED_DOE_VARIABLE,
                     f"Scenario {scenario_name!r}: design variables {unbounded} need a "
                     f"lower and an upper bound. gantry scaffolds this scenario with "
-                    f"LHS, because of its categorical, discrete or integer design "
-                    f"variables {sampled}, and LHS can't sample an unbounded variable. Ignore this if you "
+                    f"LHS, {reason}, and LHS can't sample an unbounded variable. Ignore this if you "
                     f"replaced LHS with a driver that doesn't need bounds.",
                     loc=toml_path("scenarios", scenario_name, "design_variables"),
                 )

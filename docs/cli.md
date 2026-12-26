@@ -51,13 +51,16 @@ The TOML is well-formed but the problem is inconsistent. Gantry's own checks run
 | `duplicate_output` | Several disciplines compute the same variable. No `loc`. |
 | `unknown_variable` | A discipline or scenario references an undeclared variable. |
 | `unknown_discipline` | A scenario lists a discipline or scenario that doesn't exist. |
-| `design_variable_without_default` | A design variable has no `default_value` to start the optimization from. |
+| `design_variable_without_default` | A design variable of a scenario with an objective has no `default_value` to start the optimization from. |
 | `name_collision` | Two names become the same identifier, such as `my disc` and `My_Disc`. |
 | `module_name_collision` | Two names generate the same module file. No `loc`. |
 | `executor_name_collision` | Two scenarios need the same name in the generated executor. |
 | `formulation_mismatch` | A scenario nests scenarios without a bilevel formulation, or uses one without nesting any. |
 | `no_root_scenario` | Every scenario is nested in another. No `loc`. |
 | `multi_objective_sub_scenario` | A sub-scenario has several objectives or a vector one; only a root scenario can. |
+| `sub_scenario_without_objective` | A sub-scenario has no objective; only a root scenario can leave it out. |
+| `constraint_without_objective` | A scenario has constraints but no objective. |
+| `no_objective_or_observable` | A scenario has neither an objective to optimize nor observables to sample. |
 | `unused_variable` | A variable no discipline or scenario uses. |
 | `discipline_without_inputs` | A discipline has no inputs. |
 | `design_variable_is_output` | A design variable is computed by a discipline of its scenario. |
@@ -85,7 +88,7 @@ These arrive in `warnings`, never `errors`.
 |---|---|
 | `discipline_without_outputs` | A discipline computes nothing. |
 | `equal_bounds` | A variable's lower and upper bounds are equal for some component, or it has a single choice, which pins it. |
-| `unbounded_doe_variable` | A scenario has a real or integer design variable without bounds, but the scaffolded executor samples it with LHS, which needs them. That happens when it has a categorical, discrete or integer design variable. |
+| `unbounded_doe_variable` | A scenario has a real or integer design variable without bounds, but the scaffolded executor samples it with LHS, which needs them. That happens when it has a categorical, discrete or integer design variable, or no objective. |
 | `dropped_design_variable` | GEMSEO drops a scenario's design variable when it builds the scenario, because no discipline takes it or a sub-scenario optimizes it. |
 
 ### Command options and output targets
@@ -126,7 +129,7 @@ Writes an annotated starter problem definition (default `./problem.toml`) with a
 gantry validate [TOML] [--watch]
 ```
 
-Runs structural and semantic validation and reports any errors and warnings. Once gantry's own checks pass, it also builds the problem in GEMSEO from placeholder disciplines, without running anything, and reports what GEMSEO rejects (bounds, default values, objectives and constraints that aren't outputs, and so on) with the TOML entry each error comes from. That build uses GEMSEO's default formulation settings, since yours live in your code, and builds each top-level scenario on its own, as its executor does. When the problem has several top-level scenarios, a successful run names them. `--watch`/`-w` re-validates on every save (q/Esc to stop).
+Runs structural and semantic validation and reports any errors and warnings. Once gantry's own checks pass, it also builds the problem in GEMSEO from placeholder disciplines, without running anything, and reports what GEMSEO rejects (bounds, default values, objectives and constraints that aren't outputs, and so on) with the TOML entry each error comes from. That build uses GEMSEO's default formulation settings, since yours live in your code, and builds each top-level scenario on its own, as its executor does. When the problem has several top-level scenarios, a successful run names them, and it names any scenario that is sampled because it has no objective. `--watch`/`-w` re-validates on every save (q/Esc to stop).
 
 ### `build`
 

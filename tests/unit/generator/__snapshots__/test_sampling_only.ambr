@@ -1,0 +1,167 @@
+# serializer version: 1
+# name: test_sampling_only_output[execute_wing_sweep.py]
+  '''
+  from pathlib import Path
+  
+  from gemseo.doe import LHS_Settings
+  from gemseo.formulation import MDF_Settings
+  
+  from disciplines.aero import Aero
+  from disciplines.structure import Structure
+  from out.lib.wing_sweep import (
+      WingSweepDisciplines,
+      construct_wing_sweep,
+  )
+  
+  
+  def execute_wing_sweep():
+      # TODO(gantry): placeholder settings
+      wing_sweep_formulation = MDF_Settings()
+      wing_sweep = construct_wing_sweep(
+          disciplines=WingSweepDisciplines(
+              Aero=Aero(),
+              Structure=Structure(),
+          ),
+          formulation_settings=wing_sweep_formulation,
+      )
+  
+      # A scenario without an objective only takes DOE algorithms. LHS needs a
+      # lower and an upper bound on every real and integer design variable.
+      # TODO(gantry): placeholder settings
+      wing_sweep_algorithm = LHS_Settings(n_samples=3)
+      _ = wing_sweep.execute(wing_sweep_algorithm)
+      return wing_sweep
+  
+  
+  def main() -> None:
+      scenario = execute_wing_sweep()
+      scenario.to_hdf(Path(__file__).parent / "wing_sweep.h5")
+  
+  
+  if __name__ == "__main__":
+      main()
+  
+  '''
+# ---
+# name: test_sampling_only_output[out/lib/design_space.py]
+  '''
+  """The design space of the problem: every design variable of every scenario.
+  
+  Each scenario keeps only its own design variables, with ``DesignSpace.filter``.
+  """
+  
+  from gemseo.space import DesignSpace
+  
+  from .variables import Var
+  
+  
+  class ProblemDesignSpace(DesignSpace):
+      """Every design variable of the problem, with its bounds and initial value."""
+  
+      def __init__(self) -> None:
+          """Add the design variables."""
+          super().__init__()
+          # [m]
+          self.add_real_variable(
+              Var.SPAN,
+              size=2,
+              lower_bound=1.0,
+              upper_bound=[10.0, 20.0],
+          )
+          self.add_categorical_variable(
+              Var.MATERIAL,
+              ("steel", "aluminium"),
+          )
+  
+  '''
+# ---
+# name: test_sampling_only_output[out/lib/wing_sweep.py]
+  '''
+  from dataclasses import dataclass
+  
+  from gemseo.discipline import Discipline
+  from gemseo.formulation.core.base_settings import BaseFormulationSettings
+  from gemseo.scenario import EvaluationScenario
+  from gemseo.space import DesignSpace
+  
+  from .design_space import ProblemDesignSpace
+  from .variables import Var
+  
+  # The default design space. Sharing one instance is safe: the scenario filters
+  # a deep copy of it and never changes it.
+  DESIGN_SPACE = ProblemDesignSpace()
+  
+  
+  @dataclass
+  class WingSweepDisciplines:
+      Aero: Discipline
+      Structure: Discipline
+  
+  
+  def construct_wing_sweep(
+      *,
+      disciplines: WingSweepDisciplines,
+      design_space: DesignSpace = DESIGN_SPACE,
+      formulation_settings: BaseFormulationSettings,
+  ) -> EvaluationScenario[DesignSpace]:
+      scenario_name = "WingSweep"
+  
+      design_variables = [
+          Var.MATERIAL,
+          Var.SPAN,
+      ]
+  
+      discipline_list = [
+          disciplines.Aero,
+          disciplines.Structure,
+      ]
+  
+      # Without an objective there is nothing to optimize: this scenario samples
+      # its disciplines with a DOE and records the observables.
+      scenario = EvaluationScenario(
+          discipline_list,
+          design_space.filter(design_variables, copy=True),
+          name=scenario_name,
+          formulation_settings=formulation_settings,
+      )
+  
+      scenario.add_observable(Var.DRAG)
+      scenario.add_observable(Var.DEFLECTION)
+  
+      return scenario
+  
+  '''
+# ---
+# name: test_sampling_only_output[postprocess_wing_sweep.py]
+  '''
+  from pathlib import Path
+  
+  from gemseo import import_database
+  from gemseo.dataset import IODataset
+  from gemseo.post.dataset import PairPlot
+  from gemseo.post.dataset.pair_plot_settings import PairPlot_Settings
+  
+  HERE = Path(__file__).parent
+  OUTPUT_DIR = HERE / "output" / "wing_sweep"
+  
+  database = import_database(HERE / "wing_sweep.h5")
+  # One row per sample: the design variables as inputs, the observables as outputs.
+  dataset = database.to_dataset(
+      dataset_class=IODataset,
+      input_group=IODataset.input_group,
+      output_group=IODataset.output_group,
+  )
+  
+  print("Samples:", len(dataset))
+  print()
+  print(dataset)
+  
+  # TODO(gantry): placeholder post-processing
+  OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+  plot = PairPlot(
+      dataset, PairPlot_Settings(variable_names=("span", "drag", "deflection"))
+  )
+  _ = plot.execute(save=True, show=False, directory_path=OUTPUT_DIR)
+  
+  '''
+# ---
