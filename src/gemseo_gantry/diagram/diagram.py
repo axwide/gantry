@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from gemseo import create_design_space, create_scenario, generate_n2_plot
+from gemseo import create_design_space, generate_n2_plot
 from gemseo.core.coupling_structure import CouplingStructure
-from gemseo.scenario import MDOScenario
+from gemseo.formulation.factory import mdo_formulation_factory
+from gemseo.scenario import EvaluationScenario, MDOScenario
+from gemseo.space import DesignSpace
 from gemseo.util.discipline import DummyDiscipline
 
 from gemseo_gantry.model.data_model import Discipline, ProblemDefinition, Scenario
@@ -41,7 +43,7 @@ def _build_dummy_scenario(
     scenario_def: Scenario,
     disc_map: dict[str, Discipline],
     scen_map: dict[str, Scenario],
-) -> MDOScenario:
+) -> EvaluationScenario[DesignSpace]:
     """Build a GEMSEO scenario of dummy disciplines mirroring the nesting.
 
     Real disciplines become ``DummyDiscipline`` instances and each sub-scenario
@@ -69,7 +71,10 @@ def _build_dummy_scenario(
         _build_dummy_scenario(problem, scen_map[name], disc_map, scen_map)
         for name in problem.sub_scenario_names_of(scenario_def)
     ]
-    disciplines = [*real_disciplines, *sub_scenarios]
+    disciplines: list[DummyDiscipline | EvaluationScenario[DesignSpace]] = [
+        *real_disciplines,
+        *sub_scenarios,
+    ]
 
     # Couplings are derived from the real disciplines only; CouplingStructure
     # cannot introspect nested scenarios, whose internal couplings the chosen
@@ -82,14 +87,25 @@ def _build_dummy_scenario(
         ds.add_variable(name)
 
     formulation = problem.resolve_formulation(scenario_def)
-    scenario = create_scenario(
-        disciplines,
-        scenario_def.objectives[0].variable,
+    settings = mdo_formulation_factory.get_class(formulation.value).settings_class()
+    if scenario_def.is_sampling_only:
+        scenario = EvaluationScenario(
+            disciplines,  # pyright: ignore[reportArgumentType]  # the formulation picks the sub-scenarios out of the discipline list at runtime
+            ds,
+            name=scenario_def.name,
+            formulation_settings=settings,
+        )
+        # The observables are all such a scenario evaluates.
+        for observable in scenario_def.observables:
+            scenario.add_observable(observable)
+        return scenario
+    scenario = MDOScenario(
+        disciplines,  # pyright: ignore[reportArgumentType]  # as above
         ds,
         name=scenario_def.name,
-        formulation_name=formulation.value,
+        formulation_settings=settings,
     )
-    for objective in scenario_def.objectives[1:]:
+    for objective in scenario_def.objectives:
         scenario.add_objective(objective.variable)
     for constraint in scenario_def.constraints:
         scenario.add_constraint(constraint.variable)

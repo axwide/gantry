@@ -559,6 +559,18 @@ def test_several_top_level_scenarios_are_named() -> None:
     assert "sellar_z_only" in out.getvalue()
 
 
+def test_a_scenario_without_an_objective_is_named() -> None:
+    toml = FIXTURES_DIR / "sampling_only.toml"
+    con, out = _console()
+    from gemseo_gantry.cli.validate import _run
+
+    assert (
+        _run(toml, invocation=_inv(toml), watch=False, console=con, json_mode=False)
+        == 0
+    )
+    assert "sampled instead of optimized: wing_sweep" in out.getvalue()
+
+
 def test_a_single_top_level_scenario_is_not_named() -> None:
     toml = FIXTURES_DIR / "sellar.toml"
     con, out = _console()
@@ -566,6 +578,7 @@ def test_a_single_top_level_scenario_is_not_named() -> None:
 
     _run(toml, invocation=_inv(toml), watch=False, console=con, json_mode=False)
     assert "top-level" not in out.getvalue()
+    assert "sampled" not in out.getvalue()
 
 
 def test_validate_json_success(tmp_path):

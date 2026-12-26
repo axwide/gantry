@@ -386,3 +386,33 @@ def test_infinite_bound_next_to_a_categorical_design_variable_warns(
         scenarios={"s": _categorical_scenario("m", "x")},
     )
     assert bool(check_sampled_scenario_bounds(parsed)) is warns
+
+
+def _sampled_scenario(*design_variables):
+    return TomlScenario(
+        design_variables=list(design_variables), disciplines=["d"], observables=["y"]
+    )
+
+
+def test_unbounded_design_variable_without_an_objective_warns():
+    parsed = make_problem(
+        variables=[make_variable("x")], scenarios={"s": _sampled_scenario("x")}
+    )
+    [warning] = check_sampled_scenario_bounds(parsed)
+    assert warning.code == DiagnosticCode.UNBOUNDED_DOE_VARIABLE
+    assert "with LHS, because it has no objective, and" in warning.message
+
+
+def test_design_variable_that_is_only_sampled_needs_no_default():
+    parsed = make_problem(
+        variables=[make_variable("x")], scenarios={"s": _sampled_scenario("x")}
+    )
+    assert check_design_variable_has_default(parsed) == []
+
+
+def test_design_variable_optimized_by_another_scenario_needs_a_default():
+    parsed = make_problem(
+        variables=[make_variable("x")],
+        scenarios=_design_scenario(["x"]) | {"sweep": _sampled_scenario("x")},
+    )
+    assert len(check_design_variable_has_default(parsed)) == 1

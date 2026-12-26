@@ -37,6 +37,7 @@ from .references import (
 from .scenarios import (
     check_nesting_formulation,
     check_root_exists,
+    check_sampling_only_scenarios,
     check_sub_scenario_single_objective,
     check_supported,
 )
@@ -68,6 +69,7 @@ __all__ = [
     "check_orphan_variables",
     "check_root_exists",
     "check_sampled_scenario_bounds",
+    "check_sampling_only_scenarios",
     "check_scenario_disciplines",
     "check_sub_scenario_single_objective",
     "check_supported",
@@ -114,6 +116,7 @@ def run_all(
     errors.extend(check_nesting_formulation(parsed))
     errors.extend(check_root_exists(parsed))
     errors.extend(check_sub_scenario_single_objective(parsed))
+    errors.extend(check_sampling_only_scenarios(parsed))
     errors.extend(check_variable_type_settings(parsed))
     errors.extend(check_categorical_scenario_roles(parsed))
     errors.extend(check_categorical_single_objective(parsed))

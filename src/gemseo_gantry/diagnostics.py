@@ -45,6 +45,9 @@ class DiagnosticCode(StrEnum):
     FORMULATION_MISMATCH = "formulation_mismatch"
     NO_ROOT_SCENARIO = "no_root_scenario"
     MULTI_OBJECTIVE_SUB_SCENARIO = "multi_objective_sub_scenario"
+    SUB_SCENARIO_WITHOUT_OBJECTIVE = "sub_scenario_without_objective"
+    CONSTRAINT_WITHOUT_OBJECTIVE = "constraint_without_objective"
+    NO_OBJECTIVE_OR_OBSERVABLE = "no_objective_or_observable"
     UNUSED_VARIABLE = "unused_variable"
     DISCIPLINE_WITHOUT_INPUTS = "discipline_without_inputs"
     DESIGN_VARIABLE_IS_OUTPUT = "design_variable_is_output"
@@ -102,6 +105,9 @@ SEMANTIC_CODES = frozenset(
         DiagnosticCode.FORMULATION_MISMATCH,
         DiagnosticCode.NO_ROOT_SCENARIO,
         DiagnosticCode.MULTI_OBJECTIVE_SUB_SCENARIO,
+        DiagnosticCode.SUB_SCENARIO_WITHOUT_OBJECTIVE,
+        DiagnosticCode.CONSTRAINT_WITHOUT_OBJECTIVE,
+        DiagnosticCode.NO_OBJECTIVE_OR_OBSERVABLE,
         DiagnosticCode.UNUSED_VARIABLE,
         DiagnosticCode.DISCIPLINE_WITHOUT_INPUTS,
         DiagnosticCode.DESIGN_VARIABLE_IS_OUTPUT,

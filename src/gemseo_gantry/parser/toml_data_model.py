@@ -67,14 +67,18 @@ class TomlConstraint(BaseModel):
 
 
 class TomlScenario(BaseModel):
-    """A scenario: its disciplines, design variables, objectives and constraints."""
+    """A scenario: its disciplines, design variables, objectives and constraints.
+
+    A scenario without objectives samples its disciplines and records its
+    observables, instead of optimizing.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     design_variables: list[str]
     disciplines: list[str]
     formulation: FormulationType | None = None
-    objectives: list[TomlObjective] = Field(min_length=1)
+    objectives: list[TomlObjective] = Field(default_factory=list)
     constraints: list[TomlConstraint] = Field(default_factory=list)
     observables: list[str] = Field(default_factory=list)
 

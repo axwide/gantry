@@ -26,3 +26,4 @@ a new one from [`template.md`](template.md), taking the next free number.
 | [0014](0014-finite-differences-by-default.md) | Gradients default to finite differences per discipline | Accepted |
 | [0015](0015-several-top-level-scenarios.md) | A problem can hold several top-level scenarios, each with its own executor | Accepted |
 | [0016](0016-variables-are-always-declared.md) | Every variable is declared, and a name is enough | Accepted |
+| [0017](0017-sample-scenarios-without-an-objective.md) | A scenario without an objective is sampled | Accepted |

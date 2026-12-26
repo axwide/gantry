@@ -27,7 +27,8 @@ disciplines      = ["my_discipline", "my_other_discipline"]
 observables      = ["z"]
 
 # Add more [[scenarios.my_scenario.objectives]] entries to optimize several
-# objectives at once, with a multi-objective algorithm such as MNBI.
+# objectives at once, with a multi-objective algorithm such as MNBI. Remove them
+# all to sample the observables over the design variables instead of optimizing.
 [[scenarios.my_scenario.objectives]]
 variable = "result"
 maximize = false

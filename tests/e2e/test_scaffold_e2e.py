@@ -2,9 +2,10 @@ import re
 import subprocess
 import sys
 
+import pytest
 from typer.testing import CliRunner
 
-from tests.conftest import run_placeholder_stubs
+from tests.conftest import FIXTURES_DIR, run_placeholder_stubs
 
 _cli_runner = CliRunner()
 
@@ -158,3 +159,87 @@ def test_scaffold_e2e_two_objectives(tmp_path):
     assert "MNBI_Settings(" in (tmp_path / "execute_s.py").read_text()
     # f2 is maximized, so GEMSEO names the stacked objective with -f2.
     assert re.search(r"Objective:\s+f1_-f2\b", outputs[1]), outputs[1]
+
+
+# A sub-scenario optimized at every sample of its parent, which has no
+# objective. The parent's design variable z has no default_value.
+_SAMPLED_BILEVEL = """\
+[disciplines.inner]
+inputs = ["z", "u"]
+outputs = ["f"]
+
+[disciplines.outer]
+inputs = ["z", "f"]
+outputs = ["g"]
+
+[scenarios.sub]
+design_variables = ["u"]
+disciplines = ["inner"]
+objectives = [{ variable = "f" }]
+
+[scenarios.sweep]
+design_variables = ["z"]
+disciplines = ["sub", "outer"]
+observables = ["f", "g"]
+
+[[variables]]
+name = "z"
+lower_bound = 0.0
+upper_bound = 1.0
+
+[[variables]]
+name = "u"
+lower_bound = 0.0
+upper_bound = 1.0
+default_value = 0.5
+
+[[variables]]
+name = "f"
+
+[[variables]]
+name = "g"
+"""
+
+
+@pytest.mark.parametrize(
+    ("toml", "scenario", "names"),
+    [
+        (
+            (FIXTURES_DIR / "sampling_only.toml").read_text(encoding="utf-8"),
+            "wing_sweep",
+            ["span", "material", "drag", "deflection"],
+        ),
+        (_SAMPLED_BILEVEL, "sweep", ["z", "f", "g"]),
+    ],
+    ids=["single_level", "bilevel"],
+)
+def test_scaffold_e2e_without_an_objective(tmp_path, toml, scenario, names):
+    """A scenario without an objective is sampled, and its samples load back."""
+    app = _get_app()
+    toml_path = tmp_path / "problem.toml"
+    toml_path.write_text(toml, encoding="utf-8")
+    for command in ("build", "scaffold"):
+        result = _cli_runner.invoke(app, [command, str(toml_path)])
+        assert result.exit_code == 0, f"{command} failed:\n{result.output}"
+    run_placeholder_stubs(tmp_path / "disciplines")
+
+    env = {**_clean_env(), "PYTHONPATH": str(tmp_path)}
+    stdout = ""
+    for script in (f"execute_{scenario}.py", f"postprocess_{scenario}.py"):
+        proc = subprocess.run(
+            [sys.executable, str(tmp_path / script)],
+            check=False,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        assert proc.returncode == 0, (
+            f"{script} failed (exit {proc.returncode}):\n"
+            f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
+        )
+        stdout = proc.stdout
+    assert "Samples: 3" in stdout
+    for name in names:
+        assert re.search(rf"\b{name}\b", stdout), f"{name!r} not in:\n{stdout}"
+    assert (tmp_path / "output" / scenario / "pair_plot.png").is_file()
