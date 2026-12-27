@@ -25,11 +25,12 @@ uv run pytest                           # tests (with a 90% coverage floor)
 Tests are grouped by kind:
 
 - `tests/unit/` mirrors `src/gemseo_gantry/` and holds fast, in-process tests: no subprocess and no optimization run. The pre-commit hook runs this folder.
+- `tests/docs/` checks that `docs/` and the committed `schema/` match the code. Tests that read those files go here and nowhere else, because a PR that only changes docs runs just this folder in CI.
 - `tests/integration/` drives the CLI through `CliRunner` and imports generated code in-process.
 - `tests/e2e/` runs generated scripts in a subprocess and checks optimization results. These are the slow ones.
 - `tests/property/` holds the Hypothesis property tests, and `tests/fixtures/` the problem TOMLs and solved examples they share.
 
-The pre-commit hooks run file-hygiene checks (whitespace, TOML/YAML/JSON syntax, merge markers, large files, private keys), ruff, basedpyright and the unit tests (`tests/unit/`) on every commit. Generated-code output is covered by snapshot tests ([syrupy](https://github.com/syrupy-project/syrupy)); after an intentional change to a template, update the snapshots with `uv run pytest --snapshot-update` and review the diff.
+The pre-commit hooks run file-hygiene checks (whitespace, TOML/YAML/JSON syntax, merge markers, large files, private keys), ruff, basedpyright and the unit and docs tests (`tests/unit/`, `tests/docs/`) on every commit. Generated-code output is covered by snapshot tests ([syrupy](https://github.com/syrupy-project/syrupy)); after an intentional change to a template, update the snapshots with `uv run pytest --snapshot-update` and review the diff.
 
 ## Conventions
 
@@ -65,7 +66,7 @@ Write for maintainability and refactorability. Assume some future change you can
 
 - **Branches** follow the [Conventional Branch](https://conventional-branch.github.io/) naming convention, including the issue number when there is one, e.g. `feat/42-vector-objectives` or `fix/17-dry-run-output`. Branches made by Claude Code sessions keep their generated `claude/...` name instead, and reference the issue in the PR.
 - **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/) (enforced by the `commit-msg` hook), e.g. `feat: support vector objectives`.
-- **Pull requests** are opened as **drafts** until the change is complete; CI runs once a PR is marked ready for review. It skips the tests when a PR only changes files that no test reads, such as the README; the list is in `.github/workflows/ci.yml`. Issues and milestones are tracked in the private `axwide/gantry-internal` repository, so a PR can't join an issue's milestone. Reference the issue in the PR description instead: `Closes axwide/gantry-internal#<n>` when the PR solves it, so merging closes the issue, or `Refs axwide/gantry-internal#<n>` for partial work. The [PR template](.github/pull_request_template.md) has a line for it.
+- **Pull requests** are opened as **drafts** until the change is complete; CI runs once a PR is marked ready for review. It runs only `tests/docs/` when a PR changes nothing but docs and repository config; the list of those files is in `.github/workflows/ci.yml`. Issues and milestones are tracked in the private `axwide/gantry-internal` repository, so a PR can't join an issue's milestone. Reference the issue in the PR description instead: `Closes axwide/gantry-internal#<n>` when the PR solves it, so merging closes the issue, or `Refs axwide/gantry-internal#<n>` for partial work. The [PR template](.github/pull_request_template.md) has a line for it.
 
 ## Reporting bugs and vulnerabilities
 
