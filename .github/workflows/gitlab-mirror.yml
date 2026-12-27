@@ -1,0 +1,52 @@
+name: GitLab mirror
+
+# Keeps a backup copy of main in a private GitLab project, so the code survives
+# losing the GitHub repo or account. The push is never forced, and GitLab
+# refuses force pushes to main as well: if history is rewritten here, the run
+# fails and the copy on GitLab stays as it was.
+on:
+  push:
+    branches: [main]
+  # Catches a push whose run failed, and shows an expired token within a day.
+  schedule:
+    - cron: "43 4 * * *" # Daily, 04:43 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Let a running push finish. A newer run waits for it.
+concurrency:
+  group: gitlab-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    # Forks don't have the token.
+    if: ${{ github.repository == 'axwide/gantry' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Always the newest main, so re-running an old run doesn't try to push
+          # an older commit over a newer one.
+          ref: main
+          fetch-depth: 0 # GitLab needs the whole history.
+          persist-credentials: false
+      - name: Push main to GitLab
+        env:
+          # A fine-grained GitLab token for the mirror project only, with just
+          # the Code: Push permission. It expires; when it does, this step
+          # fails until the secret holds a new one.
+          GITLAB_MIRROR_TOKEN: ${{ secrets.GITLAB_MIRROR_TOKEN }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          if [ -z "$GITLAB_MIRROR_TOKEN" ]; then
+            echo "::error::The GITLAB_MIRROR_TOKEN secret is not set"
+            exit 1
+          fi
+          # The helper reads the token from the environment, which keeps it out
+          # of the remote URL and the process arguments.
+          git -c credential.helper='!f() { echo username=oauth2; echo "password=$GITLAB_MIRROR_TOKEN"; }; f' \
+            push https://gitlab.com/axwide/gantry.git HEAD:refs/heads/main
