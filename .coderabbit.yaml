@@ -34,6 +34,11 @@ reviews:
         - Internal modules are exposed lazily with `lazy.attach` in the
           package `__init__.py`. External packages are loaded with
           `lazy.load("package")` at module level, never `lazy.load("pkg.subpkg")`.
+          Don't ask for either inside a module or package that is itself loaded
+          on first use, such as `validation/gemseo_checks.py` or `diagram/`:
+          plain imports are fine there, since the CLI doesn't pay for them at
+          startup. Don't ask to convert single names in an `__init__.py` whose
+          other names are imported eagerly.
         - Prefer GEMSEO's documented, idiomatic API over custom code.
     - path: "src/**/templates/**"
       instructions: |
