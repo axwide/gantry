@@ -304,3 +304,77 @@ def test_sub_scenario_is_optimized_at_every_sample(tmp_path, formulation):
     np.testing.assert_allclose(u, z, atol=1e-3)
     np.testing.assert_allclose(f, z, atol=1e-5)
     np.testing.assert_allclose(g, 2 * z, atol=1e-5)
+
+
+_UNBOUNDED = """\
+[disciplines.d]
+inputs = ["x", "n"]
+outputs = ["y"]
+
+[scenarios.s]
+design_variables = ["x", "n"]
+disciplines = ["d"]
+observables = ["y"]
+
+[[variables]]
+name = "x"
+
+[[variables]]
+name = "n"
+data_type = "integer"
+
+[[variables]]
+name = "y"
+"""
+
+
+def test_custom_doe_samples_unbounded_design_variables(tmp_path):
+    """Swapping LHS for CustomDOE works, as the missing-bounds warning says."""
+    from gemseo import import_database
+
+    app = _get_app()
+    toml_path = tmp_path / "problem.toml"
+    toml_path.write_text(_UNBOUNDED, encoding="utf-8")
+    for command in ("build", "scaffold"):
+        result = _cli_runner.invoke(app, [command, str(toml_path)])
+        assert result.exit_code == 0, f"{command} failed:\n{result.output}"
+        assert "unbounded_doe_variable" in result.output
+    run_placeholder_stubs(tmp_path / "disciplines")
+
+    executor = tmp_path / "execute_s.py"
+    lhs_text = executor.read_text(encoding="utf-8")
+    assert "LHS_Settings(n_samples=3)" in lhs_text
+    custom_text = (
+        lhs_text.replace(
+            "LHS_Settings(n_samples=3)",
+            "CustomDOE_Settings(samples=np.array([[0.5, 3], [70.0, -4]]))",
+        )
+        .replace("import LHS_Settings", "import CustomDOE_Settings")
+        .replace("from pathlib", "import numpy as np\nfrom pathlib", 1)
+    )
+
+    def execute(text):
+        executor.write_text(text, encoding="utf-8")
+        return subprocess.run(
+            [sys.executable, str(executor)],
+            check=False,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            env={**_clean_env(), "PYTHONPATH": str(tmp_path)},
+        )
+
+    # The placeholder fails, which is what the warning is for.
+    proc = execute(lhs_text)
+    assert proc.returncode != 0
+    assert "unbounded" in proc.stderr
+
+    proc = execute(custom_text)
+    assert proc.returncode == 0, proc.stderr
+    samples = import_database(tmp_path / "s.h5").to_dataset()
+    # The sample columns follow the order of the variables in the TOML.
+    values = {
+        name: samples.get_view(variable_names=name).to_numpy().ravel().tolist()
+        for name in ("x", "n")
+    }
+    assert values == {"x": [0.5, 70.0], "n": [3, -4]}
