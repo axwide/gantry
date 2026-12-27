@@ -1,0 +1,28 @@
+from pathlib import Path
+
+from gemseo import import_database
+from gemseo.dataset import IODataset
+from gemseo.post.dataset import PairPlot
+from gemseo.post.dataset.pair_plot_settings import PairPlot_Settings
+
+HERE = Path(__file__).parent
+OUTPUT_DIR = HERE / "output" / "{{ scenario_module }}"
+
+database = import_database(HERE / "{{ results_filename }}")
+# One row per sample: the design variables as inputs, the observables as outputs.
+dataset = database.to_dataset(
+    dataset_class=IODataset,
+    input_group=IODataset.input_group,
+    output_group=IODataset.output_group,
+)
+
+print("Samples:", len(dataset))
+print()
+print(dataset)
+
+# TODO(gantry): placeholder post-processing
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+plot = PairPlot(
+    dataset, PairPlot_Settings(variable_names={{ plotted }})
+)
+_ = plot.execute(save=True, show=False, directory_path=OUTPUT_DIR)

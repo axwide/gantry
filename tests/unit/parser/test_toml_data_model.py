@@ -57,6 +57,6 @@ def test_parse_toml_fills_in_variable_defaults(tmp_path):
     )
 
 
-def test_scenario_needs_an_objective():
-    with pytest.raises(ValidationError):
-        TomlScenario(design_variables=["x"], disciplines=["d"], objectives=[])
+def test_scenario_can_leave_out_objectives():
+    scenario = TomlScenario(design_variables=["x"], disciplines=["d"])
+    assert scenario.objectives == []

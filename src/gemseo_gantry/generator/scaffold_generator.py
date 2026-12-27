@@ -292,14 +292,15 @@ def _placeholder_algorithm(
 ) -> str:
     """Pick the settings class of a driver that can run the scenario.
 
-    No GEMSEO optimizer handles a categorical design variable, and the
-    placeholder optimizers don't handle discrete or integer ones, so a scenario
-    with any of them is sampled by a DOE. A bilevel root gets no gradients, so it
-    gets a gradient-free optimizer; the rest get SLSQP. The template wraps a
-    root's optimizer in MNBI when its objectives have several components.
+    A scenario without an objective only takes a DOE. No GEMSEO optimizer handles
+    a categorical design variable, and the placeholder optimizers don't handle
+    discrete or integer ones, so a scenario with any of them is sampled by a DOE
+    too. A bilevel root gets no gradients, so it gets a gradient-free optimizer;
+    the rest get SLSQP. The template wraps a root's optimizer in MNBI when its
+    objectives have several components.
     """
     var_map = {var.name: var for var in problem.variables}
-    if any(
+    if scenario.is_sampling_only or any(
         var_map[name].data_type in SAMPLED_DATA_TYPES
         for name in scenario.design_variables
         if name in var_map
@@ -390,6 +391,7 @@ def generate_scenario_executor(
                     "constructor": constructor_name(scenario.module),
                     "var": scenario.module,
                     "is_root": scenario.name == root.name,
+                    "is_sampling_only": scenario.is_sampling_only,
                     "plain_disciplines": plain,
                     "sub_scenarios": [
                         {"field": sub, "var": scenarios_by_name[sub].module}
@@ -464,7 +466,9 @@ def generate_postprocess_script(
     writer.make_dir(target_dir)
 
     env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"))
-    template = env.get_template("postprocess_scenario.jinja")
+    optimization_template = env.get_template("postprocess_scenario.jinja")
+    # Its results have no optimum, and GEMSEO can't load them as an optimization.
+    sampling_template = env.get_template("postprocess_samples.jinja")
 
     out: list[GeneratedArtifact] = []
 
@@ -482,14 +486,25 @@ def generate_postprocess_script(
         is_doe = (
             _placeholder_algorithm(problem, scenario, is_root=True) in _DOE_SETTINGS
         )
-        plotted: list[str] | None = None
+        plotted: tuple[str, ...] | None = None
         if is_doe:
             var_map = {var.name: var for var in problem.variables}
-            plotted = [
-                name
-                for name in scenario.design_variables
-                if var_map[name].data_type is not DataType.CATEGORICAL
-            ] + [objective.variable for objective in scenario.objectives]
+            outputs = (
+                scenario.observables
+                if scenario.is_sampling_only
+                else [objective.variable for objective in scenario.objectives]
+            )
+            plotted = (
+                *(
+                    name
+                    for name in scenario.design_variables
+                    if var_map[name].data_type is not DataType.CATEGORICAL
+                ),
+                *outputs,
+            )
+        template = (
+            sampling_template if scenario.is_sampling_only else optimization_template
+        )
         content = template.render(
             scenario_module=scenario.module,
             results_filename=results_filename(scenario.module),

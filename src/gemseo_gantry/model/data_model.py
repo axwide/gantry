@@ -169,7 +169,11 @@ class Objective(BaseModel):
 
 
 class Scenario(BaseModel):
-    """A scenario: its disciplines, design variables, objectives and constraints."""
+    """A scenario: its disciplines, design variables, objectives and constraints.
+
+    A scenario without objectives samples its disciplines and records its
+    observables, instead of optimizing.
+    """
 
     name: str
     module: str
@@ -177,9 +181,14 @@ class Scenario(BaseModel):
     design_variables: list[str]
     disciplines: list[str]
     formulation: FormulationType | None = None
-    objectives: list[Objective] = Field(min_length=1)
+    objectives: list[Objective] = Field(default_factory=list)
     constraints: list[Constraint]
     observables: list[str] = Field(default_factory=list)
+
+    @property
+    def is_sampling_only(self) -> bool:
+        """Return whether the scenario has no objective, so it can only be sampled."""
+        return not self.objectives
 
     @field_validator("name", "module")
     @classmethod

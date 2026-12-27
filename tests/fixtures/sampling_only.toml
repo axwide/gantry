@@ -1,0 +1,42 @@
+# Two coupled analyses to sample, without an objective. The design variables
+# leave out their default_value, since a DOE needs no starting point.
+
+[disciplines.aero]
+inputs = ["span", "deflection"]
+outputs = ["load", "drag"]
+
+[disciplines.structure]
+inputs = ["load", "material"]
+outputs = ["deflection"]
+
+[scenarios.wing_sweep]
+design_variables = ["span", "material"]
+disciplines = ["aero", "structure"]
+observables = ["drag", "deflection"]
+
+[[variables]]
+name = "span"
+unit = "m"
+dimension = 2
+lower_bound = 1.0
+upper_bound = [10.0, 20.0]
+
+[[variables]]
+name = "material"
+data_type = "categorical"
+categories = ["steel", "aluminium"]
+
+[[variables]]
+name = "load"
+unit = "N"
+dimension = 2
+default_value = 0.0
+
+[[variables]]
+name = "drag"
+unit = "N"
+
+[[variables]]
+name = "deflection"
+unit = "m"
+default_value = 0.0

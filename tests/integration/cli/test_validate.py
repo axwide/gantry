@@ -5,6 +5,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from rich.console import Console
 from typer.testing import CliRunner
 
@@ -643,3 +644,16 @@ def test_validate_watch_flag_exits_zero():
         result = runner.invoke(app, ["validate", str(FIXTURES_TOML), "--watch"])
     assert "not yet implemented" not in result.output
     assert result.exit_code == 0
+
+
+@pytest.mark.parametrize("command", ["validate", "build", "scaffold"])
+def test_every_step_warns_about_a_missing_objective(command, tmp_path) -> None:
+    import shutil
+
+    toml = tmp_path / "problem.toml"
+    shutil.copy(FIXTURES_DIR / "sampling_only.toml", toml)
+    if command == "scaffold":
+        assert runner.invoke(app, ["build", str(toml)]).exit_code == 0
+    result = runner.invoke(app, [command, str(toml)])
+    assert result.exit_code == 0, result.output
+    assert "no_objective" in result.output

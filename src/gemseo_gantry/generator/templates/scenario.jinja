@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from gemseo.discipline import Discipline
 from gemseo.formulation.core.base_settings import BaseFormulationSettings
-from gemseo.scenario import MDOScenario
+from gemseo.scenario import EvaluationScenario, MDOScenario
 from gemseo.space import DesignSpace
 
 from .design_space import ProblemDesignSpace
@@ -37,7 +37,7 @@ def {{ constructor }}(
 {%- endif %}
     design_space: DesignSpace = DESIGN_SPACE,
     formulation_settings: BaseFormulationSettings,
-) -> MDOScenario:
+) -> {{ "EvaluationScenario[DesignSpace]" if is_sampling_only else "MDOScenario" }}:
     scenario_name = "{{ scenario_name }}"
 
     design_variables = [
@@ -55,7 +55,11 @@ def {{ constructor }}(
 {%- endfor %}
     ]
 
-    scenario = MDOScenario(
+{% if is_sampling_only %}
+    # Without an objective there is nothing to optimize: this scenario samples
+    # its disciplines with a DOE and records the observables.
+{%- endif %}
+    scenario = {{ "EvaluationScenario" if is_sampling_only else "MDOScenario" }}(
         discipline_list,
         design_space.filter(design_variables, copy=True),
         name=scenario_name,

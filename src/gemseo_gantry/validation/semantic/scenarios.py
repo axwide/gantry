@@ -176,6 +176,17 @@ def check_sub_scenario_single_objective(
     violations = []
     for name in sorted(sub_scenario_names(parsed)):
         objectives = parsed.scenarios[name].objectives
+        if not objectives:
+            violations.append(
+                Diagnostic(
+                    DiagnosticCode.SUB_SCENARIO_WITHOUT_OBJECTIVE,
+                    f"Scenario {name!r} is a sub-scenario without an objective; "
+                    f"only a root scenario can leave it out, to be sampled "
+                    f"instead of optimized.",
+                    loc=toml_path("scenarios", name),
+                )
+            )
+            continue
         if len(objectives) > 1:
             violations.append(
                 Diagnostic(
@@ -199,3 +210,63 @@ def check_sub_scenario_single_objective(
                 )
             )
     return violations
+
+
+def check_sampling_only_scenarios(parsed: TomlProblemDefinition) -> list[Diagnostic]:
+    """Check that a root scenario without objectives has something to sample.
+
+    Such a scenario is generated as GEMSEO's ``EvaluationScenario``, which takes
+    no constraints and, only once it runs, refuses to sample nothing. These
+    errors also catch an objective left out by mistake. Sub-scenarios are left
+    to :func:`check_sub_scenario_single_objective`.
+    """
+    violations = []
+    for name in root_scenario_names(parsed):
+        scenario = parsed.scenarios[name]
+        if scenario.objectives:
+            continue
+        if scenario.constraints:
+            violations.append(
+                Diagnostic(
+                    DiagnosticCode.CONSTRAINT_WITHOUT_OBJECTIVE,
+                    f"Scenario {name!r} has constraints but no objective. Add an "
+                    f"objective to optimize, or list the constrained variables "
+                    f"under observables to only sample them.",
+                    loc=toml_path("scenarios", name, "constraints"),
+                )
+            )
+        elif not scenario.observables:
+            violations.append(
+                Diagnostic(
+                    DiagnosticCode.NO_OBJECTIVE_OR_OBSERVABLE,
+                    f"Scenario {name!r} has no objective and no observables. Add "
+                    f"an objective to optimize, or observables to sample.",
+                    loc=toml_path("scenarios", name),
+                )
+            )
+    return violations
+
+
+def check_sampled_without_objective(
+    parsed: TomlProblemDefinition,
+) -> list[Diagnostic]:
+    """Warn about root scenarios that are sampled because they have no objective.
+
+    They are valid, but the objective may have been forgotten, and the scenario
+    then silently generates different code. The ones that can't be sampled are
+    errors, see :func:`check_sampling_only_scenarios`.
+    """
+    return [
+        Diagnostic(
+            DiagnosticCode.NO_OBJECTIVE,
+            f"Scenario {name!r} has no objective, so gantry generates an "
+            f"EvaluationScenario, which samples the observables with a design of "
+            f"experiments (DOE) instead of optimizing. Add an objective if you "
+            f"want to optimize.",
+            loc=toml_path("scenarios", name),
+        )
+        for name in root_scenario_names(parsed)
+        if not (scenario := parsed.scenarios[name]).objectives
+        and scenario.observables
+        and not scenario.constraints
+    ]
