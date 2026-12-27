@@ -39,19 +39,58 @@ jobs:
       - run: uv sync --locked
       - run: uv run --no-sync basedpyright src/
 
+  # The slowest job, so a PR that only touches docs or repository config runs just
+  # tests/docs. The job itself always runs, which is what ci-ok checks.
   pytest:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # the PR's merge commit and its parent on the base branch
+      # Lists the files that no test outside tests/docs reads, so a new kind of file
+      # runs all tests until someone adds it here. A push to main always runs all
+      # tests. If git fails, so does the `if`, and all tests run.
+      - name: Check whether the PR needs all tests
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          all=true
+          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- . \
+            ':(exclude).claude' \
+            ':(exclude).claudeignore' \
+            ':(exclude).coderabbit.yaml' \
+            ':(exclude).github/dependabot.yml' \
+            ':(exclude).github/pull_request_template.md' \
+            ':(exclude).github/workflows/pr-title.yml' \
+            ':(exclude).github/workflows/release-please.yml' \
+            ':(exclude).github/workflows/release.yml' \
+            ':(exclude).github/workflows/upstream.yml' \
+            ':(exclude)CHANGELOG.md' \
+            ':(exclude)CLAUDE.md' \
+            ':(exclude)CONTRIBUTING.md' \
+            ':(exclude)LICENSE' \
+            ':(exclude)README.md' \
+            ':(exclude)SECURITY.md' \
+            ':(exclude)docs' \
+            ':(exclude)schema'
+          then
+            all=false
+            echo "Only docs or repository config changed, so only tests/docs runs." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "all=$all" | tee -a "$GITHUB_OUTPUT"
       # uv picks the Python from `requires-python`.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run --no-sync pytest --maxfail=1 --disable-warnings --cov-report=term-missing --cov-report=xml:coverage.xml
+      - if: steps.changes.outputs.all == 'false'
+        run: uv run --no-sync pytest tests/docs --no-cov
+      - if: steps.changes.outputs.all == 'true'
+        run: uv run --no-sync pytest --maxfail=1 --disable-warnings --cov-report=term-missing --cov-report=xml:coverage.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && steps.changes.outputs.all == 'true'
         with:
           name: coverage
           path: coverage.xml

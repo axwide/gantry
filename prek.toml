@@ -65,6 +65,15 @@ entry = "uv run --no-sync pytest tests/unit/ -q --tb=short --no-cov"
 pass_filenames = false
 files = "\\.py$"
 
+# Code changes can make the docs outdated too, so this runs for both.
+[[repos.hooks]]
+id = "docs-tests"
+name = "docs tests"
+language = "system"
+entry = "uv run --no-sync pytest tests/docs/ -q --tb=short --no-cov"
+pass_filenames = false
+files = "\\.py$|^docs/|^schema/"
+
 # Fail when uv.lock doesn't match pyproject.toml (e.g. a hand-edited dependency).
 [[repos.hooks]]
 id = "uv-lock-check"

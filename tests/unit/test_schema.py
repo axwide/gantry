@@ -51,14 +51,3 @@ def test_write_schema_writes_under_schema_dir(tmp_path):
     assert written == tmp_path / SCHEMA_DIRNAME / SCHEMA_FILENAME
     assert written.exists()
     assert json.loads(written.read_text(encoding="utf-8")) == build_schema()
-
-
-def test_committed_repo_schema_is_current():
-    from pathlib import Path
-
-    repo_root = Path(__file__).parents[2]
-    committed = repo_root / "schema" / "problem.schema.json"
-    assert committed.exists(), "run `uv run gantry schema --force` to regenerate it"
-    assert committed.read_text(encoding="utf-8") == schema_json(), (
-        "Committed schema is stale. Regenerate with `uv run gantry schema --force`."
-    )
