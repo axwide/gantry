@@ -22,6 +22,8 @@ uv run basedpyright src/                # type check
 uv run pytest                           # tests (with a 90% coverage floor)
 ```
 
+Add `-n auto --dist worksteal` to run the whole suite in parallel, as CI does. For a few quick tests, starting the workers costs more than it saves.
+
 Tests are grouped by kind:
 
 - `tests/unit/` mirrors `src/gemseo_gantry/` and holds fast, in-process tests: no subprocess and no optimization run. The pre-commit hook runs this folder.
