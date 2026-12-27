@@ -400,8 +400,13 @@ def _with_explicit_examples(test):
 
 
 # Generated code that warns on import (pydantic's field-name warnings) counts as
-# broken too.
-@pytest.mark.filterwarnings("error")
+# broken too. GEMSEO's own docstring warnings don't: they appear when this test is
+# the first to import a GEMSEO module, which depends on what ran before it. The last
+# filter wins.
+@pytest.mark.filterwarnings(
+    "error",
+    "ignore::docstring_inheritance.DocstringInheritanceWarning",
+)
 # No seed of our own: Hypothesis's built-in `ci` profile (active when `CI` is
 # set) already runs derandomized and prints a `@reproduce_failure` blob, while
 # local runs draw fresh examples each time.
