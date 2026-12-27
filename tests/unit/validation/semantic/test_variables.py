@@ -259,10 +259,11 @@ def test_unbounded_design_variable_next_to_a_categorical_one_warns():
     warnings = check_sampled_scenario_bounds(parsed)
     assert len(warnings) == 1
     assert warnings[0].message == (
-        "Scenario 's': design variables ['x'] need a lower and an upper bound. gantry "
+        "Scenario 's': design variables ['x'] lack a lower or an upper bound. gantry "
         "scaffolds this scenario with LHS, because of its categorical, discrete or "
-        "integer design variables ['m'], and LHS can't sample an unbounded variable. Ignore this if you "
-        "replaced LHS with a driver that doesn't need bounds."
+        "integer design variables ['m'], and LHS can't sample an unbounded variable. "
+        "Add the bounds, or replace LHS in the executor with CustomDOE and your own "
+        "samples."
     )
 
 
@@ -284,7 +285,7 @@ def test_unbounded_design_variable_in_a_sampled_scenario_warns(sampled, unbounde
     )
     [warning] = check_sampled_scenario_bounds(parsed)
     assert warning.code == DiagnosticCode.UNBOUNDED_DOE_VARIABLE
-    assert f"design variables {unbounded} need" in warning.message
+    assert f"design variables {unbounded} lack" in warning.message
 
 
 def test_discrete_design_variable_next_to_a_categorical_one_needs_no_bounds():

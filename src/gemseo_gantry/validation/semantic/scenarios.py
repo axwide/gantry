@@ -245,3 +245,28 @@ def check_sampling_only_scenarios(parsed: TomlProblemDefinition) -> list[Diagnos
                 )
             )
     return violations
+
+
+def check_sampled_without_objective(
+    parsed: TomlProblemDefinition,
+) -> list[Diagnostic]:
+    """Warn about root scenarios that are sampled because they have no objective.
+
+    They are valid, but the objective may have been forgotten, and the scenario
+    then silently generates different code. The ones that can't be sampled are
+    errors, see :func:`check_sampling_only_scenarios`.
+    """
+    return [
+        Diagnostic(
+            DiagnosticCode.NO_OBJECTIVE,
+            f"Scenario {name!r} has no objective, so gantry generates an "
+            f"EvaluationScenario, which samples the observables with a design of "
+            f"experiments (DOE) instead of optimizing. Add an objective if you "
+            f"want to optimize.",
+            loc=toml_path("scenarios", name),
+        )
+        for name in root_scenario_names(parsed)
+        if not (scenario := parsed.scenarios[name]).objectives
+        and scenario.observables
+        and not scenario.constraints
+    ]

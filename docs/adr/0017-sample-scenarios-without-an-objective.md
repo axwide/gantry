@@ -26,15 +26,16 @@ point. Missing bounds are a warning rather than an error: the LHS placeholder
 needs them, but a DOE over the user's own points doesn't.
 
 A forgotten objective is no longer an error in itself. `validate` still fails
-when the scenario has constraints or lacks observables, and otherwise names
-the scenarios it would sample.
+when the scenario has constraints or lacks observables, and otherwise warns
+that the scenario will be sampled. `build` and `scaffold` show the same warning.
 
 ## Options considered
 
 - **An explicit `kind = "sampling"` key.** It would catch every forgotten
   objective, but the missing objective already says the same thing.
-- **A warning for every scenario without an objective.** Rejected: a
-  deliberate sampling study would warn on every run.
+- **Only a note in `validate`'s output, no warning.** It would spare deliberate
+  sampling studies a warning on every run, but `build`, `scaffold` and `--json`
+  wouldn't show it, and a forgotten objective changes the generated code.
 - **Turn constraints into observables.** Rejected: the operator and value would
   be dropped silently.
 - **Generate an `EvaluationScenario` for every scenario scaffolded with a DOE.**

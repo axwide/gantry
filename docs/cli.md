@@ -88,7 +88,8 @@ These arrive in `warnings`, never `errors`.
 |---|---|
 | `discipline_without_outputs` | A discipline computes nothing. |
 | `equal_bounds` | A variable's lower and upper bounds are equal for some component, or it has a single choice, which pins it. |
-| `unbounded_doe_variable` | A scenario has a real or integer design variable without bounds, but the scaffolded executor samples it with LHS, which needs them. That happens when it has a categorical, discrete or integer design variable, or no objective. |
+| `unbounded_doe_variable` | A scenario has a real or integer design variable without bounds, but the scaffolded executor samples it with LHS, which needs them. That happens when it has a categorical, discrete or integer design variable, or no objective. Add the bounds, or replace LHS with `CustomDOE` and your own samples. |
+| `no_objective` | A top-level scenario has no objective, so it becomes an `EvaluationScenario` that is sampled with a DOE instead of optimized. |
 | `dropped_design_variable` | GEMSEO drops a scenario's design variable when it builds the scenario, because no discipline takes it or a sub-scenario optimizes it. |
 
 ### Command options and output targets
@@ -129,7 +130,7 @@ Writes an annotated starter problem definition (default `./problem.toml`) with a
 gantry validate [TOML] [--watch]
 ```
 
-Runs structural and semantic validation and reports any errors and warnings. Once gantry's own checks pass, it also builds the problem in GEMSEO from placeholder disciplines, without running anything, and reports what GEMSEO rejects (bounds, default values, objectives and constraints that aren't outputs, and so on) with the TOML entry each error comes from. That build uses GEMSEO's default formulation settings, since yours live in your code, and builds each top-level scenario on its own, as its executor does. When the problem has several top-level scenarios, a successful run names them, and it names any scenario that is sampled because it has no objective. `--watch`/`-w` re-validates on every save (q/Esc to stop).
+Runs structural and semantic validation and reports any errors and warnings. Once gantry's own checks pass, it also builds the problem in GEMSEO from placeholder disciplines, without running anything, and reports what GEMSEO rejects (bounds, default values, objectives and constraints that aren't outputs, and so on) with the TOML entry each error comes from. That build uses GEMSEO's default formulation settings, since yours live in your code, and builds each top-level scenario on its own, as its executor does. When the problem has several top-level scenarios, a successful run names them. `--watch`/`-w` re-validates on every save (q/Esc to stop).
 
 ### `build`
 

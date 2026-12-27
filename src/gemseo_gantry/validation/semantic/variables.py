@@ -248,8 +248,9 @@ def check_sampled_scenario_bounds(
     """Warn about unbounded design variables in a scenario scaffolded with a DOE.
 
     The scaffolded executor samples a scenario without an objective, or with a
-    design variable of one of the ``SAMPLED_DATA_TYPES``, and GEMSEO's DOEs
-    refuse a design space with an unbounded component. It's a warning because the user can replace the driver.
+    design variable of one of the ``SAMPLED_DATA_TYPES``, with LHS, which refuses
+    a design space with an unbounded component. It's a warning because the user
+    can replace LHS, for example with ``CustomDOE``, which needs no bounds.
     """
     var_map = {v.name: v for v in parsed.variables}
     warnings = []
@@ -273,10 +274,11 @@ def check_sampled_scenario_bounds(
             warnings.append(
                 Diagnostic(
                     DiagnosticCode.UNBOUNDED_DOE_VARIABLE,
-                    f"Scenario {scenario_name!r}: design variables {unbounded} need a "
-                    f"lower and an upper bound. gantry scaffolds this scenario with "
-                    f"LHS, {reason}, and LHS can't sample an unbounded variable. Ignore this if you "
-                    f"replaced LHS with a driver that doesn't need bounds.",
+                    f"Scenario {scenario_name!r}: design variables {unbounded} "
+                    f"lack a lower or an upper bound. gantry scaffolds this scenario "
+                    f"with LHS, {reason}, and LHS can't sample an unbounded variable. "
+                    f"Add the bounds, or replace LHS in the executor with CustomDOE "
+                    f"and your own samples.",
                     loc=toml_path("scenarios", scenario_name, "design_variables"),
                 )
             )

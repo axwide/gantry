@@ -7,6 +7,7 @@ from gemseo_gantry.parser.toml_data_model import (
 )
 from gemseo_gantry.validation import semantic
 from gemseo_gantry.validation.semantic import (
+    check_sampled_without_objective,
     check_sampling_only_scenarios,
     check_sub_scenario_single_objective,
     check_supported,
@@ -309,8 +310,17 @@ def _sampling_only(**settings):
     return parse_problem(raw)
 
 
-def test_scenario_with_observables_needs_no_objective():
-    assert check_sampling_only_scenarios(_sampling_only(observables=["obj"])) == []
+def test_scenario_with_observables_needs_no_objective_but_warns():
+    parsed = _sampling_only(observables=["obj"])
+    assert check_sampling_only_scenarios(parsed) == []
+    [warning] = check_sampled_without_objective(parsed)
+    assert warning.code == DiagnosticCode.NO_OBJECTIVE
+    assert warning.loc == "scenarios.main"
+    assert "generates an EvaluationScenario" in warning.message
+
+
+def test_scenario_with_an_objective_gets_no_sampling_warning():
+    assert check_sampled_without_objective(parse_problem(base_problem_dict())) == []
 
 
 def test_scenario_needs_an_objective_or_an_observable():

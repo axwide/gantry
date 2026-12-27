@@ -2,6 +2,7 @@ import re
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 from typer.testing import CliRunner
 
@@ -243,3 +244,63 @@ def test_scaffold_e2e_without_an_objective(tmp_path, toml, scenario, names):
     for name in names:
         assert re.search(rf"\b{name}\b", stdout), f"{name!r} not in:\n{stdout}"
     assert (tmp_path / "output" / scenario / "pair_plot.png").is_file()
+
+
+_SAMPLED_BILEVEL_PHYSICS = {
+    # Lowest at u = z, where f = z.
+    "inner": '"f": (input_data["u"] - input_data["z"]) ** 2 + input_data["z"]',
+    "outer": '"g": input_data["z"] + input_data["f"]',
+}
+
+
+@pytest.mark.parametrize("formulation", ["BiLevel", "BiLevelBCD"])
+def test_sub_scenario_is_optimized_at_every_sample(tmp_path, formulation):
+    """A sampled parent gets its sub-scenario's optimum for each of its samples."""
+    from gemseo import import_database
+
+    app = _get_app()
+    toml_path = tmp_path / "problem.toml"
+    toml_path.write_text(
+        _SAMPLED_BILEVEL.replace(
+            'disciplines = ["sub", "outer"]',
+            f'disciplines = ["sub", "outer"]\nformulation = "{formulation}"',
+        ),
+        encoding="utf-8",
+    )
+    for command in ("build", "scaffold"):
+        result = _cli_runner.invoke(app, [command, str(toml_path)])
+        assert result.exit_code == 0, f"{command} failed:\n{result.output}"
+    for module, output in _SAMPLED_BILEVEL_PHYSICS.items():
+        name = module.capitalize()
+        (tmp_path / "disciplines" / f"{module}.py").write_text(
+            f"from lib.{module}_base import {name}Base\n\n\n"
+            f"class {name}({name}Base):\n"
+            f"    def _run(self, input_data):\n"
+            f"        return {{{output}}}\n",
+            encoding="utf-8",
+        )
+    # Enough iterations for the sub-optimization to converge.
+    executor = tmp_path / "execute_sweep.py"
+    text = executor.read_text(encoding="utf-8")
+    assert "SLSQP_Settings(max_iter=3)" in text
+    executor.write_text(text.replace("max_iter=3", "max_iter=20"), encoding="utf-8")
+
+    proc = subprocess.run(
+        [sys.executable, str(executor)],
+        check=False,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        env={**_clean_env(), "PYTHONPATH": str(tmp_path)},
+    )
+    assert proc.returncode == 0, proc.stderr
+
+    samples = import_database(tmp_path / "sweep.h5").to_dataset()
+    z, u, f, g = (
+        samples.get_view(variable_names=name).to_numpy().ravel() for name in "zufg"
+    )
+    assert len(set(z)) == 3
+    # The sub-scenario starts from u = 0.5, so u = z only holds if it ran each time.
+    np.testing.assert_allclose(u, z, atol=1e-3)
+    np.testing.assert_allclose(f, z, atol=1e-5)
+    np.testing.assert_allclose(g, 2 * z, atol=1e-5)

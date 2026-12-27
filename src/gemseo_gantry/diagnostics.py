@@ -68,6 +68,7 @@ class DiagnosticCode(StrEnum):
     EQUAL_BOUNDS = "equal_bounds"
     UNBOUNDED_DOE_VARIABLE = "unbounded_doe_variable"
     DROPPED_DESIGN_VARIABLE = "dropped_design_variable"
+    NO_OBJECTIVE = "no_objective"
     # Command options and output targets
     INVALID_LIB_NAME = "invalid_lib_name"
     TARGET_EXISTS = "target_exists"
@@ -130,6 +131,7 @@ VALIDATION_WARNING_CODES = frozenset(
         DiagnosticCode.EQUAL_BOUNDS,
         DiagnosticCode.UNBOUNDED_DOE_VARIABLE,
         DiagnosticCode.DROPPED_DESIGN_VARIABLE,
+        DiagnosticCode.NO_OBJECTIVE,
     }
 )
 """The codes of the warnings validation reports."""

@@ -82,7 +82,7 @@ observables      = ["y_1", "y_2", "obj"]
 
 gantry generates a GEMSEO `EvaluationScenario` for it, which only takes design of experiments (DOE) algorithms, such as `LHS`, `Sobol` or `CustomDOE` for your own list of points. The scaffolded executor uses LHS as a placeholder, which needs a lower and an upper bound on every real and integer design variable. The scaffolded post-processing script loads the samples into a dataset, with the design variables as inputs and the observables as outputs, and draws a pair plot.
 
-Such a scenario takes no constraints: list the constrained outputs as observables instead. It can nest sub-scenarios, which are then optimized at every sample, but a sub-scenario always needs an objective of its own. `gantry validate` names the scenarios without an objective, so one you forgot shows up there.
+Such a scenario takes no constraints: list the constrained outputs as observables instead. It can nest sub-scenarios, which are then optimized at every sample, but a sub-scenario always needs an objective of its own. `gantry validate`, `build` and `scaffold` warn about a scenario without an objective, in case you forgot it.
 
 ### Nested scenarios
 
@@ -153,7 +153,7 @@ The generated executor samples a scenario with a discrete design variable with L
 uv add "gemseo @ git+https://gitlab.com/gemseo/dev/gemseo.git@f583aefaffcd5055481827f65fff5c42dee30c50"
 ```
 
-LHS is also the starting point for a scenario with a categorical or integer design variable, or without an objective. It needs a lower and an upper bound on every real and integer design variable of the scenario, and `gantry validate` warns when one is missing.
+LHS is also the starting point for a scenario with a categorical or integer design variable, or without an objective. It needs a lower and an upper bound on every real and integer design variable of the scenario, and `gantry validate` warns when one is missing. To sample without bounds, replace LHS in the executor with `CustomDOE` and your own samples.
 
 Bounds and defaults of the real and integer types take a scalar, which is broadcast across the variable's `dimension`, or a list giving per-component values. A one-element `default_value` list is broadcast too, as GEMSEO does, but a bound list must have exactly `dimension` elements.
 
