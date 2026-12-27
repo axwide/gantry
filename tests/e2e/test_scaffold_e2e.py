@@ -306,75 +306,151 @@ def test_sub_scenario_is_optimized_at_every_sample(tmp_path, formulation):
     np.testing.assert_allclose(g, 2 * z, atol=1e-5)
 
 
-_UNBOUNDED = """\
-[disciplines.d]
-inputs = ["x", "n"]
-outputs = ["y"]
+# Design variables as (TOML settings, bounds to add, two samples for CustomDOE).
+_REAL = ("default_value = 1.0", "lower_bound = 0.0\nupper_bound = 9.0", [0.5, 70.0])
+_REAL_NO_UPPER = (
+    "default_value = 1.0\nlower_bound = 0.0",
+    "upper_bound = 9.0",
+    [0.5, 70.0],
+)
+_REAL_NO_LOWER = (
+    "default_value = 1.0\nupper_bound = 9.0",
+    "lower_bound = 0.0",
+    [0.5, -70.0],
+)
+_INTEGER = (
+    'data_type = "integer"\ndefault_value = 1',
+    "lower_bound = 0\nupper_bound = 9",
+    [3, -4],
+)
+_BOUNDED_INTEGER = (f"{_INTEGER[0]}\n{_INTEGER[1]}", "", [3, 4])
+_DISCRETE = (
+    'data_type = "discrete"\nchoices = [1.0, 2.5]\ndefault_value = 1.0',
+    "",
+    [2.5, 1.0],
+)
+# CustomDOE takes the position of a category, and the results give its label.
+_CATEGORICAL = (
+    'data_type = "categorical"\ncategories = ["steel", "wood"]\ndefault_value = "steel"',
+    "",
+    [1, 0],
+)
+_LABELS = ["steel", "wood"]
 
-[scenarios.s]
-design_variables = ["x", "n"]
-disciplines = ["d"]
-observables = ["y"]
+_UNBOUNDED_CASES = {
+    # Sampled for lack of an objective, whatever the variable types.
+    "no_objective-real": (False, [_REAL]),
+    "no_objective-real_without_upper_bound": (False, [_REAL_NO_UPPER]),
+    "no_objective-real_without_lower_bound": (False, [_REAL_NO_LOWER]),
+    "no_objective-integer": (False, [_INTEGER]),
+    "no_objective-discrete_and_real": (False, [_DISCRETE, _REAL]),
+    "no_objective-categorical_and_real": (False, [_CATEGORICAL, _REAL]),
+    # Sampled despite the objective, because of a variable's type.
+    "objective-integer": (True, [_INTEGER]),
+    "objective-bounded_integer_and_real": (True, [_BOUNDED_INTEGER, _REAL]),
+    "objective-discrete_and_real": (True, [_DISCRETE, _REAL]),
+    "objective-discrete_and_integer": (True, [_DISCRETE, _INTEGER]),
+    "objective-categorical_and_real": (True, [_CATEGORICAL, _REAL]),
+    "objective-categorical_and_integer": (True, [_CATEGORICAL, _INTEGER]),
+}
 
-[[variables]]
-name = "x"
 
-[[variables]]
-name = "n"
-data_type = "integer"
+_SUM_DISCIPLINE = """\
+import numpy as np
+from lib.d_base import DBase
 
-[[variables]]
-name = "y"
+
+class D(DBase):
+    def _run(self, input_data):
+        numbers = (len(v) if isinstance(v, str) else v[0] for v in input_data.values())
+        return {"y": np.array([float(sum(numbers))])}
 """
 
 
-def test_custom_doe_samples_unbounded_design_variables(tmp_path):
-    """Swapping LHS for CustomDOE works, as the missing-bounds warning says."""
-    from gemseo import import_database
-
-    app = _get_app()
-    toml_path = tmp_path / "problem.toml"
-    toml_path.write_text(_UNBOUNDED, encoding="utf-8")
+def _scaffold_sampled_project(directory, has_objective, variables, *, bounded):
+    """Build and scaffold a scenario over the variables; return scaffold's output."""
+    names = [f"v{i}" for i in range(len(variables))]
+    recorded = 'objectives = [{ variable = "y" }]' if has_objective else ""
+    toml = (
+        f'[disciplines.d]\ninputs = {names}\noutputs = ["y"]\n\n'
+        f'[scenarios.s]\ndesign_variables = {names}\ndisciplines = ["d"]\n'
+        f"{recorded or 'observables = ["y"]'}\n\n"
+        '[[variables]]\nname = "y"\n'
+    )
+    for name, (settings, bounds, _) in zip(names, variables, strict=True):
+        toml += f'\n[[variables]]\nname = "{name}"\n{settings}\n'
+        toml += f"{bounds}\n" if bounded else ""
+    directory.mkdir()
+    toml_path = directory / "problem.toml"
+    toml_path.write_text(toml, encoding="utf-8")
     for command in ("build", "scaffold"):
-        result = _cli_runner.invoke(app, [command, str(toml_path)])
+        result = _cli_runner.invoke(_get_app(), [command, str(toml_path)])
         assert result.exit_code == 0, f"{command} failed:\n{result.output}"
-        assert "unbounded_doe_variable" in result.output
-    run_placeholder_stubs(tmp_path / "disciplines")
+    # The scatter plot of a run with an objective can't draw a constant output, so
+    # the placeholder's zeros won't do.
+    (directory / "disciplines" / "d.py").write_text(_SUM_DISCIPLINE, encoding="utf-8")
+    return result.output
 
-    executor = tmp_path / "execute_s.py"
-    lhs_text = executor.read_text(encoding="utf-8")
-    assert "LHS_Settings(n_samples=3)" in lhs_text
-    custom_text = (
-        lhs_text.replace(
-            "LHS_Settings(n_samples=3)",
-            "CustomDOE_Settings(samples=np.array([[0.5, 3], [70.0, -4]]))",
-        )
-        .replace("import LHS_Settings", "import CustomDOE_Settings")
-        .replace("from pathlib", "import numpy as np\nfrom pathlib", 1)
+
+def _run_scripts(directory, *scripts):
+    """Run scripts one after the other in a single process, which is faster."""
+    code = "import runpy, sys\nfor s in sys.argv[1:]: runpy.run_path(s, run_name='__main__')"
+    return subprocess.run(
+        [sys.executable, "-c", code, *scripts],
+        check=False,
+        cwd=directory,
+        capture_output=True,
+        text=True,
+        env={**_clean_env(), "PYTHONPATH": str(directory)},
     )
 
-    def execute(text):
-        executor.write_text(text, encoding="utf-8")
-        return subprocess.run(
-            [sys.executable, str(executor)],
-            check=False,
-            cwd=tmp_path,
-            capture_output=True,
-            text=True,
-            env={**_clean_env(), "PYTHONPATH": str(tmp_path)},
-        )
 
-    # The placeholder fails, which is what the warning is for.
-    proc = execute(lhs_text)
+@pytest.mark.parametrize(
+    ("has_objective", "variables"), _UNBOUNDED_CASES.values(), ids=_UNBOUNDED_CASES
+)
+def test_both_fixes_for_missing_bounds_work(tmp_path, has_objective, variables):
+    """The missing-bounds warning is right: LHS fails, and either fix it names works."""
+    from gemseo import import_database
+
+    # Without the bounds, gantry warns and its LHS placeholder fails.
+    unbounded = tmp_path / "unbounded"
+    output = _scaffold_sampled_project(
+        unbounded, has_objective, variables, bounded=False
+    )
+    assert "unbounded_doe_variable" in output
+    proc = _run_scripts(unbounded, "execute_s.py")
     assert proc.returncode != 0
-    assert "unbounded" in proc.stderr
+    assert "of the design space are unbounded" in proc.stderr
 
-    proc = execute(custom_text)
+    # Fix 1: add the bounds.
+    bounded = tmp_path / "bounded"
+    output = _scaffold_sampled_project(bounded, has_objective, variables, bounded=True)
+    assert "unbounded_doe_variable" not in output
+    proc = _run_scripts(bounded, "execute_s.py", "postprocess_s.py")
     assert proc.returncode == 0, proc.stderr
-    samples = import_database(tmp_path / "s.h5").to_dataset()
-    # The sample columns follow the order of the variables in the TOML.
-    values = {
-        name: samples.get_view(variable_names=name).to_numpy().ravel().tolist()
-        for name in ("x", "n")
-    }
-    assert values == {"x": [0.5, 70.0], "n": [3, -4]}
+
+    # Fix 2: replace LHS with CustomDOE.
+    executor = unbounded / "execute_s.py"
+    text = executor.read_text(encoding="utf-8")
+    samples = [list(row) for row in zip(*(v[2] for v in variables), strict=True)]
+    for old, new in (
+        ("from pathlib", "import numpy as np\nfrom pathlib"),
+        ("import LHS_Settings", "import CustomDOE_Settings"),
+        (
+            "LHS_Settings(n_samples=3)",
+            f"CustomDOE_Settings(samples=np.array({samples}))",
+        ),
+    ):
+        assert text.count(old) == 1
+        text = text.replace(old, new)
+    executor.write_text(text, encoding="utf-8")
+    proc = _run_scripts(unbounded, "execute_s.py", "postprocess_s.py")
+    assert proc.returncode == 0, proc.stderr
+
+    dataset = import_database(unbounded / "s.h5").to_dataset()
+    for index, variable in enumerate(variables):
+        expected = variable[2]
+        if variable is _CATEGORICAL:
+            expected = [_LABELS[position] for position in expected]
+        values = dataset.get_view(variable_names=f"v{index}").to_numpy().ravel()
+        assert values.tolist() == expected

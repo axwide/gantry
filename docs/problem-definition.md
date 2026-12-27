@@ -153,7 +153,7 @@ The generated executor samples a scenario with a discrete design variable with L
 uv add "gemseo @ git+https://gitlab.com/gemseo/dev/gemseo.git@f583aefaffcd5055481827f65fff5c42dee30c50"
 ```
 
-LHS is also the starting point for a scenario with a categorical or integer design variable, or without an objective. It needs a lower and an upper bound on every real and integer design variable of the scenario, and `gantry validate` warns when one is missing. To sample without bounds, replace LHS in the executor with `CustomDOE` and your own samples.
+LHS is also the starting point for a scenario with a categorical or integer design variable, or without an objective. It needs a lower and an upper bound on every real and integer design variable of the scenario, and `gantry validate` warns when one is missing. To sample without bounds, replace LHS in the executor with `CustomDOE` and your own samples. Give a category as its position in `categories`, starting at 0.
 
 Bounds and defaults of the real and integer types take a scalar, which is broadcast across the variable's `dimension`, or a list giving per-component values. A one-element `default_value` list is broadcast too, as GEMSEO does, but a bound list must have exactly `dimension` elements.
 
