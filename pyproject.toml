@@ -60,7 +60,7 @@ dev = [
 gemseo = { git = "https://gitlab.com/gemseo/dev/gemseo.git", rev = "f583aefaffcd5055481827f65fff5c42dee30c50" }
 
 [build-system]
-requires = ["uv_build>=0.9.15,<0.14.0"]
+requires = ["uv_build>=0.9.15,<0.15.0"]
 build-backend = "uv_build"
 
 [tool.basedpyright]
